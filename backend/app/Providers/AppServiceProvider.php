@@ -58,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Keys set in the ops console (平台设置) win over .env; queue workers re-read them before each job
+        \App\Support\PlatformSettings::apply();
+        \Illuminate\Support\Facades\Queue::before(fn () => \App\Support\PlatformSettings::apply());
+
         // Shoppers see changes right away: saving anything shown on the storefront drops the store's cached pages
         foreach ([\App\Models\Product::class, \App\Models\ProductVariant::class, \App\Models\ProductImage::class, \App\Models\ProductOption::class,
             \App\Models\Collection::class, \App\Models\StoreTheme::class, \App\Models\StoreThemeMarket::class, \App\Models\StoreMedia::class,

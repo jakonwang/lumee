@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NCard, NForm, NFormItem, NInput, NSwitch, NButton, NSpin, NTag, NAlert, NSelect, NCheckbox, NCheckboxGroup, useMessage, useDialog } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import SettingsNav from '@/components/SettingsNav.vue'
+import PlatformKeysMissing from '@/components/PlatformKeysMissing.vue'
 import { t } from '@/i18n'
 
 const message = useMessage()
@@ -187,7 +188,7 @@ onMounted(async () => {
           <NSwitch v-model:value="form.stripe.enabled" :disabled="!available.stripe" />
         </div>
         <NAlert v-if="!available.stripe" type="info" :bordered="false" style="margin-top: 12px">
-          {{ t('平台还没有配置 Stripe 密钥（服务器 .env 中的 STRIPE_SECRET 和 STRIPE_WEBHOOK_SECRET），配置后即可开启。') }}
+          <PlatformKeysMissing provider="Stripe" />
         </NAlert>
 
         <div v-if="available.stripe && form.stripe.enabled" class="methods">
@@ -255,7 +256,7 @@ onMounted(async () => {
           <NSwitch v-model:value="form.paypal.enabled" :disabled="!available.paypal" />
         </div>
         <NAlert v-if="!available.paypal" type="info" :bordered="false" style="margin-top: 12px">
-          {{ t('平台还没有配置 PayPal 密钥（服务器 .env 中的 PAYPAL_CLIENT_ID、PAYPAL_SECRET 和 PAYPAL_WEBHOOK_ID），配置后即可开启。') }}
+          <PlatformKeysMissing provider="PayPal" />
         </NAlert>
         <NAlert v-else-if="form.paypal.enabled && !paypalCurrencyOk" type="warning" :bordered="false" style="margin-top: 12px">
           {{ t('PayPal 不支持店铺货币 {0}，结账页不会显示 PayPal。', [currency]) }}
@@ -271,7 +272,7 @@ onMounted(async () => {
           <NSwitch v-model:value="form.airwallex.enabled" :disabled="!available.airwallex" />
         </div>
         <NAlert v-if="!available.airwallex" type="info" :bordered="false" style="margin-top: 12px">
-          {{ t('平台还没有配置 Airwallex 密钥（服务器 .env 中的 AIRWALLEX_CLIENT_ID、AIRWALLEX_API_KEY 和 AIRWALLEX_WEBHOOK_SECRET），配置后即可开启。') }}
+          <PlatformKeysMissing provider="Airwallex" />
         </NAlert>
       </NCard>
 
@@ -284,7 +285,7 @@ onMounted(async () => {
           <NSwitch v-model:value="form.razorpay.enabled" :disabled="!available.razorpay" />
         </div>
         <NAlert v-if="!available.razorpay" type="info" :bordered="false" style="margin-top: 12px">
-          {{ t('平台还没有配置 Razorpay 密钥（服务器 .env 中的 RAZORPAY_KEY_ID 和 RAZORPAY_KEY_SECRET），配置后即可开启。') }}
+          <PlatformKeysMissing provider="Razorpay" />
         </NAlert>
         <NAlert v-else-if="form.razorpay.enabled && !razorpayCurrencyOk" type="warning" :bordered="false" style="margin-top: 12px">
           {{ t('Razorpay 只支持卢比（INR），店铺货币是 {0}，结账页不会显示 Razorpay。', [currency]) }}

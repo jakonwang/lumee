@@ -552,6 +552,8 @@ Route::prefix('ops')->middleware(['auth:sanctum', 'platform.admin'])->group(func
     Route::get('themes', [\App\Http\Controllers\Ops\ThemeReviewController::class, 'index']);
     Route::post('themes/{id}/review', [\App\Http\Controllers\Ops\ThemeReviewController::class, 'review'])->whereNumber('id');
     Route::get('themes/{id}/package', [\App\Http\Controllers\Ops\ThemeReviewController::class, 'download'])->whereNumber('id');
+    Route::get('settings', [\App\Http\Controllers\Ops\PlatformSettingsController::class, 'show']);
+    Route::put('settings', [\App\Http\Controllers\Ops\PlatformSettingsController::class, 'update']);
     Route::get('overview', [OpsController::class, 'overview']);
     Route::get('stores', [OpsController::class, 'stores']);
     Route::get('stores/{id}', [OpsController::class, 'store'])->whereNumber('id');

@@ -2,7 +2,7 @@
 import { computed, h, type Component } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { NLayout, NLayoutSider, NLayoutHeader, NLayoutContent, NMenu, NIcon, NButton, type MenuOption } from 'naive-ui'
-import { GridOutline, StorefrontOutline, DocumentTextOutline, ArrowBackOutline } from '@vicons/ionicons5'
+import { GridOutline, StorefrontOutline, DocumentTextOutline, ArrowBackOutline, SettingsOutline } from '@vicons/ionicons5'
 import { useAuth } from '@/stores/auth'
 import { t } from '@/i18n'
 
@@ -19,6 +19,7 @@ const menu: MenuOption[] = [
   { key: 'ops-apps', label: link('ops-apps', t('应用审核')), icon: icon(GridOutline) },
   { key: 'ops-themes', label: link('ops-themes', t('主题审核')), icon: icon(GridOutline) },
   { key: 'ops-payouts', label: link('ops-payouts', t('开发者结算')), icon: icon(DocumentTextOutline) },
+  { key: 'ops-settings', label: link('ops-settings', t('平台设置')), icon: icon(SettingsOutline) },
 ]
 const active = computed(() => String(route.meta.menu ?? route.name))
 </script>

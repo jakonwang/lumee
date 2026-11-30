@@ -107,6 +107,7 @@ export const router = createRouter({
         { path: 'payouts', name: 'ops-payouts', component: () => import('@/views/ops/OpsPayoutsView.vue'), meta: { ops: true, title: t('开发者结算') } },
         { path: 'themes', name: 'ops-themes', component: () => import('@/views/ops/OpsThemesView.vue'), meta: { ops: true, title: t('主题审核') } },
         { path: 'apps', name: 'ops-apps', component: () => import('@/views/ops/OpsAppsView.vue'), meta: { ops: true, title: t('应用审核') } },
+        { path: 'settings', name: 'ops-settings', component: () => import('@/views/ops/OpsSettingsView.vue'), meta: { ops: true, title: t('平台设置') } },
         { path: 'invoices', name: 'ops-invoices', component: () => import('@/views/ops/OpsInvoicesView.vue'), meta: { ops: true, title: t('平台账单') } },
       ],
     },
