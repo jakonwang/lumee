@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { NCard, NButton, NTag, NTabs, NTab, NEmpty, NSpin, NInput, NModal, useMessage } from 'naive-ui'
-import { http, errorMessage } from '@/api/http'
+import { errorMessage } from '@/api/http'
+import { ops } from '@/api/ops'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 
@@ -20,7 +21,7 @@ const note = ref('')
 async function load() {
   loading.value = true
   try {
-    rows.value = (await http.get('/ops/apps', { params: { status: tab.value === 'all' ? undefined : tab.value } })).data.data
+    rows.value = (await ops.get('/apps', { params: { status: tab.value === 'all' ? undefined : tab.value } })).data.data
   } finally {
     loading.value = false
   }
@@ -28,7 +29,7 @@ async function load() {
 
 async function decide(r: Row, decision: 'listed' | 'rejected' | 'draft', reason?: string) {
   try {
-    await http.post(`/ops/apps/${r.id}/review`, { decision, note: reason })
+    await ops.post(`/apps/${r.id}/review`, { decision, note: reason })
     message.success(t('已更新'))
     rejecting.value = null
     await load()

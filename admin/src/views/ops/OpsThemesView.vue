@@ -2,7 +2,8 @@
 /** Ops: review marketplace themes (download the package, then list or reject). */
 import { onMounted, ref, watch } from 'vue'
 import { NCard, NButton, NTag, NTabs, NTab, NEmpty, NSpin, NInput, NModal, useMessage } from 'naive-ui'
-import { http, errorMessage } from '@/api/http'
+import { errorMessage } from '@/api/http'
+import { ops } from '@/api/ops'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 
@@ -22,7 +23,7 @@ const note = ref('')
 async function load() {
   loading.value = true
   try {
-    rows.value = (await http.get('/ops/themes', { params: { status: tab.value === 'all' ? undefined : tab.value } })).data.data
+    rows.value = (await ops.get('/themes', { params: { status: tab.value === 'all' ? undefined : tab.value } })).data.data
   } finally {
     loading.value = false
   }
@@ -30,7 +31,7 @@ async function load() {
 
 async function decide(r: Row, decision: 'listed' | 'rejected' | 'draft', reason?: string) {
   try {
-    await http.post(`/ops/themes/${r.id}/review`, { decision, note: reason })
+    await ops.post(`/themes/${r.id}/review`, { decision, note: reason })
     message.success(t('已更新'))
     rejecting.value = null
     await load()
@@ -41,7 +42,7 @@ async function decide(r: Row, decision: 'listed' | 'rejected' | 'draft', reason?
 
 async function download(r: Row) {
   try {
-    const res = await http.get(`/ops/themes/${r.id}/package`, { responseType: 'blob' })
+    const res = await ops.get(`/themes/${r.id}/package`, { responseType: 'blob' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(res.data)
     a.download = `${r.slug}-v${r.version}.zip`

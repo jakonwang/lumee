@@ -2,7 +2,8 @@
 /** Ops: developer payouts to send (PayPal / bank transfer outside Lumée), then record the transfer. */
 import { onMounted, ref, watch } from 'vue'
 import { NButton, NCard, NEmpty, NInput, NModal, NSpin, NTab, NTabs, NTag, useMessage } from 'naive-ui'
-import { http, errorMessage } from '@/api/http'
+import { errorMessage } from '@/api/http'
+import { ops } from '@/api/ops'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 
@@ -22,7 +23,7 @@ const reference = ref('')
 async function load() {
   loading.value = true
   try {
-    const { data } = await http.get('/ops/payouts', { params: { status: tab.value } })
+    const { data } = await ops.get('/payouts', { params: { status: tab.value } })
     rows.value = data.data
     total.value = data.pending_total
   } finally {
@@ -33,7 +34,7 @@ async function load() {
 async function markPaid() {
   if (!paying.value) return
   try {
-    await http.post(`/ops/payouts/${paying.value.id}/paid`, { reference: reference.value })
+    await ops.post(`/payouts/${paying.value.id}/paid`, { reference: reference.value })
     message.success(t('已标记为已支付'))
     paying.value = null
     await load()

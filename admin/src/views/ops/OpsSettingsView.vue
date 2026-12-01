@@ -5,7 +5,8 @@
  */
 import { onMounted, reactive, ref } from 'vue'
 import { NAlert, NButton, NCard, NInput, NSelect, NSpin, NSwitch, NTag, useMessage } from 'naive-ui'
-import { http, errorMessage } from '@/api/http'
+import { errorMessage } from '@/api/http'
+import { ops } from '@/api/ops'
 import { t } from '@/i18n'
 
 interface Field {
@@ -40,7 +41,7 @@ function reset(list: Group[]) {
 async function load() {
   loading.value = true
   try {
-    reset((await http.get('/ops/settings')).data.groups)
+    reset((await ops.get('/settings')).data.groups)
   } finally {
     loading.value = false
   }
@@ -60,7 +61,7 @@ function changes(g: Group): Record<string, string | boolean | null> {
 async function send(g: Group, values: Record<string, string | boolean | null>) {
   saving.value = g.key
   try {
-    reset((await http.put('/ops/settings', { values })).data.groups)
+    reset((await ops.put('/settings', { values })).data.groups)
     message.success(t('已保存'))
   } catch (e) {
     message.error(errorMessage(e))
