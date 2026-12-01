@@ -14,6 +14,7 @@ export const router = createRouter({
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
         { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: t('首页') } },
+        { path: 'ai-manager', name: 'ai-manager', component: () => import('@/views/AiManagerView.vue'), meta: { perm: 'staff', title: t('AI 店长') } },
         { path: 'products', name: 'products', component: () => import('@/views/products/ProductListView.vue'), meta: { perm: 'products', title: t('商品') } },
         { path: 'products/new', name: 'product-new', component: () => import('@/views/products/ProductEditView.vue'), meta: { perm: 'products', title: t('添加商品'), menu: 'products' } },
         { path: 'products/:id(\\d+)', name: 'product-edit', component: () => import('@/views/products/ProductEditView.vue'), meta: { perm: 'products', title: t('编辑商品'), menu: 'products' } },

@@ -89,6 +89,15 @@ Route::prefix('admin')->group(function () {
                 Route::post('billing/resume', [BillingController::class, 'resume'])->middleware('throttle:billing');
             });
 
+            // AI store manager (AI 店长): the owner decides what it may do and how much it may spend
+            Route::middleware(['perm:owner', 'billing.open'])->group(function () {
+                $op = \App\Http\Controllers\Admin\OperatorController::class;
+                Route::get('operator', [$op, 'show']);
+                Route::put('operator', [$op, 'update'])->middleware('throttle:30,1');
+                Route::post('operator/run', [$op, 'runNow'])->middleware('throttle:6,1');
+                Route::get('operator/runs/{id}', [$op, 'showRun'])->whereNumber('id');
+            });
+
             Route::middleware('billing.open')->group(function () {
             // Everyone in the store: home (the payload only includes what the member may see)
             Route::get('dashboard', DashboardController::class);

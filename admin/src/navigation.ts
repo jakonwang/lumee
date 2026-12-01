@@ -31,7 +31,10 @@ export interface NavSection {
 }
 
 export const sections: NavSection[] = [
-  { key: 'home', label: t('首页'), icon: HomeOutline, pages: [{ name: 'dashboard', label: t('首页') }] },
+  { key: 'home', label: t('首页'), icon: HomeOutline, pages: [
+    { name: 'dashboard', label: t('首页') },
+    { name: 'ai-manager', label: t('AI 店长'), keywords: '自动运营 自动上架 托管 AI operator autopilot store manager' },
+  ] },
   {
     key: 'orders', label: t('订单'), icon: ReceiptOutline,
     pages: [
