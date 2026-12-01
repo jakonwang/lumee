@@ -63,7 +63,9 @@ class SetStorefrontLocale
     /** Keep shoppers in their language: internal href/action/redirects get the prefix. */
     private function localize(Response $response, string $prefix): Response
     {
-        $fix = fn (string $path) => preg_match(self::UNPREFIXED, $path) || str_starts_with($path, $prefix.'/') || $path === $prefix
+        // A country site's URL ("/es-us/…") already says its language: never prefix it again
+        $site = '#^/(?:'.implode('|', array_keys(Localization::languages())).')-[a-z]{2,12}(?:/|$)#';
+        $fix = fn (string $path) => preg_match(self::UNPREFIXED, $path) || preg_match($site, $path) || str_starts_with($path, $prefix.'/') || $path === $prefix
             ? $path : $prefix.($path === '/' ? '' : $path);
 
         if ($response->isRedirection() && ($location = $response->headers->get('Location'))) {

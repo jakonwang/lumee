@@ -429,6 +429,10 @@ Route::prefix('admin')->group(function () {
                 Route::post('settings/currencies/refresh', [CurrencySettingsController::class, 'refreshRates'])->middleware('throttle:domains');
                 $mk = \App\Http\Controllers\Admin\MarketController::class;   // markets (country sites)
                 Route::get('markets', [$mk, 'index']);
+                Route::get('markets/global', [$mk, 'global']);                                       // one-click global sites + auto country site
+                Route::post('markets/global', [$mk, 'setupGlobal'])->middleware('throttle:5,1');
+                Route::put('markets/auto-switch', [$mk, 'autoSwitch']);
+                Route::post('markets/{market}/wholesale', [$mk, 'startWholesale'])->whereNumber('market')->middleware('throttle:10,1');
                 Route::post('markets', [$mk, 'store']);
                 Route::put('markets/{market}', [$mk, 'update']);
                 Route::delete('markets/{market}', [$mk, 'destroy']);

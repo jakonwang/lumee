@@ -282,9 +282,10 @@
                 {{-- Country/region: each market has its own prices and currency. Absolute URLs (not re-prefixed). --}}
                 <div class="currency-form region-form">
                     <label for="region-select">{{ __('Country/region') }}</label>
-                    <select id="region-select" onchange="location.href = this.value">
+                    {{-- The pick is remembered, so the automatic country site never overrides it --}}
+                    <select id="region-select" onchange="document.cookie = 'lumee_market_choice=' + this.selectedOptions[0].dataset.choice + '; path=/; max-age=31536000; samesite=lax'; location.href = this.value">
                         @foreach ($regions as $r)
-                            <option value="{{ $r['href'] }}" @selected($r['current'])>{{ $r['label'] }}</option>
+                            <option value="{{ $r['href'] }}" data-choice="{{ $r['choice'] }}" @selected($r['current'])>{{ $r['label'] }}</option>
                         @endforeach
                     </select>
                 </div>

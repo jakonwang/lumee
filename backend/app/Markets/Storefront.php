@@ -78,9 +78,10 @@ class Storefront
             'label' => __('International').' · '.$store->baseCurrency(),
             'href' => self::url($store, '', $path),
             'current' => $current === null,
+            'choice' => 'stay',
         ]];
         foreach ($markets as $m) {
-            $out[] = ['label' => $m->name.' · '.$m->currency, 'href' => self::url($store, $m->prefix(), $path), 'current' => $current === $m->id];
+            $out[] = ['label' => $m->name.' · '.$m->currency, 'href' => self::url($store, $m->prefix(), $path), 'current' => $current === $m->id, 'choice' => $m->handle];
         }
 
         return $out;
@@ -94,11 +95,11 @@ class Storefront
      */
     public static function suggestion(Store $store, string $path): ?array
     {
-        if (app(MarketContext::class)->active() || request()->cookie('lumee_market_choice') || request()->isMethodSafe() === false) {
+        if (app(MarketContext::class)->active() || request()->cookie(GeoRouting::COOKIE) || request()->isMethodSafe() === false) {
             return null;
         }
-        $country = strtoupper((string) request()->header('CF-IPCountry'));
-        if (strlen($country) !== 2) {
+        $country = GeoRouting::country(request());
+        if (! $country) {
             return null;
         }
         $market = self::markets($store)->first(fn (Market $m) => in_array($country, array_map('strtoupper', (array) $m->countries), true));

@@ -130,7 +130,7 @@ Route::middleware(['store.front', 'store.required'])->prefix('email')->group(fun
 });
 
 // Default language at "/", extra languages under a prefix ("/fr/products/…") — same routes
-Route::middleware(['store.front', 'store.redirects', 'store.locale', 'store.open', 'store.analytics', 'store.cache'])->group(function () use ($storefront) {
+Route::middleware(['store.front', 'store.redirects', 'store.locale', 'store.open', 'store.geo', 'store.analytics', 'store.cache'])->group(function () use ($storefront) {
     // Served per store (the static public/robots.txt was removed so this route answers)
     Route::get('/robots.txt', [ContentController::class, 'robots'])->name('store.robots');
     Route::get('/sitemap.xml', [ContentController::class, 'sitemap'])->middleware('store.required');
@@ -144,7 +144,7 @@ Route::middleware(['store.front', 'store.redirects', 'store.locale', 'store.open
 });
 Route::prefix('{locale}')
     ->where(['locale' => implode('|', array_keys(config('lumee.languages')))])
-    ->middleware(['store.front', 'store.redirects', 'store.locale', 'store.open', 'store.analytics', 'store.cache'])
+    ->middleware(['store.front', 'store.redirects', 'store.locale', 'store.open', 'store.geo', 'store.analytics', 'store.cache'])
     ->name('l.')
     ->group($storefront);
 // Markets (country sites): "/es-mx/products/…" = the Mexico market in Spanish — see SetStorefrontLocale

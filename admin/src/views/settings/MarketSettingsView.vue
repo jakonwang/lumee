@@ -11,6 +11,7 @@ import {
 import { http, errorMessage } from '@/api/http'
 import SettingsNav from '@/components/SettingsNav.vue'
 import MarketLocalizationDrawer from '@/components/MarketLocalizationDrawer.vue'
+import GlobalSitesCard from '@/components/GlobalSitesCard.vue'
 import { t } from '@/i18n'
 
 interface Market {
@@ -154,6 +155,8 @@ async function toggle(m: Market, enabled: boolean) {
         </div>
       </NCard>
 
+      <GlobalSitesCard @changed="load" />
+
       <NCard size="small" class="list">
         <div class="market default">
           <div class="info">
@@ -240,12 +243,12 @@ async function toggle(m: Market, enabled: boolean) {
 </template>
 
 <style scoped>
-.page { max-width: 860px; display: grid; gap: 16px; }
+.page { max-width: 860px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .page-title { margin: 0; }
 .center { display: flex; justify-content: center; padding: 48px; }
 .row { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
 .title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
-.muted { color: var(--ink-muted); font-size: 13px; line-height: 1.6; margin: 0; }
+.muted { color: var(--ink-muted); font-size: 13px; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
 .muted a { color: var(--brand-700); word-break: break-all; }
 .market { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--border); }
 .market.default { border-top: 0; padding-top: 0; }

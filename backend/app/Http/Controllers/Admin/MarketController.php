@@ -88,6 +88,61 @@ class MarketController extends Controller
         return response()->json(['data' => $this->present($market)]);
     }
 
+    /** One-click global sites: the region catalog, the last setup's progress, the country-site mode and wholesale per site. */
+    public function global(CurrentStore $current): JsonResponse
+    {
+        $store = $current->getOrFail();
+
+        return response()->json([
+            'regions' => \App\Markets\GlobalSites::catalog(),
+            'status' => \App\Markets\GlobalSites::status($store),
+            'auto_switch' => \App\Markets\GeoRouting::mode($store),
+            'ai_ready' => \App\Collect\CollectAi::ready($store),
+            'translate_left' => \App\Collect\CollectAi::ready($store) ? count(\App\Markets\TranslateMarketProducts::todo($store, 1000)) : null,
+            'wholesale' => \App\Markets\RegionalWholesale::overview($store),
+            'can_send_email' => \App\Outreach\MailboxSettings::canSend($store),
+        ]);
+    }
+
+    public function setupGlobal(Request $request, CurrentStore $current): JsonResponse
+    {
+        $data = $request->validate([
+            'regions' => ['required', 'array', 'min:1'],
+            'regions.*' => [Rule::in(array_keys(\App\Markets\GlobalSites::REGIONS))],
+            'design' => ['boolean'], 'publish' => ['boolean'], 'hide_unfit' => ['boolean'],
+            'translate' => ['boolean'], 'wholesale' => ['boolean'], 'auto_switch' => ['boolean'],
+        ], ['regions.required' => __('请至少选择一个地区')]);
+        $store = $current->getOrFail();
+        if (in_array(\App\Markets\GlobalSites::status($store)['status'] ?? null, ['queued', 'running'], true)) {
+            throw ValidationException::withMessages(['regions' => __('上一次开通还在进行中，请稍等')]);
+        }
+        \App\Markets\GlobalSites::setStatus($store, ['status' => 'queued', 'log' => [], 'error' => null]);
+        \App\Markets\SetupGlobalSites::dispatch($store->id, array_values(array_unique($data['regions'])), collect($data)->except('regions')->all());
+
+        return response()->json(['status' => \App\Markets\GlobalSites::status($store)], 202);
+    }
+
+    public function autoSwitch(Request $request, CurrentStore $current): JsonResponse
+    {
+        $data = $request->validate(['mode' => ['required', Rule::in(\App\Markets\GeoRouting::MODES)]]);
+        $store = $current->getOrFail();
+        \App\Markets\GeoRouting::save($store, $data['mode']);
+        \App\Storefront\PageCache::bump($store->id);
+
+        return response()->json(['auto_switch' => \App\Markets\GeoRouting::mode($store)]);
+    }
+
+    /** A site's wholesale: its outreach sequence (auto-adds that region's good leads) and a buyer search in its language. */
+    public function startWholesale(Market $market, CurrentStore $current): JsonResponse
+    {
+        $store = $current->getOrFail();
+        $sequence = \App\Markets\RegionalWholesale::sequence($market);
+        $search = \App\Markets\RegionalWholesale::startSearch($store, $market);
+
+        return response()->json(['sequence_id' => $sequence->id, 'search_id' => $search?->id,
+            'message' => $search ? __('已开始寻找当地客户，开发信序列已就绪') : __('开发信序列已就绪；已有 3 个搜索在进行，或这个国家暂不支持搜索')]);
+    }
+
     /** Upcoming shopping events in the market's countries (or worldwide ones for the default site, id 0). */
     public function calendar(int $market): JsonResponse
     {

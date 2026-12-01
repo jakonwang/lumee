@@ -48,19 +48,36 @@ final class Presets
             'payments' => ['card', 'grabpay', 'paynow', 'promptpay', 'paypal'],
             'text' => [
                 'en' => ['Fast shipping · Easy returns · Pay your way', "Fast shipping across the region\nEasy returns\nCard, e-wallet and local bank payments"],
+                'th' => ['จัดส่งรวดเร็ว · คืนสินค้าง่าย · ชำระเงินได้หลายช่องทาง', "จัดส่งรวดเร็วทั่วประเทศ\nคืนสินค้าง่าย\nบัตร พร้อมเพย์ และวอลเล็ต"],
+                'id' => ['Pengiriman cepat · Retur mudah · Bayar sesukamu', "Pengiriman cepat ke seluruh Indonesia\nRetur mudah\nKartu, e-wallet, dan transfer bank"],
             ],
             'tips' => ['东南亚移动端占绝大多数，9.9、10.10、11.11、12.12 是全年最重要的大促。', '新加坡常用 PayNow，泰国 PromptPay，马来西亚和新加坡 GrabPay；印尼、菲律宾大量使用电子钱包和货到付款。', '印尼盾价格建议取整到千（价格尾数选「取整到 1,000」）。'],
+        ],
+        'me' => [
+            'name' => '中东（阿联酋、沙特等）', 'rounding' => '1', 'duty_mode' => 'included', 'cod' => true,
+            'payments' => ['card', 'paypal'],
+            'text' => [
+                'ar' => ['شحن سريع إلى باب منزلك · الدفع عند الاستلام متاح', "شحن سريع إلى باب منزلك\nالدفع عند الاستلام متاح\nإرجاع سهل خلال 14 يومًا"],
+                'en' => ['Fast delivery to your door · Cash on delivery available', "Fast delivery to your door\nCash on delivery available\nEasy 14-day returns"],
+            ],
+            'tips' => ['海湾国家货到付款（COD）占比很高，已默认打开；信用卡和 Apple Pay 用户在增长，分期常用 Tabby、Tamara（需要单独签约）。', '斋月和开斋节是全年最大的购物季，金色、珍珠和高级感的款式卖得好；装修默认用中东奢华风，阿拉伯语页面从右到左显示。', '阿联酋增值税 5%，沙特 15%，价格建议含税展示。'],
         ],
     ];
 
     /** The preset's market settings (duties). */
     public static function settingsFor(string $preset, array $current): array
     {
-        return [
+        $out = [
             ...$current,
             'preset' => $preset,
             'duties' => [...(array) ($current['duties'] ?? []), 'mode' => self::ALL[$preset]['duty_mode']],
         ];
+        // Regions where cash on delivery is expected (Gulf): on, unless the merchant already set it up
+        if (! empty(self::ALL[$preset]['cod']) && ! isset($current['cod'])) {
+            $out['cod'] = ['enabled' => true, 'fee' => 0, 'max' => 0];
+        }
+
+        return $out;
     }
 
     /**

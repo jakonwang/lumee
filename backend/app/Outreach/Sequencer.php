@@ -248,6 +248,8 @@ class Sequencer
             '{{sender_name}}' => $s['from_name'] ?: $sender['name'],
             '{{sender_company}}' => $sender['company'] ?: $store->name,
             '{{website}}' => $sender['website'] ?: $store->storefrontUrl(),
+            // The buyer's own country site and its wholesale catalog (currency, prices): see RegionalWholesale
+            ...\App\Markets\RegionalWholesale::variables($store, $e->country ?? $e->lead?->country),
         ];
     }
 
@@ -310,7 +312,8 @@ class Sequencer
         $unsub = [
             'es' => 'Si prefieres no recibir más correos nuestros:', 'pt' => 'Se preferir não receber mais e-mails nossos:',
             'fr' => 'Si vous préférez ne plus recevoir nos e-mails :', 'de' => 'Wenn Sie keine weiteren E-Mails wünschen:',
-            'it' => 'Se preferisci non ricevere altre email:',
+            'it' => 'Se preferisci non ricevere altre email:', 'ar' => 'إذا كنت تفضّل عدم تلقي رسائل أخرى منا:',
+            'id' => 'Jika Anda tidak ingin menerima email dari kami lagi:', 'th' => 'หากคุณไม่ต้องการรับอีเมลจากเราอีก:',
         ][$lang] ?? 'If you would rather not hear from us again:';
         $sig = trim((string) $s['signature']);
 
