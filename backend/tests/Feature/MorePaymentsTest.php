@@ -163,11 +163,16 @@ class MorePaymentsTest extends TestCase
         $this->checkout('stripe')->assertRedirect('https://checkout.stripe.com/c/pay/cs_1');
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/checkout/sessions') && $r['payment_method_types[0]'] === 'card'
             && $r['payment_method_types[1]'] === 'klarna' && $r['payment_method_types[2]'] === 'wechat_pay' && ! isset($r['payment_method_types[3]'])
-            && $r['payment_method_options[wechat_pay][client]'] === 'web');
+            && $r['payment_method_options[wechat_pay][client]'] === 'web'
+            // The payment page looks like the store: its name and theme colors
+            && $r['branding_settings[display_name]'] === 'Shop A' && preg_match('/^#[0-9A-F]{6}$/', (string) $r['branding_settings[button_color]']));
 
-        // Not activated in the Stripe dashboard → retried with Stripe's default methods, buyer still gets to pay
+        // Not activated in the Stripe dashboard → retried with Stripe's default methods (keeping the store's look), buyer still gets to pay
         $this->stripeRejectsMethods = true;
         $this->checkout('stripe')->assertRedirect('https://checkout.stripe.com/c/pay/cs_1');
-        $this->assertCount(2, Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/checkout/sessions') && str_contains($r->header('Idempotency-Key')[0] ?? '', $this->order()->token)));
+        $sent = Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/checkout/sessions') && str_contains($r->header('Idempotency-Key')[0] ?? '', $this->order()->token));
+        $this->assertCount(2, $sent);
+        $this->assertSame('Shop A', $sent->last()[0]['branding_settings[display_name]']);
+        $this->assertArrayNotHasKey('payment_method_types[0]', $sent->last()[0]->data());
     }
 }

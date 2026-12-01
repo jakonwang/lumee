@@ -80,9 +80,9 @@ class StripeGateway implements PaymentGateway
         if ($order->discount_total > 0) {
             // Stripe line items can't be negative, so a discounted order is charged as one line
             $count = $order->items->sum('quantity');
-            $lines = [["Order {$order->name()} ({$count} ".($count === 1 ? 'item' : 'items').", discount {$order->discount_code} applied)", $order->total, 1]];
+            $lines = [["Order {$order->name()} ({$count} ".($count === 1 ? 'item' : 'items').", discount {$order->discount_code} applied)", $order->total, 1, null, $this->itemImages($order, $storefrontUrl)]];
         } else {
-            $lines = $order->items->map(fn ($i) => [$i->title, $i->price, $i->quantity])->all();
+            $lines = $order->items->map(fn ($i) => [$i->title, $i->price, $i->quantity, $i->variant_title ?: null, array_filter([$this->absoluteImage($i->image, $storefrontUrl)])])->all();
             if ($order->shipping_total > 0) {
                 $lines[] = ['Shipping: '.($order->shipping_method['name'] ?? ''), $order->shipping_total, 1];
             }
@@ -95,16 +95,26 @@ class StripeGateway implements PaymentGateway
             // Anything else that changes the amount due (a gift card paying part of it…): charge the exact total
             if (array_sum(array_map(fn ($l) => $l[1] * $l[2], $lines)) !== (int) $order->total) {
                 $count = $order->items->sum('quantity');
-                $lines = [["Order {$order->name()} ({$count} ".($count === 1 ? 'item' : 'items').')', $order->total, 1]];
+                $lines = [["Order {$order->name()} ({$count} ".($count === 1 ? 'item' : 'items').')', $order->total, 1, null, $this->itemImages($order, $storefrontUrl)]];
             }
         }
 
-        foreach (array_values($lines) as $n => [$name, $amount, $qty]) {
+        // $looks: what only makes the payment page look like the store (photos, variant, branding)
+        $looks = [];
+        foreach (array_values($lines) as $n => $line) {
+            [$name, $amount, $qty] = $line;
             $params["line_items[{$n}][quantity]"] = $qty;
             $params["line_items[{$n}][price_data][currency]"] = $currency;
             $params["line_items[{$n}][price_data][unit_amount]"] = $amount;
             $params["line_items[{$n}][price_data][product_data][name]"] = $name;
+            if (filled($line[3] ?? null)) {
+                $looks["line_items[{$n}][price_data][product_data][description]"] = mb_substr((string) $line[3], 0, 200);
+            }
+            foreach (array_slice(array_values($line[4] ?? []), 0, 8) as $k => $img) {
+                $looks["line_items[{$n}][price_data][product_data][images][{$k}]"] = $img;
+            }
         }
+        $looks += $this->branding($order, $storefrontUrl);
 
         // Card installments (Mexico MSI / Brazil parcelamento) where the market offers them
         if (! $subscribing && Installments::forOrder($order)) {
@@ -123,19 +133,26 @@ class StripeGateway implements PaymentGateway
             }
         }
 
-        $response = Http::asForm()
-            ->withToken(config('services.stripe.secret'))
-            ->withHeaders(['Idempotency-Key' => 'order-'.$order->token.($methods ? '-m' : '')])
-            ->post('https://api.stripe.com/v1/checkout/sessions', $params);
-
-        // A method not activated in the Stripe dashboard makes Stripe refuse the session: fall back to
-        // the dashboard's default methods, so the buyer can still pay
-        if ($methods && $response->failed()) {
-            report(new RuntimeException('Stripe rejected payment methods ['.implode(',', $methods).']: '.$response->body()));
+        // Stripe refuses the whole session for one bad part — a method not activated in the Stripe dashboard,
+        // a logo URL it can't fetch — so drop parts until it takes one: the buyer must always get to pay.
+        // Each variant has its own idempotency key (Stripe rejects a reused key with other parameters).
+        $attempts = array_filter([
+            '-m-b' => $methods && $looks ? $params + $looks : null,
+            '-b' => $looks ? $base + $looks : null,
+            '-m' => $methods ? $params : null,
+            '' => $base,
+        ]);
+        foreach ($attempts as $suffix => $attempt) {
             $response = Http::asForm()
                 ->withToken(config('services.stripe.secret'))
-                ->withHeaders(['Idempotency-Key' => 'order-'.$order->token])
-                ->post('https://api.stripe.com/v1/checkout/sessions', $base);
+                ->withHeaders(['Idempotency-Key' => 'order-'.$order->token.$suffix])
+                ->post('https://api.stripe.com/v1/checkout/sessions', $attempt);
+            if ($response->successful()) {
+                break;
+            }
+            if ($suffix !== '') {
+                report(new RuntimeException("Stripe refused the session ({$suffix}: methods ".implode(',', $methods).'): '.$response->body()));
+            }
         }
 
         if ($response->failed()) {
@@ -146,6 +163,68 @@ class StripeGateway implements PaymentGateway
         $order->update(['payment_reference' => $response->json('id')]);
 
         return $response->json('url');
+    }
+
+    /** Fonts Stripe Checkout offers (branding_settings.font_family). */
+    private const STRIPE_FONTS = ['be_vietnam_pro', 'bitter', 'chakra_petch', 'hahmlet', 'inconsolata', 'inter', 'lato', 'lora',
+        'm_plus_1_code', 'montserrat', 'noto_sans', 'noto_sans_jp', 'noto_serif', 'nunito', 'open_sans', 'pridi', 'pt_sans', 'pt_serif',
+        'raleway', 'roboto', 'roboto_slab', 'source_sans_pro', 'titillium_web', 'ubuntu_mono', 'zen_maru_gothic'];
+
+    /**
+     * The store's look on Stripe's payment page: its name, logo, colors, button shape and font
+     * (https://docs.stripe.com/api/checkout/sessions/create — branding_settings).
+     */
+    private function branding(Order $order, string $storefrontUrl): array
+    {
+        try {
+            $store = $order->store()->first();
+            $theme = app(\App\Themes\ThemeService::class)->resolve($store);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
+
+        $out = ['branding_settings[display_name]' => mb_substr((string) $store->name, 0, 100)];
+        foreach (['background_color' => 'colors.background', 'button_color' => 'colors.primary'] as $key => $setting) {
+            $color = (string) $theme->setting($setting);
+            if (preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+                $out["branding_settings[$key]"] = strtoupper($color);
+            }
+        }
+        $border = ['square' => 'rectangular', 'rounded' => 'rounded', 'pill' => 'pill'][(string) $theme->setting('style.buttons')] ?? null;
+        if ($border) {
+            $out['branding_settings[border_style]'] = $border;
+        }
+        $font = str_replace([' ', '-'], '_', strtolower((string) $theme->setting('typography.body_font')));
+        if (in_array($font, self::STRIPE_FONTS, true)) {
+            $out['branding_settings[font_family]'] = $font;
+        }
+        if ($logo = $this->absoluteImage($theme->logoUrl(), $storefrontUrl)) {
+            $out['branding_settings[logo][type]'] = 'url';
+            $out['branding_settings[logo][url]'] = $logo;
+        }
+
+        return $out;
+    }
+
+    /** @return string[] up to 8 product photos, for an order charged as one line */
+    private function itemImages(Order $order, string $storefrontUrl): array
+    {
+        return $order->items->map(fn ($i) => $this->absoluteImage($i->image, $storefrontUrl))->filter()->unique()->take(8)->values()->all();
+    }
+
+    /** Stripe fetches images itself: only public https URLs (site-relative paths are made absolute). */
+    private function absoluteImage(?string $url, string $storefrontUrl): ?string
+    {
+        if (! $url) {
+            return null;
+        }
+        if (str_starts_with($url, '/') && ! str_starts_with($url, '//')) {
+            $url = rtrim($storefrontUrl, '/').$url;
+        }
+
+        return str_starts_with($url, 'https://') && strlen($url) <= 2000 ? $url : null;
     }
 
     public function refundsOnline(): bool
