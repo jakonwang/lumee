@@ -513,7 +513,7 @@ async function copy(text: string) {
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--surface-muted); border-radius: 8px; margin-bottom: 8px; }
 .center { display: flex; justify-content: center; padding: 40px; }
 .rows { display: grid; }
-.row { display: grid; grid-template-columns: 28px 1fr 120px 130px; gap: 12px; align-items: start; padding: 12px 4px; border-top: 1px solid var(--border); }
+.row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 120px 130px; gap: 12px; align-items: start; padding: 12px 4px; border-top: 1px solid var(--border); }
 .row.header { border-top: 0; padding-top: 4px; font-size: 13px; color: var(--ink-muted); align-items: center; }
 .r { text-align: right; }
 .num { font-variant-numeric: tabular-nums; font-size: 14px; }
@@ -526,7 +526,10 @@ async function copy(text: string) {
 .sub { font-size: 12px; color: var(--ink-muted); }
 .sub a { color: inherit; }
 .err { font-size: 12px; color: #b42318; }
-.notes { display: flex; gap: 6px; flex-wrap: wrap; }
+.notes { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+/* AI review notes are whole sentences: let them wrap inside the card instead of running off the side */
+.notes :deep(.n-tag) { height: auto; max-width: 100%; white-space: normal; line-height: 1.5; padding-top: 3px; padding-bottom: 3px; }
+.notes :deep(.n-tag__content) { white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
 .pager { display: flex; justify-content: flex-end; padding-top: 12px; }
 .markets { display: grid; gap: 6px; }
 .min-fit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
@@ -552,7 +555,7 @@ async function copy(text: string) {
 .kv span { width: 72px; color: var(--ink-muted); flex-shrink: 0; }
 .kv code { flex: 1; background: var(--surface-muted); padding: 6px 8px; border-radius: 6px; word-break: break-all; font-size: 12px; }
 @media (max-width: 760px) {
-  .row { grid-template-columns: 28px 1fr; }
+  .row { grid-template-columns: 28px minmax(0, 1fr); }
   .row .r { grid-column: 2; text-align: left; }
   .row.header .r { display: none; }
   .search { width: 100%; margin-left: 0; }
