@@ -168,7 +168,10 @@ class GlobalSitesTest extends TestCase
         $this->front()->withHeader('CF-IPCountry', 'AE')->withUnencryptedCookie('lumee_market_choice', 'us')->get(self::HOST.'/')->assertRedirect(self::HOST.'/en-us/');
 
         // The Arabic site is right to left; the picker remembers choices
-        $this->front()->get(self::HOST.'/ar-ae/')->assertOk()->assertSee('dir="rtl"', false)->assertSee('data-choice="stay"', false);
+        $this->front()->get(self::HOST.'/ar-ae/')->assertOk()->assertSee('dir="rtl"', false)->assertSee('data-choice="stay"', false)
+            // The app manifest, its icons and the service worker live at the root only: never given the site's prefix
+            ->assertSee('<link rel="manifest" href="/manifest.webmanifest">', false)->assertSee('href="/pwa-icon/180.png"', false)
+            ->assertDontSee('/ar-ae/manifest.webmanifest', false);
     }
 
     public function test_thai_and_indonesian_storefronts(): void

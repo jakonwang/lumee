@@ -17,7 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 class SetStorefrontLocale
 {
     /** Paths that are never language-prefixed (assets, webhooks, files for crawlers). */
-    private const UNPREFIXED = '#^/(storage|css|js|build|brand|favicon|platform-|webhooks|robots\.txt|sitemap\.xml|up$)#';
+    // Files served only at the site root: the app manifest, its icons and the service worker too (a prefixed manifest is a 404)
+    private const UNPREFIXED = '#^/(storage|css|js|build|brand|favicon|platform-|webhooks|robots\.txt|sitemap\.xml|manifest\.webmanifest|pwa-icon/|sw\.js|up$)#';
 
     public function handle(Request $request, Closure $next): Response
     {

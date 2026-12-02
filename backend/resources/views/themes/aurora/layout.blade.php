@@ -38,7 +38,8 @@
         <link rel="manifest" href="/manifest.webmanifest">
         <meta name="theme-color" content="{{ $theme->setting('colors.primary') }}">
         <link rel="apple-touch-icon" href="/pwa-icon/180.png">
-        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">{{-- older iPhones still read only this one --}}
     @endunless
     <link rel="stylesheet" href="/css/lumee-tokens.css">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
