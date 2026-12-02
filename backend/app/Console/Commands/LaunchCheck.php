@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Go-live check (上线检查) for the server: production settings, HTTPS and DNS, payments in live mode with their
  * webhooks, real email, background work, the admin build; then every store's self-check (App\Ops\Doctor).
- * Exit code 1 when something must be fixed before taking real orders. Run by deploy/install.sh and update.sh.
+ * Exit code 1 when something must be fixed before taking real orders. Read-only: run it by hand on the server.
  */
 class LaunchCheck extends Command
 {
