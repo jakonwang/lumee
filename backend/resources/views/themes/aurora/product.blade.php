@@ -123,7 +123,8 @@
     .lb { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #0d0d0d; color: #fff; overflow: hidden; }
     .lb::backdrop { background: rgba(0,0,0,.9); }
     .lb-stage { position: absolute; inset: 0; display: grid; place-items: center; touch-action: none; overflow: hidden; }
-    .lb-img { max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; transform-origin: 0 0; cursor: zoom-in; }
+    /* Fit the screen: % of a grid cell doesn't constrain a large photo, the viewport does */
+    .lb-img { width: auto; height: auto; max-width: 100vw; max-height: 100vh; max-height: 100dvh; object-fit: contain; user-select: none; transform-origin: 0 0; cursor: zoom-in; }
     .lb.zoomed .lb-img { cursor: grab; }
     .lb-close, .lb-nav { position: absolute; border: 0; background: rgba(255,255,255,.12); color: #fff; cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
     .lb-close { top: 16px; inset-inline-end: 16px; width: 44px; height: 44px; font-size: 28px; line-height: 1; }
