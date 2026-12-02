@@ -11,4 +11,14 @@ class ProductSource extends Model
     use BelongsToStore;
 
     protected $fillable = ['product_id', 'url', 'url_hash', 'platform', 'currency'];
+
+    protected function casts(): array
+    {
+        return ['checked_at' => 'datetime'];
+    }
+
+    public function product(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
 }

@@ -70,7 +70,24 @@ class SerpApi
         return $this->get(['engine' => 'google', 'q' => $q, 'gl' => strtolower($country), 'hl' => $language, 'start' => $start ?: null]);
     }
 
+    /** Days a result is reused before SerpApi is asked again (each search is billed); trends and web results move slowly */
+    public const CACHE_DAYS = ['google_trends' => 7, 'google_shopping' => 3, 'google' => 7];
+
+    /** A search, from the cache when the same one was made recently (never keyed or stored with the API key) */
     private function get(array $params): array
+    {
+        $days = self::CACHE_DAYS[$params['engine'] ?? ''] ?? 0;
+        $key = 'serpapi:'.md5(json_encode(array_filter($params, fn ($v) => $v !== null && $v !== '')));
+        if ($days && ($hit = \Illuminate\Support\Facades\Cache::get($key)) !== null) {
+            return $hit;
+        }
+        $json = $this->fetch($params);
+        $days && \Illuminate\Support\Facades\Cache::put($key, $json, now()->addDays($days));
+
+        return $json;
+    }
+
+    private function fetch(array $params): array
     {
         $res = Http::timeout(30)->retry(1, 500, throw: false)->get(self::ENDPOINT, [...$params, 'api_key' => $this->key]);
         $json = $res->json() ?? [];

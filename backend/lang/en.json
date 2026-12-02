@@ -1266,5 +1266,13 @@
   "还没有定主营品类和价格带：在「内容工坊 › 品牌规范」里用 AI 生成品牌资料，选定 1–2 个品类": "No focus categories or price band yet: draft the brand profile with AI under Content studio › Brand kit and pick 1–2 categories",
   ":n 件在售商品不在主营品类或价格带里：店铺像杂货铺会伤品牌，逐步下架或换成主营品类": ":n products on sale are outside the focus categories or price band: a general-store feel hurts the brand, phase them out or replace them",
   "真实评价还不到 3 条：确认发货后的求评邮件已开启，新品页没有评价会影响转化": "Fewer than 3 real reviews: make sure review requests after shipping are on; product pages without reviews convert worse",
-  ":n 件商品的划线价近 :d 天从没真实卖过：虚标原价会被 Google 购物拒登，也违反美国和欧盟的规定，请去掉或改成真实卖过的价格": ":n products show a crossed-out price they never really sold at in the last :d days: made-up reference prices get Google Shopping listings rejected and break US and EU rules. Remove them or use a price you really charged"
+  ":n 件商品的划线价近 :d 天从没真实卖过：虚标原价会被 Google 购物拒登，也违反美国和欧盟的规定，请去掉或改成真实卖过的价格": ":n products show a crossed-out price they never really sold at in the last :d days: made-up reference prices get Google Shopping listings rejected and break US and EU rules. Remove them or use a price you really charged",
+  "这个网站只能用浏览器插件读取": "This site can only be read by the browser extension",
+  "供应商页面已经不存在（:m），这个商品可能已经下架": "The supplier page no longer exists (:m); the product may have been delisted",
+  "没有汇率，无法换算成本": "No exchange rate, so the cost can't be converted",
+  "供应商涨价：成本 :c，售价 :p，毛利只剩 :m%（底线 :f%）。调高售价后再上架，或者换供应商": "The supplier raised the price: cost :c, price :p, margin only :m% (floor :f%). Raise the price before selling it again, or change supplier",
+  "毛利 :m%": "margin :m%",
+  "成本已更新 :n 个规格": "cost updated on :n variant(s)",
+  "供应商": "supplier",
+  "供应商有变化，已暂停销售：:t": "Supplier changed, sales paused: :t"
 }

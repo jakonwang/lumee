@@ -73,5 +73,8 @@ Schedule::command('lumee:repeat-lead-searches')->dailyAt('06:10')->withoutOverla
 // AI store manager (AI 店长): each store's daily run at its chosen hour (store time zone), within its limits
 Schedule::command('lumee:operator')->hourlyAt(5)->withoutOverlapping();
 
+// Supplier watch: products whose supplier page is gone or whose cost now eats the margin go back to draft
+Schedule::command('lumee:supplier-watch')->dailyAt('05:20')->withoutOverlapping();
+
 // Self-check (上线自检): can each store take orders, is the automation healthy; repairs stuck runs, emails the owner
 Schedule::command('lumee:doctor')->hourlyAt(50)->withoutOverlapping();

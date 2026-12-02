@@ -525,6 +525,9 @@ class Operator
             'stale_pickups_24h' => $count(fn () => (new Tools($store, new OperatorRun, $settings))->pickupQueue(24)['stale_total']),
             // Paid orders whose goods are still to be bought from the supplier (Orders › 代发采购); late = paid over 24 hours ago
             'dropship_to_buy' => $count(fn () => app(\App\Orders\Dropship::class)->counts()),
+            // Supplier pages re-read in the last 30 days: gone / price_up products were put back to draft with a to-do;
+            // "extension" ones (1688, AliExpress…) can only be checked by the browser extension
+            'supplier_watch_30d' => $count(fn () => \App\Collect\SupplierWatch::summary()),
             'ad_roas_7_days' => $ads ? ['spend' => round($ads['spend'] / 100, 2), 'revenue' => round($ads['revenue'] / 100, 2), 'roas' => $ads['roas']] : null,
         ];
     }
