@@ -138,7 +138,9 @@
     .pdp { gap: 80px; padding-block: 48px 72px; }
     .gallery { top: 150px; }
     .main-img, .thumb { border-radius: 0; }
-    .thumb { width: 68px; border: 1px solid transparent; }
+    .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; overflow: visible; }
+    .thumb { width: auto; border: 1px solid transparent; }
+    .cmp-toggle { border-radius: 0 !important; }
     .thumb[aria-current="true"] { border-color: var(--ink); }
     .zoom-btn { border-radius: 0; box-shadow: none; }
     .pdp h1 { font-weight: 400; font-size: clamp(28px, 2.8vw, 38px); line-height: 1.2; margin: 14px 0 16px; letter-spacing: 0; }

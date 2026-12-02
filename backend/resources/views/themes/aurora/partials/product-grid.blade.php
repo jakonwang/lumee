@@ -54,7 +54,9 @@
     .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
     .grid.cols-5 { grid-template-columns: repeat(5, 1fr); gap: 18px; }
     .card .img { position: relative; aspect-ratio: 4 / 5; border-radius: var(--radius-card); background: var(--surface-muted); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .card { display: block; }
+    /* Swatches go under the price, so titles line up across a row whether a card has swatches or not */
+    .card { display: flex; flex-direction: column; }
+    .card .sw-dots { order: 1; margin: 10px 0 0; }
     .card .img img { width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.6,.2,1); }
     .card:hover .img img { transform: scale(1.035); }
     .card .img img.ph { width: 40%; height: auto; object-fit: contain; opacity: .5; }
