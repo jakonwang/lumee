@@ -1274,5 +1274,6 @@
   "毛利 :m%": "margin :m%",
   "成本已更新 :n 个规格": "cost updated on :n variant(s)",
   "供应商": "supplier",
-  "供应商有变化，已暂停销售：:t": "Supplier changed, sales paused: :t"
+  "供应商有变化，已暂停销售：:t": "Supplier changed, sales paused: :t",
+  "插件没有读到商品数据": "The extension couldn't read product data"
 }

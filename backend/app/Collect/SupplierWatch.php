@@ -21,7 +21,8 @@ use Throwable;
  *   cost went up, margin now under the floor  → product back to draft, to-do with the new cost
  *   cost changed otherwise                    → variant cost updated (the profit ledger stays true)
  *   site refuses servers (403 / 429 …)        → "blocked": nothing changes, checked again later
- *   1688 / AliExpress / Temu / SHEIN pages    → "extension": these sites only open in the browser extension
+ *   1688 / AliExpress / Temu / SHEIN pages    → read by the browser extension instead (nextForExtension / fromExtension):
+ *                                               its autopilot opens the page like a shopper and sends what it saw
  *
  * Runs with the store as the current store.
  */
@@ -40,9 +41,9 @@ class SupplierWatch
     public function run(Store $store, int $limit = self::PER_RUN): array
     {
         $out = ['checked' => 0, 'ok' => 0, 'price_up' => 0, 'gone' => 0, 'blocked' => 0, 'extension' => 0, 'cost_updated' => 0];
-        $sources = ProductSource::whereHas('product', fn ($q) => $q->where('status', 'active'))
-            ->where(fn ($q) => $q->whereNull('checked_at')->orWhere('checked_at', '<', now()->subDays(self::EVERY_DAYS)))
-            ->orderByRaw('checked_at IS NOT NULL')->orderBy('checked_at')->limit($limit)->get();
+        // Pages the browser extension reads are left to it (and must not crowd out the rest)
+        $sources = $this->due()->whereNotIn('platform', self::EXTENSION_ONLY)->limit($limit * 3)->get()
+            ->reject(fn (ProductSource $s) => self::extensionOnly($s))->take($limit);
         foreach ($sources as $s) {
             $r = $this->check($store, $s);
             $out['checked']++;
@@ -53,34 +54,93 @@ class SupplierWatch
         return $out;
     }
 
+    /** Products on sale whose supplier page is due a check (never checked first, then the oldest) */
+    private function due(): \Illuminate\Database\Eloquent\Builder
+    {
+        return ProductSource::whereHas('product', fn ($q) => $q->where('status', 'active'))
+            ->where(fn ($q) => $q->whereNull('checked_at')->orWhere('checked_at', '<', now()->subDays(self::EVERY_DAYS)))
+            ->orderByRaw('checked_at IS NOT NULL')->orderBy('checked_at');
+    }
+
+    public static function extensionOnly(ProductSource $s): bool
+    {
+        return in_array(mb_strtolower((string) $s->platform), self::EXTENSION_ONLY, true) || self::extensionHost($s->url);
+    }
+
+    /**
+     * The next page for the browser extension to read, claimed so two browsers don't take the same one (a claim the
+     * extension never reports back on is free again after CLAIM_MINUTES).
+     */
+    public function nextForExtension(): ?ProductSource
+    {
+        $s = $this->due()->limit(200)->get()->first(fn (ProductSource $s) => self::extensionOnly($s));
+        $s?->forceFill(['checked_at' => now()->subDays(self::EVERY_DAYS)->addMinutes(self::CLAIM_MINUTES), 'check_status' => 'checking'])->save();
+
+        return $s;
+    }
+
+    public const CLAIM_MINUTES = 30;
+
+    /**
+     * What the extension saw on the supplier page: product data ($d, normalized like a collected item), or that the
+     * page says the product is gone / sold out, or that it couldn't read the page (captcha, login, no product).
+     *
+     * @return array{status: string, cost_updated: int}
+     */
+    public function fromExtension(Store $store, ProductSource $s, ?array $d, ?string $gone, ?string $error): array
+    {
+        if ($gone !== null) {
+            return $this->gone($s, $gone);
+        }
+        if (! $d) {
+            return $this->mark($s, 'blocked', $error ?: __('插件没有读到商品数据'));
+        }
+
+        return $this->evaluate($store, $s, $d);
+    }
+
     /** @return array{status: string, cost_updated: int} */
     public function check(Store $store, ProductSource $s): array
     {
-        $product = Product::find($s->product_id);
-        $mark = fn (string $status, ?string $note = null, int $updated = 0) => tap(['status' => $status, 'cost_updated' => $updated],
-            fn () => $s->forceFill(['checked_at' => now(), 'check_status' => $status, 'check_note' => $note ? mb_substr($note, 0, 300) : null])->save());
-
-        if (in_array(mb_strtolower((string) $s->platform), self::EXTENSION_ONLY, true) || self::extensionHost($s->url)) {
-            return $mark('extension', __('这个网站只能用浏览器插件读取'));
+        if (self::extensionOnly($s)) {
+            return $this->mark($s, 'extension', __('这个网站只能用浏览器插件读取'));
         }
         try {
             $r = $this->collector->product($s->url, $s->currency ?: $store->baseCurrency());
         } catch (RuntimeException $e) {
             if (preg_match('/HTTP (404|410)\b/', $e->getMessage())) {
-                $this->retire($product, __('供应商页面已经不存在（:m），这个商品可能已经下架', ['m' => $e->getMessage()]), $s->url);
-
-                return $mark('gone', $e->getMessage());
+                return $this->gone($s, $e->getMessage());
             }
 
-            return $mark('blocked', $e->getMessage());   // protection, timeouts, no product data: try again next time
+            return $this->mark($s, 'blocked', $e->getMessage());   // protection, timeouts, no product data: try again next time
         } catch (Throwable $e) {
             report($e);
 
-            return $mark('blocked', $e->getMessage());
+            return $this->mark($s, 'blocked', $e->getMessage());
         }
 
-        // New supplier cost per variant, in the store currency
-        $d = $r['data'];
+        return $this->evaluate($store, $s, $r['data']);
+    }
+
+    private function mark(ProductSource $s, string $status, ?string $note = null, int $updated = 0): array
+    {
+        $s->forceFill(['checked_at' => now(), 'check_status' => $status, 'check_note' => $note ? mb_substr($note, 0, 300) : null])->save();
+
+        return ['status' => $status, 'cost_updated' => $updated];
+    }
+
+    private function gone(ProductSource $s, string $why): array
+    {
+        $this->retire(Product::find($s->product_id), __('供应商页面已经不存在（:m），这个商品可能已经下架', ['m' => mb_substr($why, 0, 120)]), $s->url);
+
+        return $this->mark($s, 'gone', $why);
+    }
+
+    /** New supplier cost per variant (store currency): costs kept true, and a margin under the floor pauses the product */
+    private function evaluate(Store $store, ProductSource $s, array $d): array
+    {
+        $product = Product::find($s->product_id);
+        $mark = fn (string $status, ?string $note = null, int $updated = 0) => $this->mark($s, $status, $note, $updated);
         $rate = app(ExchangeRates::class)->rate($d['currency'] ?? ($s->currency ?: $store->baseCurrency()), $store->baseCurrency());
         if ($rate === null) {
             return $mark('blocked', __('没有汇率，无法换算成本'));

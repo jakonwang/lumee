@@ -64,7 +64,7 @@ class SupplierWatchTest extends TestCase
         $store = Store::find($this->a['store_id']);
         app(CurrentStore::class)->set($store);
         $r = app(SupplierWatch::class)->run($store);
-        $this->assertSame(['checked' => 5, 'ok' => 1, 'price_up' => 1, 'gone' => 1, 'blocked' => 1, 'extension' => 1, 'cost_updated' => 2], $r);
+        $this->assertSame(['checked' => 4, 'ok' => 1, 'price_up' => 1, 'gone' => 1, 'blocked' => 1, 'extension' => 0, 'cost_updated' => 2], $r);   // 1688 is the extension's job
 
         // Supplier now asks $30 for a $40 product: 25% margin, under the 40% floor → paused, cost recorded, to-do
         $this->assertSame('draft', $pricier->fresh()->status);
@@ -81,7 +81,7 @@ class SupplierWatchTest extends TestCase
         // A site that blocks servers, and 1688: nothing changes
         $this->assertSame('active', $guarded->fresh()->status);
         $this->assertSame('active', $ali->fresh()->status);
-        $this->assertSame('extension', ProductSource::where('product_id', $ali->id)->value('check_status'));
+        $this->assertNull(ProductSource::where('product_id', $ali->id)->value('check_status'));
 
         // Checked again only after a few days; the same problem never adds a second to-do
         $this->assertSame(0, app(SupplierWatch::class)->run($store)['checked']);
@@ -90,6 +90,50 @@ class SupplierWatchTest extends TestCase
         app(SupplierWatch::class)->run($store);
         $this->assertSame(1, OperatorTask::where('subject_id', $gone->id)->count());
         // Paused products aren't re-checked: the pricier one keeps its "price_up"
-        $this->assertSame(['ok' => 1, 'price_up' => 1, 'gone' => 1, 'blocked' => 1, 'extension' => 1], SupplierWatch::summary());
+        $this->assertSame(['ok' => 1, 'price_up' => 1, 'gone' => 1, 'blocked' => 1, 'extension' => 0], SupplierWatch::summary());
+    }
+
+    public function test_the_extension_checks_sites_that_block_servers(): void
+    {
+        $ali = $this->product('Pearl Studs', 'https://detail.1688.com/offer/111.html', '1688');
+        $gone = $this->product('Old Hoops', 'https://detail.1688.com/offer/222.html', '1688');
+        $this->product('Shopify Ring', 'https://shop.example.com/products/cheaper');   // not the extension's job
+        $key = $this->collectorKey();
+        $ext = fn () => $this->withHeaders(['X-Collector-Key' => $key, 'Accept' => 'application/json']);
+        \Illuminate\Support\Facades\DB::table('exchange_rates')->insert(['currency' => 'CNY', 'per_usd' => 7.2, 'updated_at' => now()]);
+
+        // The extension asks for work: one 1688 page at a time, never the same one twice while it's being looked at
+        $first = $ext()->postJson('/api/collector/rechecks/next')->assertOk()->json('recheck');
+        $second = $ext()->postJson('/api/collector/rechecks/next')->assertOk()->json('recheck');
+        $this->assertEqualsCanonicalizing([$ali->id, $gone->id], ProductSource::whereIn('id', [$first['id'], $second['id']])->pluck('product_id')->all());
+        $this->assertNull($ext()->postJson('/api/collector/rechecks/next')->json('recheck'));
+        $byProduct = ProductSource::whereIn('id', [$first['id'], $second['id']])->pluck('id', 'product_id');
+
+        // Still ¥36 = $5 at the supplier: a $40 product keeps selling, its cost now $5
+        $ext()->postJson('/api/collector/rechecks/'.$byProduct[$ali->id], ['currency' => 'CNY',
+            'extracted' => ['title' => 'Pearl Studs', 'currency' => 'CNY', 'price' => '36.00']])->assertOk()->assertJsonPath('status', 'ok');
+        $this->assertSame('active', $ali->fresh()->status);
+        $this->assertSame(500, ProductVariant::withoutGlobalScope('store')->where('product_id', $ali->id)->value('cost'));
+
+        // The page says the product is gone: paused, with a to-do
+        $ext()->postJson('/api/collector/rechecks/'.$byProduct[$gone->id], ['gone' => '商品已下架'])->assertOk()->assertJsonPath('status', 'gone');
+        $this->assertSame('draft', $gone->fresh()->status);
+        $this->assertStringContainsString('商品已下架', (string) OperatorTask::where('subject_id', $gone->id)->value('body'));
+
+        // A claim the extension never reports on is free again after half an hour
+        ProductSource::whereKey($byProduct[$ali->id])->update(['checked_at' => null]);
+        $taken = $ext()->postJson('/api/collector/rechecks/next')->json('recheck.id');
+        $this->assertNull($ext()->postJson('/api/collector/rechecks/next')->json('recheck'));
+        $this->travel(SupplierWatch::CLAIM_MINUTES + 1)->minutes();
+        $this->assertSame($taken, $ext()->postJson('/api/collector/rechecks/next')->json('recheck.id'));
+
+        // Without the store's key: refused
+        $this->withHeaders(['X-Collector-Key' => 'wrong', 'Accept' => 'application/json'])->postJson('/api/collector/rechecks/next')->assertUnauthorized();
+    }
+
+    private function collectorKey(): string
+    {
+        return $this->withHeaders(['Authorization' => 'Bearer '.$this->a['token'], 'X-Store-Id' => (string) $this->a['store_id'], 'Accept' => 'application/json'])
+            ->postJson('/api/admin/collect/extension-key')->assertOk()->json('key');
     }
 }

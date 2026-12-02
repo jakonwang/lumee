@@ -419,6 +419,53 @@ class CollectController extends Controller
         return response()->json(['task' => $task ? $sourcing->payload($task) : null]);
     }
 
+    /** Supplier watch: the next supplier page (1688, AliExpress…) for the extension's autopilot to look at (null = none due) */
+    public function nextRecheck(Request $request, CurrentStore $current, \App\Collect\SupplierWatch $watch): JsonResponse
+    {
+        $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));
+        $current->set($store);
+        Sourcing::seen($store);
+        $s = $watch->nextForExtension();
+
+        return response()->json(['recheck' => $s ? ['id' => $s->id, 'url' => $s->url, 'currency' => $s->currency ?: 'CNY'] : null]);
+    }
+
+    /** Supplier watch: what the extension saw on that page (product data, "gone", or why it couldn't read it) */
+    public function reportRecheck(Request $request, CurrentStore $current, \App\Collect\SupplierWatch $watch, int $source): JsonResponse
+    {
+        $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));
+        $current->set($store);
+        $data = $request->validate([
+            'url' => ['nullable', 'string', 'max:2000'],
+            'html' => ['nullable', 'string', 'max:1600000'],
+            'extracted' => ['nullable', 'array'],
+            'extracted.title' => ['nullable', 'string', 'max:500'],
+            'extracted.price' => ['nullable', 'string', 'max:50'],
+            'extracted.currency' => ['nullable', 'string', 'size:3'],
+            'extracted.options' => ['nullable', 'array', 'max:3'],
+            'extracted.variants' => ['nullable', 'array', 'max:'.Item::MAX_VARIANTS],
+            'extracted.variants.*.options' => ['nullable', 'array'],
+            'extracted.variants.*.price' => ['nullable', 'string', 'max:50'],
+            'extracted.variants.*.inventory' => ['nullable', 'integer', 'min:0'],
+            'currency' => ['nullable', 'string', 'size:3'],
+            'gone' => ['nullable', 'string', 'max:300'],
+            'error' => ['nullable', 'string', 'max:300'],
+        ]);
+        $s = \App\Models\ProductSource::findOrFail($source);
+        $url = $s->url;
+        $currency = strtoupper($data['extracted']['currency'] ?? $data['currency'] ?? $s->currency ?? 'CNY');
+        $parsed = null;
+        if (isset($data['extracted']) && ! isset($data['gone'])) {
+            $fromPage = ($data['html'] ?? '') !== '' ? Parsers::page($data['html'], $url, $currency) : null;
+            $fromExt = Parsers::extracted($data['extracted'], $url, $currency);
+            $parsed = $fromExt && (! $fromPage || count($fromExt['variants']) > count($fromPage['variants'])) ? $fromExt : ($fromPage ?? $fromExt);
+            $parsed = $parsed ? Item::normalize($parsed) : null;
+        }
+        $r = \App\Ops\OpsAlerts::inOwnerLocale($store, fn () => $watch->fromExtension($store, $s, $parsed, $data['gone'] ?? null, $data['error'] ?? null));
+
+        return response()->json($r);
+    }
+
     public function reportTask(Request $request, CurrentStore $current, Sourcing $sourcing, int $task): JsonResponse
     {
         $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));

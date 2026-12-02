@@ -37,6 +37,9 @@ Route::post('collector/pages', [\App\Http\Controllers\Admin\CollectController::c
 Route::post('collector/status', [\App\Http\Controllers\Admin\CollectController::class, 'extensionStatus'])->middleware('throttle:120,1');
 // …and its autopilot (自动选品): takes the AI manager's queued product searches and reports how they went
 Route::post('collector/tasks/next', [\App\Http\Controllers\Admin\CollectController::class, 'nextTask'])->middleware('throttle:30,1');
+// Supplier watch for sites only the extension can open (1688, AliExpress…): next page to look at, and what it saw
+Route::post('collector/rechecks/next', [\App\Http\Controllers\Admin\CollectController::class, 'nextRecheck'])->middleware('throttle:30,1');
+Route::post('collector/rechecks/{source}', [\App\Http\Controllers\Admin\CollectController::class, 'reportRecheck'])->whereNumber('source')->middleware('throttle:60,1');
 Route::post('collector/tasks/{task}', [\App\Http\Controllers\Admin\CollectController::class, 'reportTask'])->whereNumber('task')->middleware('throttle:60,1');
 
 Route::prefix('admin')->group(function () {

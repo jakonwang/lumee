@@ -294,7 +294,7 @@ async function finishTask() {
 
 async function autopilot() {
   const s = await settings();
-  if (!s.autopilot || !s.api || !s.key || piloting || running) return;
+  if (!s.autopilot || !s.api || !s.key || piloting || running || checking) return;
   const { queue, pause, today } = await queueState();
   const { autopilotTask, autopilotLast = 0 } = await chrome.storage.local.get(['autopilotTask', 'autopilotLast']);
   if (autopilotTask || pause || today.n >= s.dailyLimit || queue.some((q) => q.status === 'waiting' || q.status === 'working')) return;
@@ -351,6 +351,57 @@ async function autopilot() {
     if (task && autopilotTask?.id !== task.id) await reportTask(task.id, { status: 'failed', error: e.message });
   } finally {
     piloting = false;
+    if (tab && !keepTab) chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
+// ---------- Supplier watch (供应商监控) ----------
+// With the autopilot on, the extension also re-reads supplier pages the store can't open from its server
+// (1688, AliExpress, Temu, SHEIN): one page every few minutes in a background tab, only when nothing else is running.
+// The store compares the price with what it sells for: a delisted product or one that no longer makes money is paused.
+const RECHECK_GAP = 3 * 60000;
+let checking = false;
+
+async function recheck() {
+  const s = await settings();
+  if (!s.autopilot || !s.api || !s.key || piloting || running || checking) return;
+  const { queue, pause, today } = await queueState();
+  const { autopilotTask, recheckLast = 0 } = await chrome.storage.local.get(['autopilotTask', 'recheckLast']);
+  if (autopilotTask || pause || today.n >= s.dailyLimit || queue.some((q) => q.status === 'waiting' || q.status === 'working')) return;
+  if (Date.now() - recheckLast < RECHECK_GAP) return;
+  checking = true;
+  let tab;
+  let job;
+  let keepTab = false;
+  try {
+    await chrome.storage.local.set({ recheckLast: Date.now() });
+    job = (await api('/api/collector/rechecks/next')).recheck;
+    if (!job) return;
+    tab = await chrome.tabs.create({ url: job.url, active: false });
+    await waitLoaded(tab.id);
+    await sleep(Math.max(2, s.delay) * 1000 + Math.random() * 2000);
+    const blocked = await blockedIn(tab.id).catch(() => '');
+    if (blocked) {
+      // Same as a product search: stop and let the merchant pass the check
+      keepTab = true;
+      await api('/api/collector/rechecks/' + job.id, { error: BLOCK_TEXT[blocked] }).catch(() => null);
+      await setPause({ reason: blocked, tabId: tab.id, url: job.url });
+      chrome.tabs.sendMessage(tab.id, { type: 'toast', ok: false, error: BLOCK_TEXT[blocked] + '。供应商监控已暂停：完成后会自动继续。' }).catch(() => {});
+      return;
+    }
+    const page = await read(tab.id).catch(() => null);
+    const x = page?.extracted;
+    if (!x?.title || (!x.price && !(x.variants || []).length)) {
+      await inject(tab.id, 'MAIN');
+      const gone = await run(tab.id, () => window.__lumeeGone(), [], 'MAIN').catch(() => '');
+      await api('/api/collector/rechecks/' + job.id, gone ? { gone } : { error: '页面上没有读到商品数据' });
+      return;
+    }
+    await api('/api/collector/rechecks/' + job.id, { url: page.url, html: page.html, extracted: x, currency: x.currency || job.currency });
+  } catch (e) {
+    await remember({ ok: false, url: tab?.url || job?.url || '', title: '供应商监控', error: e.message });
+  } finally {
+    checking = false;
     if (tab && !keepTab) chrome.tabs.remove(tab.id).catch(() => {});
   }
 }
@@ -423,8 +474,8 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 // Keep the queue going after rests, the daily limit, or if the worker was stopped in the middle
 chrome.alarms.create('tick', { periodInMinutes: 1 });
 // The autopilot waits for the queue's own check: started together, it would see the queue "running" and skip every tick
-chrome.alarms.onAlarm.addListener(() => { runQueue().finally(autopilot); });
+chrome.alarms.onAlarm.addListener(() => { runQueue().finally(autopilot).finally(recheck); });
 // Turning it on (or changing how often it asks) takes effect right away
 chrome.storage.onChanged.addListener((changes) => {
-  if (changes.autopilot?.newValue === true || changes.autopilotEvery) runQueue().finally(autopilot);
+  if (changes.autopilot?.newValue === true || changes.autopilotEvery) runQueue().finally(autopilot).finally(recheck);
 });

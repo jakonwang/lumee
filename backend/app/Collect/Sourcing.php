@@ -76,10 +76,16 @@ class Sourcing
         ]);
     }
 
+    /** The extension's autopilot asked for work just now (it is online) */
+    public static function seen(Store $store): void
+    {
+        Cache::put(self::seenKey($store), now()->toIso8601String(), now()->addDay());
+    }
+
     /** The extension asks for work: the oldest queued search (a stale running one counts as queued again). */
     public function claim(Store $store): ?SourcingTask
     {
-        Cache::put(self::seenKey($store), now()->toIso8601String(), now()->addDay());
+        self::seen($store);
         SourcingTask::where('status', 'running')->where('claimed_at', '<', now()->subMinutes(self::STALE_MINUTES))
             ->update(['status' => 'queued', 'claimed_at' => null]);
         $task = SourcingTask::where('status', 'queued')->oldest('id')->first();

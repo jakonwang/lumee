@@ -518,6 +518,14 @@
   window.__lumeePlatform = detectPlatform;
 
   // Is the site asking for a login or a human check instead of showing the product?
+  // Supplier watch: does this page say the product is gone or sold out? Returns the words it found, or ''.
+  // Only asked when no product could be read, so a "下架" in a recommendations strip can't trigger it.
+  window.__lumeeGone = function () {
+    const text = ((document.title || '') + '\n' + (document.body?.innerText || '')).slice(0, 5000);
+    const m = text.match(/(商品已下架|该商品已下架|宝贝已下架|已下架|商品已失效|已失效|商品不存在|页面不存在|已售罄|已售完|no longer available|item (?:is )?unavailable|product (?:is )?unavailable|this item has been removed|page not found|sold out)/i);
+    return m ? m[1] : '';
+  };
+
   window.__lumeeBlocked = function () {
     const u = location.href;
     const text = (document.body?.innerText || '').slice(0, 3000);
