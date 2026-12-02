@@ -128,6 +128,14 @@ class Publisher
             $notes[] = "毛利 {$low}% 低于底线 {$floor}%，已存为草稿，请调高售价或定价规则后再上架";
         }
 
+        // Brand focus: outside the brand's categories or price band, an "active" product is kept as a draft
+        $why = \App\Content\BrandKit::for($store)->misfit($d['product_type'] ?? null, (array) ($d['tags'] ?? []), (string) $d['title'],
+            collect($d['variants'] ?? [])->pluck('price')->filter()->min());
+        if ($why && Product::whereKey($product->id)->value('status') === 'active') {
+            Product::whereKey($product->id)->update(['status' => 'draft']);
+            $notes[] = $why.__('，已存为草稿');
+        }
+
         $item->forceFill(['status' => 'published', 'product_id' => $product->id, 'error' => $notes ? implode('；', $notes) : null])->save();
 
         return $product;

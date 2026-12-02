@@ -19,6 +19,7 @@ interface Plan {
   month: { profit: number; projected: number; target: number; elapsed_pct: number; on_track: boolean | null; gap: number | null }
   quotas: Record<string, number>
   bottlenecks: { code: string; message: string }[]
+  brand: Record<'repeat' | 'organic' | 'rating' | 'focus', { value: number | null; target: number; ok: boolean | null; orders?: number; visits?: number; reviews?: number; set?: boolean; outside?: number | null }>
 }
 
 const message = useMessage()
@@ -65,6 +66,20 @@ const progress = computed(() => {
   const m = plan.value?.month
   if (!m || !m.target) return 0
   return Math.max(0, Math.min(100, (m.projected / m.target) * 100))
+})
+const brandRows = computed(() => {
+  const b = plan.value?.brand
+  if (!b) return []
+  return [
+    { key: 'repeat', label: t('复购订单占比'), value: b.repeat.value === null ? null : `${b.repeat.value}%`, target: `≥ ${b.repeat.target}%`, ok: b.repeat.ok,
+      hint: b.repeat.value === null ? t('近 90 天订单不足 20 单') : t('近 90 天 {0} 单', [b.repeat.orders ?? 0]) },
+    { key: 'organic', label: t('自然流量占比'), value: b.organic.value === null ? null : `${b.organic.value}%`, target: `≥ ${b.organic.target}%`, ok: b.organic.ok,
+      hint: b.organic.value === null ? t('近 30 天访问不足 100 次') : t('近 30 天 {0} 次访问', [b.organic.visits ?? 0]) },
+    { key: 'rating', label: t('评价评分'), value: b.rating.value === null ? null : String(b.rating.value), target: `≥ ${b.rating.target}`, ok: b.rating.ok,
+      hint: t('{0} 条公开评价', [b.rating.reviews ?? 0]) },
+    { key: 'focus', label: t('主营品类占比'), value: b.focus.value === null ? null : `${b.focus.value}%`, target: `≥ ${b.focus.target}%`, ok: b.focus.ok,
+      hint: b.focus.set ? t('{0} 件不在主营范围', [b.focus.outside ?? 0]) : t('还没设主营品类') },
+  ]
 })
 const assumed = computed(() => {
   const a = plan.value?.assumptions.from_actuals
@@ -130,6 +145,17 @@ const assumed = computed(() => {
             <div v-else class="muted">{{ t('目前没有明显的瓶颈。') }}</div>
           </NCard>
 
+          <NCard size="small" :title="t('品牌健康')">
+            <template #header-extra><span class="muted">{{ t('从代发店走向品牌店的四个指标') }}</span></template>
+            <div class="brand">
+              <div v-for="b in brandRows" :key="b.key" class="brand-row">
+                <div class="k">{{ b.label }}</div>
+                <div class="v" :class="{ good: b.ok === true }">{{ b.value ?? '—' }}</div>
+                <div class="s">{{ t('目标 {0}', [b.target]) }} · {{ b.hint }}</div>
+              </div>
+            </div>
+          </NCard>
+
           <NCard size="small" :title="t('AI 店长今天的工作量')">
             <template #header-extra><span class="muted">{{ modeLabel[plan.mode] }}</span></template>
             <div class="quotas">
@@ -166,6 +192,8 @@ const assumed = computed(() => {
 .quotas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 10px; }
 .quota { padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); }
 .quota .v { font-size: 22px; color: var(--brand-700); }
+.brand { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.brand-row .v.good { color: var(--brand-700); }
 @container (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) {
   .funnel { grid-template-columns: 1fr; }

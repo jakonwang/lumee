@@ -6,7 +6,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
-  NButton, NCard, NCheckbox, NColorPicker, NDynamicTags, NEmpty, NForm, NFormItem, NInput, NInputNumber, NPagination,
+  NAlert, NButton, NCard, NCheckbox, NColorPicker, NDynamicTags, NEmpty, NForm, NFormItem, NInput, NInputNumber, NPagination,
   NProgress, NRadioButton, NRadioGroup, NSelect, NSpin, NSwitch, useMessage,
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
@@ -79,9 +79,28 @@ async function standardize(scope: 'main' | 'all') {
 interface Kit {
   positioning: string; audience: string; voice: string; banned_words: string[]; title_pattern: string; title_min: number; title_max: number
   ratio: string; background: string; padding: number; min_images: number; sections: string[]; min_score: number; removebg_connected: boolean
+  categories: string[]; price_min: number; price_max: number
 }
 const kit = reactive<Kit>({ positioning: '', audience: '', voice: '', banned_words: [], title_pattern: '', title_min: 30, title_max: 90,
-  ratio: '3:4', background: '#F7F5F2', padding: 8, min_images: 4, sections: [], min_score: 0, removebg_connected: false })
+  ratio: '3:4', background: '#F7F5F2', padding: 8, min_images: 4, sections: [], min_score: 0, removebg_connected: false,
+  categories: [], price_min: 0, price_max: 0 })
+// AI brand draft: fills the form (not saved until the merchant saves)
+const drafting = ref(false)
+const draftWhy = ref('')
+async function draftBrand() {
+  drafting.value = true
+  try {
+    const d = (await http.post('/content/brand-kit/draft')).data.data
+    const { why, ...fields } = d
+    Object.assign(kit, fields)
+    draftWhy.value = why
+    message.success(t('AI 已填好品牌资料，检查后点保存才会生效'))
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    drafting.value = false
+  }
+}
 const allSections = ref<string[]>([])
 const removebgKey = ref('')
 // Image generation service for AI scene / model pictures
@@ -216,11 +235,19 @@ onMounted(() => { load(); loadKit() })
 
     <template v-else>
       <NCard :title="t('品牌')" size="small">
+        <template #header-extra><NButton size="small" secondary type="primary" :loading="drafting" @click="draftBrand">{{ t('AI 生成品牌资料') }}</NButton></template>
+        <NAlert v-if="draftWhy" type="success" :bordered="false" :title="t('AI 的建议')" closable style="margin-bottom: 12px" @close="draftWhy = ''">{{ draftWhy }}</NAlert>
         <NForm label-placement="top">
           <NFormItem :label="t('品牌定位')"><NInput v-model:value="kit.positioning" maxlength="300" :placeholder="t('例如：给 25–35 岁都市女性的平价轻奢饰品')" /></NFormItem>
           <NFormItem :label="t('目标人群')"><NInput v-model:value="kit.audience" maxlength="300" :placeholder="t('例如：注重设计、预算有限的上班族')" /></NFormItem>
           <NFormItem :label="t('品牌语气')"><NInput v-model:value="kit.voice" maxlength="300" :placeholder="t('例如：温暖、自信、简洁；不用感叹号堆砌')" /></NFormItem>
           <NFormItem :label="t('禁用词（标题和描述里不能出现）')"><NDynamicTags v-model:value="kit.banned_words" /></NFormItem>
+          <NFormItem :label="t('主营品类（1–2 个关键词，匹配商品类型、标签或标题）')"><NDynamicTags v-model:value="kit.categories" :max="10" /></NFormItem>
+          <div class="two">
+            <NFormItem :label="t('价格带下限（0 = 不限）')"><NInputNumber v-model:value="kit.price_min" :min="0" :precision="2" style="width: 100%" /></NFormItem>
+            <NFormItem :label="t('价格带上限（0 = 不限）')"><NInputNumber v-model:value="kit.price_max" :min="0" :precision="2" style="width: 100%" /></NFormItem>
+          </div>
+          <p class="fine-note">{{ t('设了主营品类或价格带后，不符合的采集商品上架时会存为草稿，AI 店长也只在这个范围里选品。') }}</p>
         </NForm>
       </NCard>
 
@@ -347,4 +374,5 @@ onMounted(() => { load(); loadKit() })
   .score-cell { justify-content: flex-start; }
   .img-kit, .two { grid-template-columns: 1fr; }
 }
+.fine-note { margin: 0; font-size: 12px; color: var(--ink-muted); line-height: 1.6; }
 </style>

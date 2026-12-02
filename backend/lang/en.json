@@ -1259,5 +1259,11 @@
   "在售商品只有 :n 件：先补到 20 件以上，再谈流量": "Only :n products on sale: get to 20 or more before chasing traffic",
   "访客不够：近 30 天 :v 人，目标每月约 :t 人。多写 SEO 页、上 Google 免费商品展示，并把广告预算集中在卖得好的商品上": "Not enough visitors: :v in the last 30 days against about :t a month. Write more SEO pages, use free Google listings, and put the ad budget on products that sell",
   "访客不够：近 30 天 :v 人，目标每月约 :t 人。没有广告预算时只能靠 SEO、Google 免费商品展示、社媒和开发信，见效通常要 2–4 个月": "Not enough visitors: :v in the last 30 days against about :t a month. Without an ad budget it's SEO, free Google listings, social and outreach, which usually take 2–4 months",
-  "转化率 :c% 偏低：优化主推商品的图片、价格、评价和运费说明": "Conversion of :c% is low: improve photos, prices, reviews and shipping details of the main products"
+  "转化率 :c% 偏低：优化主推商品的图片、价格、评价和运费说明": "Conversion of :c% is low: improve photos, prices, reviews and shipping details of the main products",
+  "不在主营品类（:c）里": "outside the focus categories (:c)",
+  "售价 :p 不在品牌价格带（:a–:b）里": "price :p is outside the brand's price band (:a–:b)",
+  "，已存为草稿": ", kept as a draft",
+  "还没有定主营品类和价格带：在「内容工坊 › 品牌规范」里用 AI 生成品牌资料，选定 1–2 个品类": "No focus categories or price band yet: draft the brand profile with AI under Content studio › Brand kit and pick 1–2 categories",
+  ":n 件在售商品不在主营品类或价格带里：店铺像杂货铺会伤品牌，逐步下架或换成主营品类": ":n products on sale are outside the focus categories or price band: a general-store feel hurts the brand, phase them out or replace them",
+  "真实评价还不到 3 条：确认发货后的求评邮件已开启，新品页没有评价会影响转化": "Fewer than 3 real reviews: make sure review requests after shipping are on; product pages without reviews convert worse"
 }

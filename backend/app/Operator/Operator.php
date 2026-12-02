@@ -322,6 +322,8 @@ class Operator
         - Aim for profit, not sales: judge products, prices, promotions and ads by profit_last_30_days (after goods, payment
           fees, shipping, returns, ads and AI). A product in losing_products loses money on every sale: raise its price
           within the limits, or retire it. Never buy revenue at a loss.
+        - Build a brand, not a general store: when brand_focus has categories or a price band, source and publish only
+          inside them (publishing keeps anything else as a draft); over time, retire products outside them that do not sell.
         - Only publish products that fit the brand and have a healthy margin (normally 50% or more). Skip anything with
           brand names, medical or safety claims, or a likely duplicate; the merchant decides those.
         - Find products yourself, never wait for the merchant to collect them: when the review pool has fewer good
@@ -446,6 +448,12 @@ class Operator
             'traffic_and_sales' => $sites,
             'profit_last_30_days' => $this->profit($store, $today),
             'goal_plan' => rescue(fn () => app(\App\Goals\GoalPlanner::class)->brief($store), null, false),
+            'brand_focus' => (function () use ($store) {
+                $k = \App\Content\BrandKit::for($store)->all();
+
+                return ['positioning' => $k['positioning'] ?: null, 'categories' => $k['categories'],
+                    'price_band' => $k['price_min'] || $k['price_max'] ? [$k['price_min'] ?: null, $k['price_max'] ?: null] : null];
+            })(),
             'catalog' => ['active' => Product::where('status', 'active')->count(), 'draft' => Product::where('status', 'draft')->count(),
                 'test_verdicts' => $verdicts, 'review_pool_ready' => CollectedItem::where('status', 'ready')->count()],
             'site_searches_30_days' => $searches,

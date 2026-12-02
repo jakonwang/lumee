@@ -53,6 +53,10 @@ class ContentController extends Controller
             'sections' => ['array'],
             'sections.*' => [Rule::in(BrandKit::SECTIONS)],
             'min_score' => ['required', 'integer', 'min:0', 'max:100'],
+            'categories' => ['sometimes', 'array', 'max:10'],
+            'categories.*' => ['string', 'max:60'],
+            'price_min' => ['sometimes', 'numeric', 'min:0', 'max:1000000'],
+            'price_max' => ['sometimes', 'numeric', 'min:0', 'max:1000000'],
             'removebg_key' => ['nullable', 'string', 'max:200'],
             'image_ai_provider' => ['nullable', Rule::in(array_keys(\App\Content\SceneImages::PROVIDERS))],
             'image_ai_key' => ['nullable', 'string', 'max:300'],
@@ -66,6 +70,20 @@ class ContentController extends Controller
         \App\Content\SceneImages::for($current->getOrFail()->refresh())->save($request->only('image_ai_provider', 'image_ai_key', 'image_ai_quota'));
 
         return $this->brandKit($current);
+    }
+
+    /** AI proposes the brand kit (positioning, voice, focus categories, price band); not saved until the merchant saves the form */
+    public function draftBrandKit(CurrentStore $current): JsonResponse
+    {
+        $store = $current->getOrFail();
+        if (! \App\LeadFinder\LeadAi::ready($store)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['ai' => __('还没有配置 AI（Claude API Key）')]);
+        }
+        try {
+            return response()->json(['data' => app(\App\Content\BrandDraft::class)->propose($store)]);
+        } catch (\RuntimeException $e) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['ai' => $e->getMessage()]);
+        }
     }
 
     /** Products by content score (lowest first), with the main problems. Scores of this page are refreshed. */

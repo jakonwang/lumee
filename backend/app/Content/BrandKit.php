@@ -41,8 +41,37 @@ final class BrandKit
             'min_images' => max(1, min(12, (int) ($k['min_images'] ?? 4))),
             'sections' => array_values(array_intersect((array) ($k['sections'] ?? ['highlights', 'details', 'materials', 'size', 'care']), self::SECTIONS)),
             'min_score' => max(0, min(100, (int) ($k['min_score'] ?? 0))),
+            // Focus: the 1–2 categories the brand sells and its price band (store currency, 0 = no limit)
+            'categories' => array_values(array_filter(array_map(fn ($c) => trim((string) $c), (array) ($k['categories'] ?? [])))),
+            'price_min' => max(0, (float) ($k['price_min'] ?? 0)),
+            'price_max' => max(0, (float) ($k['price_max'] ?? 0)),
             'removebg_connected' => ! empty($k['removebg_key']),
         ];
+    }
+
+    /**
+     * Does a product fit the brand's focus? null when it does, else why not (in the merchant's language).
+     * A category matches the product type, a tag or the title (any language, case-insensitive);
+     * the price band is checked on the lowest selling price ($minPrice, store currency, minor units).
+     */
+    public function misfit(?string $type, array $tags, string $title, ?int $minPrice): ?string
+    {
+        $k = $this->all();
+        if ($k['categories']) {
+            $hay = mb_strtolower(implode(' | ', [(string) $type, implode(' ', $tags), $title]));
+            $hit = collect($k['categories'])->contains(fn ($c) => str_contains($hay, mb_strtolower($c)));
+            if (! $hit) {
+                return __('不在主营品类（:c）里', ['c' => implode('、', $k['categories'])]);
+            }
+        }
+        if ($minPrice !== null && $minPrice > 0) {
+            $p = $minPrice / 100;
+            if (($k['price_min'] > 0 && $p < $k['price_min']) || ($k['price_max'] > 0 && $p > $k['price_max'])) {
+                return __('售价 :p 不在品牌价格带（:a–:b）里', ['p' => number_format($p, 2), 'a' => $k['price_min'] ?: '0', 'b' => $k['price_max'] ?: '∞']);
+            }
+        }
+
+        return null;
     }
 
     public function save(array $data): void
@@ -51,7 +80,7 @@ final class BrandKit
         $old = (array) ($settings['brand_kit'] ?? []);
         $kit = [...$old, ...array_intersect_key($data, array_flip([
             'positioning', 'audience', 'voice', 'banned_words', 'title_pattern', 'title_min', 'title_max',
-            'ratio', 'background', 'padding', 'min_images', 'sections', 'min_score',
+            'ratio', 'background', 'padding', 'min_images', 'sections', 'min_score', 'categories', 'price_min', 'price_max',
         ]))];
         // remove.bg key: "" removes it, null/absent keeps it; stored encrypted
         if (array_key_exists('removebg_key', $data) && $data['removebg_key'] !== null) {

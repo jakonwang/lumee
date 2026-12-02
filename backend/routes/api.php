@@ -183,6 +183,7 @@ Route::prefix('admin')->group(function () {
                 $ct = \App\Http\Controllers\Admin\ContentController::class;   // content workshop (内容工坊)
                 Route::get('content/brand-kit', [$ct, 'brandKit']);
                 Route::put('content/brand-kit', [$ct, 'saveBrandKit']);
+                Route::post('content/brand-kit/draft', [$ct, 'draftBrandKit'])->middleware('throttle:10,1');
                 Route::get('content/products', [$ct, 'products']);
                 Route::post('content/rescore', [$ct, 'rescore'])->middleware('throttle:10,1');
                 Route::post('content/images/standardize', [$ct, 'standardize'])->middleware('throttle:30,1');

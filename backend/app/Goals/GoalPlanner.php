@@ -148,6 +148,8 @@ class GoalPlanner
         }
 
         $r2 = fn ($v) => $v === null ? null : round($v, 2);
+        $health = app(BrandHealth::class);
+        $brand = $health->measure($store);
 
         return [
             'goal' => $g, 'set' => $set, 'currency' => $store->baseCurrency(), 'mode' => $mode,
@@ -160,7 +162,8 @@ class GoalPlanner
             'month' => ['profit' => $r2($mtd), 'projected' => $projected, 'target' => $g['monthly_profit'], 'elapsed_pct' => (int) round($elapsed * 100),
                 'on_track' => $set ? $projected >= $g['monthly_profit'] : null, 'gap' => $set ? $r2(max(0, $g['monthly_profit'] - $projected)) : null],
             'quotas' => $quotas,
-            'bottlenecks' => $this->bottlenecks($store, $g, $visits30, $visitors, $conversion, $haveVisits, $lowMargin, $margin30),
+            'bottlenecks' => [...$this->bottlenecks($store, $g, $visits30, $visitors, $conversion, $haveVisits, $lowMargin, $margin30), ...$health->advice($brand)],
+            'brand' => $brand,
         ];
     }
 
@@ -198,6 +201,7 @@ class GoalPlanner
         return ['monthly_profit_target' => $p['goal']['monthly_profit'], 'contribution_margin_floor_pct' => $p['goal']['min_margin_pct'],
             'ad_budget_month' => $p['goal']['ad_budget_month'], 'focus' => $p['goal']['focus'] ?: null, 'pace' => $p['mode'],
             'month' => $p['month'], 'needs_per_day' => $p['day_needs'], 'todays_quotas' => $p['quotas'],
-            'bottlenecks' => array_column($p['bottlenecks'], 'message')];
+            'bottlenecks' => array_column($p['bottlenecks'], 'message'),
+            'brand_health' => array_map(fn ($m) => ['value' => $m['value'], 'target' => $m['target']], $p['brand'])];
     }
 }

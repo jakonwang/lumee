@@ -37,7 +37,7 @@ class LeadAi
         $sender = LeadSettings::sender($store);
         $product = trim(($sender['products'] ?: $profile['pitch']) ?: ($lead->search ? implode(', ', $lead->search->keywords) : ''));
 
-        $prompt = "We are a manufacturer looking for B2B buyers. Our products: {$product}.\n"
+        $prompt = self::identity($store, $sender)." looking for B2B buyers. Our products: {$product}.\n"
             ."Judge whether the business below is a likely buyer (wholesaler/distributor/importer, repair shop, retailer, e-commerce seller or brand that would purchase our products).\n\n"
             .$this->describe($lead)
             ."\n\nReturn JSON. fit: 0-100 (90+ = clearly sells/uses exactly our product category and buys in volume; 60-89 = sells closely related products; 30-59 = possible but unclear; <30 = unrelated). "
@@ -77,7 +77,9 @@ class LeadAi
             'Website' => $s['website'], 'WhatsApp' => $s['whatsapp'], 'Email' => $s['email'],
         ])->filter()->map(fn ($v, $k) => "$k: $v")->implode("\n");
 
-        $prompt = "Write a short first-contact B2B email from a manufacturer to a potential buyer.\n\nSENDER (us):\n{$me}\n\nRECIPIENT:\n".$this->describe($lead)
+        $voice = \App\Content\BrandKit::for($store)->all()['voice'];
+        $prompt = 'Write a short first-contact B2B email from '.self::identity($store, $s)." to a potential buyer.\n\nSENDER (us):\n{$me}\n\nRECIPIENT:\n".$this->describe($lead)
+            .($voice !== '' ? "\n\nBrand voice: {$voice}" : '')
             ."\n\nRules: write in {$langName}. 90-150 words. Open with one specific, true detail about the recipient's business taken from the information above (no flattery, nothing invented). "
             .'Say in one or two sentences what we make and why it fits them (their customer type). Offer one low-friction next step (free samples, catalog and price list, or a quick WhatsApp chat). '
             .'Plain text, no markdown, no placeholders in brackets — if a sender detail is missing, leave it out. Sign off with the sender name and company. '
@@ -104,7 +106,7 @@ class LeadAi
         $profiles = collect(LeadProfiles::all())->map(fn ($p, $k) => "{$k}: {$p['label']}")->implode('; ');
         $countries = collect(LeadProfiles::countries())->map(fn ($c, $k) => "{$k} ({$c['en']}, language: {$c['lang']})")->implode('; ');
         $sender = LeadSettings::sender($store);
-        $prompt = "A manufacturer describes the B2B buyers they want to find. Turn it into a business-listing search.\n\n"
+        $prompt = "A brand describes the B2B buyers (resellers) they want to find. Turn it into a business-listing search.\n\n"
             ."Request: {$request}\n".($sender['products'] ? "Their products: {$sender['products']}\n" : '')
             ."\nProduct profiles: {$profiles}\nCountries (ISO code, name, language): {$countries}\n\n"
             .'Return JSON: industry = one profile key (use custom when no profile fits); country = one ISO code from the list (pick the best market if none is named); '
@@ -154,6 +156,18 @@ class LeadAi
 
         return ['language' => 'en', 'subject' => 'Factory-direct '.(str_contains($products, 'protector') ? 'screen protectors' : 'supply').' for '.$lead->name,
             'body' => $body, 'subject_zh' => '', 'body_zh' => ''];
+    }
+
+    /**
+     * Who we are, for prompts: the sender's company and the brand's positioning. Never claims to be a manufacturer:
+     * a dropshipping brand is not a factory, and buyers check.
+     */
+    public static function identity(Store $store, array $sender): string
+    {
+        $positioning = \App\Content\BrandKit::for($store)->all()['positioning'];
+        $company = trim((string) ($sender['company'] ?? '')) ?: $store->name;
+
+        return "We are {$company}".($positioning !== '' ? " ({$positioning})" : ', a brand');
     }
 
     private function describe(Lead $lead): string
