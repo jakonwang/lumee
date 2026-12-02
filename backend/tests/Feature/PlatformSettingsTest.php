@@ -69,7 +69,7 @@ class PlatformSettingsTest extends TestCase
         // Bad option rejected; clearing falls back to .env (empty here)
         $this->as()->putJson('/api/ops/settings', ['values' => ['services.paypal.mode' => 'prod']])->assertUnprocessable();
         $this->as()->putJson('/api/ops/settings', ['values' => ['services.paypal.secret' => null]])->assertOk();
-        $this->assertNull(config('services.paypal.secret'));
+        $this->assertEmpty(config('services.paypal.secret'));   // null, or '' when .env has an empty PAYPAL_SECRET= (as in CI)
         $this->assertSame([], array_diff(['services.paypal.client_id', 'services.paypal.mode'], array_keys(PlatformSettings::saved())));
         $this->as()->getJson('/api/admin/settings/payments')->assertJsonPath('available.paypal', false);
     }
