@@ -181,6 +181,8 @@ Route::post('/webhooks/17track', \App\Http\Controllers\Webhooks\TrackingWebhookC
 
 // Caddy on-demand TLS: may this host get a certificate? (see docs/https.md)
 Route::get('/internal/tls/ask', \App\Http\Controllers\TlsAskController::class)->middleware('throttle:600,1');
+// Scheduler / queue worker heartbeat for uptime monitors (loopback or ?token=)
+Route::get('/internal/health', \App\Http\Controllers\HealthController::class)->middleware('throttle:60,1');
 Route::post('/webhooks/paypal', \App\Http\Controllers\Webhooks\PayPalWebhookController::class)->middleware('throttle:60,1');
 
 // Unknown paths on a storefront: give URL redirects a chance before the 404

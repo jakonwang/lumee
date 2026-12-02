@@ -640,7 +640,7 @@ class Tools
         $product->refresh();
 
         return [['product_id' => $product->id, 'title' => $product->title, 'product_status' => $product->status,
-            'note' => $product->status === 'draft' ? '内容分不够，已存为草稿' : null], ['product', $product->id],
+            'note' => $product->status === 'draft' ? ($item->fresh()->error ?: '已存为草稿') : null], ['product', $product->id],
             $product->status === 'active' ? ['type' => 'product_status', 'product_id' => $product->id, 'from' => 'draft'] : null];
     }
 

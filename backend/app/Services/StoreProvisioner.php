@@ -40,6 +40,9 @@ class StoreProvisioner
                 ['name' => 'Express Shipping', 'description' => '3–5 business days', 'price' => 2490, 'position' => 2],
             ]));
 
+            // A default markup, so collected products are never priced at cost (editable in 采集 › 定价规则)
+            \App\Collect\Pricing::defaultRule()->forceFill(['store_id' => $store->id])->save();
+
             return $store->load('domains');
         });
     }

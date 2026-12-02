@@ -127,7 +127,7 @@ const repriceRule = ref<number | null>(null)
 
 // Publish
 const showPublish = ref(false)
-const pub = reactive({ status: 'draft' as 'draft' | 'active', collection_ids: [] as number[], marketMode: 'fit' as 'all' | 'fit' | 'chosen', minFit: 50, market_ids: [] as number[], inventory: 0 })
+const pub = reactive({ status: 'draft' as 'draft' | 'active', collection_ids: [] as number[], marketMode: 'fit' as 'all' | 'fit' | 'chosen', minFit: 50, market_ids: [] as number[], inventory: 99 })
 // With "where it fits": which markets each selected item would go to (unscored markets stay on)
 const fitPreview = computed(() => ctx.value.markets.map((m) => {
   const items = rows.value.filter((r) => selected.value.includes(r.id))

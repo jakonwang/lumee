@@ -295,6 +295,38 @@ class CheckoutTest extends TestCase
         $this->assertNull($manual->fresh()->cancelled_at);
     }
 
+    public function test_paid_order_with_a_missed_webhook_is_never_cancelled(): void
+    {
+        config(['services.stripe.secret' => 'sk_test_x']);
+        $session = ['id' => 'cs_paid', 'url' => 'https://checkout.stripe.com/p'];
+        $down = false;
+        Http::fake(function (\Illuminate\Http\Client\Request $r) use (&$session, &$down) {
+            if ($r->method() === 'GET' && $down) {
+                return Http::response(['error' => ['message' => 'unavailable']], 503);
+            }
+
+            return Http::response($session);
+        });
+        $this->shopper($this->addToCart($this->variantId, 1))->post(self::HOST.'/checkout', $this->checkoutData(['payment_gateway' => 'stripe']));
+        $order = Order::withoutGlobalScope('store')->latest('id')->firstOrFail();
+        $this->assertSame('cs_paid', $order->payment_reference);
+
+        // Stripe can't be reached: the order waits for the next run instead of being cancelled
+        $this->travel(25)->hours();
+        $down = true;
+        $this->artisan('lumee:expire-unpaid-orders')->assertSuccessful();
+        $this->assertNull($order->fresh()->cancelled_at);
+        $this->assertSame('pending', $order->fresh()->financial_status);
+
+        // The buyer paid but the webhook never arrived: Stripe says paid, so the order is marked paid, not cancelled
+        $down = false;
+        $session = [...$session, 'payment_status' => 'paid', 'payment_intent' => 'pi_paid', 'metadata' => ['order_id' => (string) $order->id]];
+        $this->artisan('lumee:expire-unpaid-orders')->assertSuccessful();
+        $this->assertNull($order->fresh()->cancelled_at);
+        $this->assertSame('paid', $order->fresh()->financial_status);
+        $this->assertSame('pi_paid', $order->fresh()->payment_reference);
+    }
+
     public function test_stripe_expired_checkout_cancels_right_away(): void
     {
         config(['services.stripe.secret' => 'sk_test_x', 'services.stripe.webhook_secret' => 'whsec_test']);

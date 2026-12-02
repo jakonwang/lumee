@@ -117,7 +117,7 @@ class CollectTest extends TestCase
         $this->assertSame('shopify', $row['platform']);
         $this->assertSame('Silk Scarf', $row['title']);           // noise removed, SHOUTING fixed
         $this->assertSame(2, $row['variants_count']);
-        $this->assertSame('24.00', $row['price_min']);            // no rule yet: the source price
+        $this->assertSame('74.99', $row['price_min']);            // new stores get the default markup: 24 × 3 + 2, ending .99 (never the bare cost)
         $d = $this->item()->data;
         $this->assertStringNotContainsString('<script', $d['description']);
         $this->assertStringNotContainsString('onclick', $d['description']);
@@ -330,6 +330,32 @@ class CollectTest extends TestCase
         // Without a Claude key the AI action explains what to set up
         $this->collect('https://shop.example.com/products/silk-scarf');
         $this->as()->postJson('/api/admin/collect/items/bulk', ['ids' => [$this->item()->id], 'action' => 'ai'])->assertJsonValidationErrors('action');
+    }
+
+    public function test_publishing_guards_margin_and_dropship_stock(): void
+    {
+        // Every new store has the default markup rule, with no invented crossed-out price
+        $this->as()->getJson('/api/admin/collect/pricing-rules')->assertOk()
+            ->assertJsonPath('data.0.multiplier', 3)->assertJsonPath('data.0.compare_multiplier', null);
+
+        $this->collect('https://shop.example.com/products/silk-scarf');
+        $id = $this->item()->id;
+        $d = $this->item()->data;
+        $this->assertNull($d['variants'][0]['compare_at_price']);   // the supplier's "was" price is not ours
+
+        // Priced near cost (24 → 30 = 20% margin, under the 40% floor): published as a draft, with the reason
+        $this->as()->putJson("/api/admin/collect/items/{$id}", [
+            'title' => 'Thin Margin Scarf', 'description' => '<p>Silk.</p>', 'images' => $d['images'],
+            'variants' => [['price' => '30.00', 'cost' => '24.00'], ['price' => '80.00', 'cost' => '32.00']],
+        ])->assertOk();
+        $this->as()->postJson('/api/admin/collect/items/bulk', ['ids' => [$id], 'action' => 'publish', 'status' => 'active'])->assertOk();
+        $product = Product::withoutGlobalScope('store')->where('title', 'Thin Margin Scarf')->firstOrFail();
+        $this->assertSame('draft', $product->status);
+        $this->assertStringContainsString('毛利 20', (string) $this->item()->error);
+
+        // No stock figure from the supplier or the merchant: dropship default, not "sold out"
+        $stock = ProductVariant::withoutGlobalScope('store')->where('product_id', $product->id)->pluck('inventory_quantity')->all();
+        $this->assertSame([\App\Collect\Publisher::DROPSHIP_STOCK, \App\Collect\Publisher::DROPSHIP_STOCK], $stock);
     }
 
     public function test_items_are_per_store(): void

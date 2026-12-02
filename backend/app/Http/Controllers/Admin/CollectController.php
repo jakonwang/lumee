@@ -242,7 +242,7 @@ class CollectController extends Controller
                         'market_ids' => ($data['market_mode'] ?? 'chosen') === 'chosen' && isset($data['market_ids']) ? Market::whereIn('id', $data['market_ids'])->pluck('id')->all() : null,
                         'market_mode' => $data['market_mode'] ?? null,
                         'min_fit' => $data['min_fit'] ?? \App\Markets\MarketFit::DEFAULT_MIN,
-                        'inventory' => $data['inventory'] ?? 0,
+                        'inventory' => $data['inventory'] ?? \App\Collect\Publisher::DROPSHIP_STOCK,
                     ]);
                 }
                 $done = $ready->count();

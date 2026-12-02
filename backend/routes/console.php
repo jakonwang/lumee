@@ -2,6 +2,10 @@
 
 use Illuminate\Support\Facades\Schedule;
 
+// Heartbeats: the scheduler stamps its own, and a tiny queued job proves a worker is running (GET /internal/health)
+Schedule::call(fn () => \App\Support\Heartbeat::beat('schedule'))->everyMinute()->name('heartbeat')->withoutOverlapping();
+Schedule::job(new \App\Jobs\QueueHeartbeat)->everyMinute();
+
 // Clean up images uploaded in the product editor but never saved to a product.
 // Requires the scheduler: `php artisan schedule:work` (dev) or a cron entry for `schedule:run`.
 Schedule::command('lumee:prune-images')->dailyAt('03:30');

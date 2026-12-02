@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  *  - Card / wallet payments: after 24 hours (Stripe checkout links stop working then too).
  *  - Vouchers and bank slips the buyer pays later (OXXO, boleto…): after 7 days, if Stripe didn't report the expiry first.
  * Offline methods (bank transfer, cash on delivery, payment terms) are left to the merchant.
+ * Before cancelling, the payment provider is asked whether the order was paid after all (missed webhook): a paid
+ * order is marked paid instead; when the provider can't be reached the order waits for the next run.
  */
 class ExpireUnpaidOrders extends Command
 {
@@ -56,6 +58,10 @@ class ExpireUnpaidOrders extends Command
                         continue;   // still within the time the buyer has to pay at the shop / bank
                     }
                     $current->set(Store::findOrFail($order->store_id));
+                    $paid = self::paidAtProvider($order);
+                    if ($paid !== false) {
+                        continue;   // paid after all (now marked paid), or the provider couldn't be asked: try again next run
+                    }
                     if (self::cancel($orders, $order)) {
                         $count++;
                     }
@@ -64,6 +70,29 @@ class ExpireUnpaidOrders extends Command
         $this->info("Reminded {$reminded} and cancelled {$count} unpaid order(s).");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Ask the order's payment provider whether it was paid, marking it paid if so.
+     * true = paid, false = not paid (or the provider has no way to ask / is no longer set up), null = couldn't ask.
+     */
+    public static function paidAtProvider(Order $order): ?bool
+    {
+        $gateway = app(\App\Payments\GatewayRegistry::class)->get((string) $order->payment_gateway);
+        if (! $gateway || ! $gateway->isAvailable()) {
+            return false;
+        }
+        $method = method_exists($gateway, 'confirm') ? 'confirm' : (method_exists($gateway, 'capture') ? 'capture' : null);
+        if (! $method) {
+            return false;
+        }
+        try {
+            return (bool) $gateway->{$method}($order);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /** Cancel an unpaid order, putting its stock back (no email: the buyer chose not to pay). */

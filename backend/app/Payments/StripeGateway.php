@@ -308,6 +308,31 @@ class StripeGateway implements PaymentGateway
         return (string) $res->json('id');
     }
 
+    /**
+     * Ask Stripe whether the Checkout Session was paid, and mark the order paid if so (a missed or misconfigured
+     * webhook must never let a paid order be cancelled as unpaid). Safe to call repeatedly. Returns true when paid.
+     */
+    public function confirm(Order $order): bool
+    {
+        if ($order->isPaid()) {
+            return true;
+        }
+        $ref = (string) $order->payment_reference;
+        if ($order->payment_gateway !== 'stripe' || ! str_starts_with($ref, 'cs_')) {
+            return false;
+        }
+        $session = $this->api()->get("https://api.stripe.com/v1/checkout/sessions/{$ref}");
+        if ($session->failed()) {
+            throw new RuntimeException('Stripe session read failed: '.$session->body());
+        }
+        if ($session->json('payment_status') !== 'paid' || (string) $session->json('metadata.order_id') !== (string) $order->id) {
+            return false;
+        }
+        $order->markPaid($session->json('payment_intent') ?: $ref);
+
+        return true;
+    }
+
     /** Orders store the PaymentIntent once paid; older ones may still hold the Checkout Session id. */
     private function paymentIntentId(Order $order): string
     {

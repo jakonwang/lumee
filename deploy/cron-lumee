@@ -1,0 +1,3 @@
+# Lumée scheduler — copy to /etc/cron.d/lumee (owned by root, mode 644).
+# Runs every scheduled task: AI manager, unpaid-order checks, emails, tracking, exchange rates, heartbeats…
+* * * * * www-data cd /var/www/lumee/backend && php artisan schedule:run >> /dev/null 2>&1

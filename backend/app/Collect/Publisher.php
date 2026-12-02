@@ -22,11 +22,15 @@ use Throwable;
  * Review pool → catalog. Creates the product (images downloaded to our storage, never hot-linked),
  * records its cost and source, and limits it to the chosen markets.
  *
- * $options: status (draft|active), collection_ids[], market_ids (null = every market), inventory (default stock),
+ * $options: status (draft|active), collection_ids[], market_ids (null = every market), inventory (default stock; a
+ *           dropshipped product with no stock figure gets DROPSHIP_STOCK, so it is not shown as sold out),
  *           market_mode "fit" = sell only in markets where it fits (MarketFit score ≥ min_fit; unscored markets stay on)
  */
 class Publisher
 {
+    /** Default stock for a dropshipped product: the supplier holds the goods, so 0 would only show "sold out" */
+    public const DROPSHIP_STOCK = 99;
+
     public function __construct(private ProductService $products, private ImageFetcher $images) {}
 
     public function publish(CollectedItem $item, array $options): Product
@@ -56,7 +60,7 @@ class Publisher
             throw new RuntimeException('图片全部下载失败');
         }
 
-        $stock = max(0, (int) ($options['inventory'] ?? 0));
+        $stock = max(0, (int) ($options['inventory'] ?? self::DROPSHIP_STOCK));
         $sku = fn (int $i) => 'C'.$item->id.'-'.($i + 1);
         $product = Inventory::as('import', fn () => $this->products->save(null, [
             'title' => $d['title'],
@@ -116,9 +120,27 @@ class Publisher
             $notes[] = "内容分 {$score} 低于上架标准 {$min}，已存为草稿";
         }
 
+        // Margin floor (AI manager setting, default 40%): an "active" product priced below it is kept as a draft
+        $floor = (int) (\App\Operator\OperatorSettings::get($store)['limits']['min_margin_pct'] ?? 40);
+        $low = self::lowestMargin($d);
+        if ($low !== null && $low < $floor && Product::whereKey($product->id)->value('status') === 'active') {
+            Product::whereKey($product->id)->update(['status' => 'draft']);
+            $notes[] = "毛利 {$low}% 低于底线 {$floor}%，已存为草稿，请调高售价或定价规则后再上架";
+        }
+
         $item->forceFill(['status' => 'published', 'product_id' => $product->id, 'error' => $notes ? implode('；', $notes) : null])->save();
 
         return $product;
+    }
+
+    /** Lowest margin (%) over the variants that have a cost; null when none has one */
+    public static function lowestMargin(array $d): ?float
+    {
+        $rate = (float) ($d['pricing']['rate'] ?? 1);
+        $margins = collect($d['variants'] ?? [])->filter(fn ($v) => (int) ($v['cost'] ?? 0) > 0 && (int) ($v['price'] ?? 0) > 0)
+            ->map(fn ($v) => round(((int) $v['price'] - $v['cost'] * $rate) / (int) $v['price'] * 100, 1));
+
+        return $margins->isEmpty() ? null : $margins->min();
     }
 
     /** Publish many; returns counts and per-item errors (one failure never stops the rest). */
