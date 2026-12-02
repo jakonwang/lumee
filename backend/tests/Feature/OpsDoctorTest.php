@@ -73,6 +73,34 @@ class OpsDoctorTest extends TestCase
             ->getJson('/api/admin/dashboard')->assertOk()->assertJsonPath('readiness.ok', false);
     }
 
+    public function test_a_free_shipping_promise_the_rates_dont_keep_is_flagged(): void
+    {
+        $store = $this->store();   // new stores ship free from $99 (StoreProvisioner)
+        $themes = app(\App\Themes\ThemeService::class);
+        $row = $themes->ensureLive($store);
+        $live = function (string $announcement, string $perks) use ($themes, $row, $store) {
+            $config = $row->fresh()->published ?? $themes->defaults($row->theme);
+            $config['settings']['header'] = [...($config['settings']['header'] ?? []), 'announcement_enabled' => true, 'announcement_text' => $announcement];
+            $config['settings']['product'] = [...($config['settings']['product'] ?? []), 'perks' => $perks];
+            $row->forceFill(['published' => $config])->save();
+
+            return collect(app(Doctor::class)->run($store)['issues'])->filter(fn ($i) => str_starts_with($i['code'], 'promise_'));
+        };
+
+        // The old luxury template copy: free shipping with no amount, while shoppers pay under $99
+        $issues = $live('Complimentary shipping & 30-day returns', 'Returns within 30 days');
+        $this->assertSame(['promise_free_shipping_unconditional'], $issues->pluck('code')->values()->all());
+        $this->assertStringContainsString('99.00', $issues->first()['message']);   // the real threshold, not the "30" of the returns
+        $this->assertSame('critical', $issues->first()['level']);
+
+        // A threshold below the real one; a returns window the settings don't have
+        $codes = $live('Free shipping over $49', "Free shipping over \$99\n60-day returns")->pluck('code')->all();
+        $this->assertEqualsCanonicalizing(['promise_free_shipping_amount', 'promise_returns_days'], $codes);
+
+        // The new default copy keeps its word; "plastic-free shipping" is no promise
+        $this->assertCount(0, $live('Complimentary shipping over $99 & 30-day returns', "Plastic-free shipping\nReturns within 30 days"));
+    }
+
     public function test_critical_issues_email_the_owner_once_a_day(): void
     {
         // The "array" mailer keeps messages in memory (and counts as "not really sent", one of the critical issues)

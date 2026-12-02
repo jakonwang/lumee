@@ -25,7 +25,8 @@ use App\Support\Color;
  */
 class DesignCheck
 {
-    private const FREE_SHIPPING = '/free\s+(\w+\s+)?(shipping|delivery)|env[ií]o\s+gratis|frete\s+gr[aá]tis|livraison\s+(gratuite|offerte)|kostenlose[rn]?\s+versand|versandkostenfrei|spedizione\s+gratuita|送料無料|شحن\s+مجاني|包邮|免运费/iu';
+    // "free / complimentary shipping" (not "plastic-free shipping") and the same in the storefront languages
+    private const FREE_SHIPPING = '/(?<![\w-])(?:free|complimentary)\s+(\w+\s+)?(shipping|delivery)|env[ií]o\s+gratis|frete\s+gr[aá]tis|livraison\s+(gratuite|offerte)|kostenlose[rn]?\s+versand|versandkostenfrei|spedizione\s+gratuita|送料無料|شحن\s+مجاني|包邮|免运费/iu';
 
     private const RETURNS = '/return|devoluc|troca|retour|r[uü]ckgabe|\bresi\b|返品|إرجاع|退货/iu';
 
@@ -86,12 +87,24 @@ class DesignCheck
         // 1) Free-shipping amounts and returns windows written in the copy
         $min = \App\Models\ShippingRate::where('price', 0)->whereNotNull('min_subtotal')->min('min_subtotal');
         $threshold = $min ? app(MarketContext::class)->money((int) $min) / 100 : null;
+        $always = \App\Models\ShippingRate::where('price', 0)->whereNull('min_subtotal')->whereNull('max_subtotal')->exists();   // free on every order
         $returns = \App\Returns\Returns::settings($store);
         foreach ($texts as [$key, $place, $block, $label, $value]) {
             foreach (preg_split('/\n|·/u', $value) as $line) {
-                if (preg_match(self::FREE_SHIPPING, $line)) {
-                    $n = self::amount($line);
-                    if ($threshold === null && $n !== null) {
+                if (preg_match(self::FREE_SHIPPING, $line, $fm, PREG_OFFSET_CAPTURE)) {
+                    // The amount of the shipping promise only: in "Free shipping & 30-day returns" the 30 is about returns
+                    $n = self::amount(preg_split('/[&·|;]/u', substr($line, $fm[0][1]))[0]);
+                    // A heading's amount is often in the text under it ("Free Shipping" / "On all orders over $99")
+                    if ($n === null && $block !== null && preg_match('/^(.*)title$/', $key, $km)) {
+                        $under = collect($texts)->first(fn ($t) => $t[0] === $km[1].'text')[4] ?? '';
+                        $n = preg_match('/over|above|from|orders|满|以上|desde|acima|à partir|ab\s|oltre/iu', $under) ? self::amount($under) : null;
+                    }
+                    if ($n === null && ! $always) {
+                        // "Free shipping" with no amount, while shoppers pay shipping below a threshold (or always)
+                        $add('error', 'free_shipping_unconditional', $threshold !== null
+                            ? __('「:p0」写着免运费，但运费设置是满 :p1 才包邮：买家结账时会看到运费', ['p0' => $label, 'p1' => \App\Support\Money::format((int) round($threshold * 100))])
+                            : __('「:p0」写着免运费，但运费设置里没有免运费', ['p0' => $label]), $place, $block);
+                    } elseif ($threshold === null && $n !== null && ! $always) {
                         $add('error', 'free_shipping_missing', __('「:p0」写了满 :p1 免邮，但运费设置里没有免邮门槛', ['p0' => $label, 'p1' => $n]), $place, $block);
                     } elseif ($threshold !== null && $n !== null && abs($n - $threshold) > max(0.01, $threshold * 0.005)) {
                         $add('error', 'free_shipping_amount', __('「:p0」写的免邮门槛是 :p1，运费设置里实际是 :p2', ['p0' => $label, 'p1' => $n, 'p2' => \App\Support\Money::format((int) round($threshold * 100))]), $place, $block);

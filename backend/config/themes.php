@@ -300,7 +300,7 @@ $bold = array_replace_recursive($aurora, [
         ]],
         'product' => ['fields' => [
             'perks' => ['default' => implode("
-", ['Free shipping over $49', 'Free returns within 30 days', 'Secure payment'])],
+", ['Free shipping over $99', 'Free returns within 30 days', 'Secure payment'])],
         ]],
     ],
     'sections' => [
@@ -342,11 +342,11 @@ $luxe = array_replace_recursive($aurora, [
             'body_font' => ['default' => 'Jost'],
         ]],
         'header' => ['fields' => [
-            'announcement_text' => ['default' => 'Complimentary shipping & returns'],
+            'announcement_text' => ['default' => 'Complimentary shipping over $99 & 30-day returns'],
         ]],
         'product' => ['fields' => [
             'perks' => ['default' => implode("
-", ['Complimentary shipping', 'Returns within 30 days', 'Signature gift box'])],
+", ['Complimentary shipping over $99', 'Returns within 30 days', 'Signature gift box'])],
         ]],
     ],
     'sections' => [

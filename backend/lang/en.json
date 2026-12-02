@@ -1294,5 +1294,8 @@
   "打开后台：:u": "Open the admin: :u",
   "不想收这封邮件：在「AI 店长 › 经营目标」里关掉「每天早上发经营日报」。": "To stop this email, switch off \"Morning summary email\" under AI manager › Business goals.",
   ":s 经营日报：:n 件事等你处理": ":s daily summary: :n things waiting for you",
-  ":s 经营日报：一切正常": ":s daily summary: all good"
+  ":s 经营日报：一切正常": ":s daily summary: all good",
+  "「:p0」写着免运费，但运费设置是满 :p1 才包邮：买家结账时会看到运费": "\":p0\" promises free shipping, but shipping is only free from :p1: shoppers will see a fee at checkout",
+  "「:p0」写着免运费，但运费设置里没有免运费": "\":p0\" promises free shipping, but no shipping rate is free",
+  "（改「在线商店 › 装修」里的文案，或改运费、退货设置）": " (change the text under Online store › Design, or the shipping and return settings)"
 }

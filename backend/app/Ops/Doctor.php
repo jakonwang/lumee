@@ -69,6 +69,17 @@ class Doctor
         if ($late) {
             $add('dropship_late', 'critical', __(':n 个已付款订单超过 :h 小时还没向供应商下单，买家在等发货', ['n' => $late, 'h' => \App\Orders\Dropship::BUY_WITHIN_HOURS]), 'dropship');
         }
+        // Promises on the live storefront the settings don't keep (free shipping, returns window): the design check that
+        // the theme editor runs on drafts, here on what shoppers see now
+        $themes = app(\App\Themes\ThemeService::class);
+        $row = rescue(fn () => $themes->liveRow($store), null, false);
+        if ($row?->published) {
+            $promises = collect(rescue(fn () => app(\App\Themes\DesignCheck::class)->run($store, $row, null, $row->published), [], false))
+                ->whereIn('code', ['free_shipping_unconditional', 'free_shipping_missing', 'free_shipping_amount', 'returns_days', 'returns_off']);
+            foreach ($promises as $p) {
+                $add('promise_'.$p['code'], 'critical', $p['message'].__('（改「在线商店 › 装修」里的文案，或改运费、退货设置）'), 'online-store');
+            }
+        }
         if (\App\Profit\ProfitSettings::get($store)['shipping_cost_per_order'] <= 0) {
             $add('shipping_cost', 'warning', __('还没有填每单运费成本：利润台账会算高利润'), 'profit');
         }

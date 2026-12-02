@@ -14,9 +14,10 @@
 */
 
 $perks = [
-    'standard' => "Free shipping on orders over \$49\n30-day easy returns\nSecure checkout",
-    'gift' => "Free shipping over \$49\n30-day returns\nGift-ready packaging",
-    'luxury' => "Complimentary shipping\nReturns within 30 days\nSignature gift box",
+    // Free-shipping thresholds match the default shipping rates new stores get (StoreProvisioner: free over $99)
+    'standard' => "Free shipping on orders over \$99\n30-day easy returns\nSecure checkout",
+    'gift' => "Free shipping over \$99\n30-day returns\nGift-ready packaging",
+    'luxury' => "Complimentary shipping over \$99\nReturns within 30 days\nSignature gift box",
 ];
 
 return [
@@ -46,7 +47,7 @@ return [
                 'colors' => ['primary' => '#1A1A1A', 'background' => '#FAF8F4', 'text' => '#1A1A1A', 'accent' => '#C2A36B'],
                 'typography' => ['heading_font' => 'Bodoni Moda', 'body_font' => 'Jost'],
                 'style' => ['radius' => '0', 'buttons' => 'square', 'cards' => 'plain', 'image_ratio' => '4/5', 'density' => 'airy'],
-                'header' => ['announcement_text' => 'Complimentary shipping & 30-day returns'],
+                'header' => ['announcement_text' => 'Complimentary shipping over $99 & 30-day returns'],
                 'product' => ['perks' => $perks['luxury']],
                 'footer' => ['tagline' => 'Fine pieces, made to be worn every day.'],
             ],
@@ -57,7 +58,7 @@ return [
                 ['collection_list', ['eyebrow' => 'Shop by', 'heading' => 'Category']],
                 ['brand_story', ['eyebrow' => 'Our craft', 'heading' => 'Made to catch the light', 'text' => 'Each piece is cast in 925 sterling silver and finished in thick 18K gold — hypoallergenic, tarnish-resistant and made to be worn every single day.', 'tone' => 'muted', 'image_position' => 'right']],
                 ['testimonials', ['heading' => 'Worn and loved']],
-                ['features', ['item1_title' => 'Complimentary Shipping', 'item1_text' => 'Delivered in our signature box.', 'item2_title' => '30-Day Returns', 'item2_text' => 'Not in love? Send it back.', 'item3_title' => '1-Year Warranty', 'item3_text' => 'On plating and stones.']],
+                ['features', ['item1_title' => 'Free Shipping over $99', 'item1_text' => 'Delivered in our signature box.', 'item2_title' => '30-Day Returns', 'item2_text' => 'Not in love? Send it back.', 'item3_title' => '1-Year Warranty', 'item3_text' => 'On plating and stones.']],
                 ['newsletter', ['heading' => 'Join the inner circle', 'text' => 'First access to new collections and private sales.', 'button_label' => 'Subscribe']],
             ],
         ],
