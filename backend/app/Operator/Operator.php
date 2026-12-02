@@ -468,11 +468,15 @@ class Operator
             'ai_ready_for_rewrites' => LeadAi::ready($store),
         ];
         $facts = [...$facts, ...$this->recall($store, $run)];
+        if ($kind === 'weekly') {
+            // What its own work of the last 30 days brought, so the review learns from results, not from activity
+            $facts['action_results'] = rescue(fn () => app(ActionResults::class)->brief($store), null, false);
+        }
         $goals = trim((string) $settings['goals']);
         $ask = match ($kind) {
             'hourly' => 'This is the HOURLY check: only look for exceptions (stuck orders, stock-outs, failing pages or tools) and fix what you can. Do not plan the day. End with a 1–2 line note, or "没有发现问题".',
             'chat' => 'This is a CHAT with the store owner: these facts are background for answering them, not a task list.',
-            'weekly' => 'This is the WEEKLY review: compare this week with the goals and KPIs, look at what you did (list_recent_actions), write 1–3 lessons or decisions with remember, and end with a report that proposes the focus for next week.',
+            'weekly' => 'This is the WEEKLY review: compare this week with the goals and KPIs, then judge your own work by its results (action_results: what each kind of action brought in orders, gross profit and visits; "not_working" ones had time and brought nothing). Write 1–3 lessons or decisions with remember (do more of what earns, stop or change what does not, e.g. a product type that never sells or SEO topics that bring no visits), retire or fix products that are not working, and end with a report that proposes the focus for next week.',
             default => 'This is the DAILY run: plan the day and do the work.',
         };
 

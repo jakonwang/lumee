@@ -8,6 +8,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { NButton, NCard, NInput, NInputNumber, NSkeleton, NTag, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
+import { toolLabel } from './labels'
 
 interface Goal { monthly_profit: number; min_margin_pct: number; ad_budget_month: number; focus: string; ai_budget_usd: number }
 interface Plan {
@@ -22,7 +23,12 @@ interface Plan {
   brand: Record<'repeat' | 'organic' | 'rating' | 'focus', { value: number | null; target: number; ok: boolean | null; orders?: number; visits?: number; reviews?: number; set?: boolean; outside?: number | null }>
 }
 
+interface ToolResult { tool: string; label: string; actions: number; judged: number; working: number; orders: number; revenue: number; gross_profit: number; visits: number }
+interface ActionItem { action_id: number; tool: string; title: string; product_id?: number; days: number; views: number; orders: number; gross_profit: number; visits: number; verdict: string }
+interface Results { currency: string; tools: ToolResult[]; best: ActionItem[]; not_working: ActionItem[] }
+
 const message = useMessage()
+const results = ref<Results | null>(null)
 const plan = ref<Plan | null>(null)
 const saving = ref(false)
 const form = reactive<Goal>({ monthly_profit: 0, min_margin_pct: 30, ad_budget_month: 0, focus: '', ai_budget_usd: 20 })
@@ -32,6 +38,7 @@ function fill(p: Plan) {
   Object.assign(form, p.goal)
 }
 onMounted(async () => {
+  http.get('/operator/action-results').then((r) => { results.value = r.data }).catch(() => {})
   try {
     fill((await http.get('/operator/goals')).data)
   } catch (e) {
@@ -81,6 +88,9 @@ const brandRows = computed(() => {
       hint: b.focus.set ? t('{0} 件不在主营范围', [b.focus.outside ?? 0]) : t('还没设主营品类') },
   ]
 })
+const verdictLabel: Record<string, string> = {
+  earning: t('有订单'), bringing_visits: t('带来访问'), no_sales: t('有浏览没订单'), no_traffic: t('几乎没人看'), no_visits: t('没带来访问'), too_early: t('时间太短'),
+}
 const assumed = computed(() => {
   const a = plan.value?.assumptions.from_actuals
   if (!a) return []
@@ -156,6 +166,30 @@ const assumed = computed(() => {
             </div>
           </NCard>
 
+          <NCard size="small" :title="t('AI 做的事有没有用（近 30 天）')">
+            <template v-if="results && results.tools.length">
+              <table class="res">
+                <thead><tr><th>{{ t('动作') }}</th><th class="r">{{ t('次数') }}</th><th class="r">{{ t('见效') }}</th><th class="r">{{ t('订单') }}</th><th class="r">{{ t('毛利') }}</th><th class="r">{{ t('访问') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="r in results.tools" :key="r.tool">
+                    <td>{{ toolLabel(r.tool, r.label) }}</td><td class="r">{{ r.actions }}</td>
+                    <td class="r">{{ r.judged ? `${r.working}/${r.judged}` : '—' }}</td>
+                    <td class="r">{{ r.orders }}</td><td class="r">{{ money(r.gross_profit) }}</td><td class="r">{{ r.visits }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-if="results.not_working.length" class="nw">
+                <div class="k">{{ t('有足够时间但没效果的') }}</div>
+                <div v-for="i in results.not_working" :key="i.action_id" class="nw-row">
+                  <span class="nw-title">{{ i.title }}</span>
+                  <span class="muted">{{ verdictLabel[i.verdict] ?? i.verdict }} · {{ t('{0} 天', [i.days]) }}</span>
+                </div>
+              </div>
+              <p class="muted">{{ t('"见效"指已经满 7 天（SEO 页 14 天）的动作里，有订单或带来访问的比例。AI 店长每周复盘时会看这张表，多做见效的事，停掉没用的。') }}</p>
+            </template>
+            <div v-else class="muted">{{ t('AI 店长还没有可以评估的动作。') }}</div>
+          </NCard>
+
           <NCard size="small" :title="t('AI 店长今天的工作量')">
             <template #header-extra><span class="muted">{{ modeLabel[plan.mode] }}</span></template>
             <div class="quotas">
@@ -192,6 +226,13 @@ const assumed = computed(() => {
 .quotas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 10px; }
 .quota { padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); }
 .quota .v { font-size: 22px; color: var(--brand-700); }
+.res { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.res th { text-align: left; font-weight: 500; color: var(--ink-muted); padding: 6px 8px; background: var(--surface-muted); white-space: nowrap; }
+.res td { padding: 6px 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.res .r { text-align: right; }
+.nw { display: grid; gap: 4px; margin-bottom: 8px; }
+.nw-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.nw-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .brand { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .brand-row .v.good { color: var(--brand-700); }
 @container (max-width: 860px) { .grid { grid-template-columns: 1fr; } }

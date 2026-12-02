@@ -1265,5 +1265,6 @@
   "，已存为草稿": ", kept as a draft",
   "还没有定主营品类和价格带：在「内容工坊 › 品牌规范」里用 AI 生成品牌资料，选定 1–2 个品类": "No focus categories or price band yet: draft the brand profile with AI under Content studio › Brand kit and pick 1–2 categories",
   ":n 件在售商品不在主营品类或价格带里：店铺像杂货铺会伤品牌，逐步下架或换成主营品类": ":n products on sale are outside the focus categories or price band: a general-store feel hurts the brand, phase them out or replace them",
-  "真实评价还不到 3 条：确认发货后的求评邮件已开启，新品页没有评价会影响转化": "Fewer than 3 real reviews: make sure review requests after shipping are on; product pages without reviews convert worse"
+  "真实评价还不到 3 条：确认发货后的求评邮件已开启，新品页没有评价会影响转化": "Fewer than 3 real reviews: make sure review requests after shipping are on; product pages without reviews convert worse",
+  ":n 件商品的划线价近 :d 天从没真实卖过：虚标原价会被 Google 购物拒登，也违反美国和欧盟的规定，请去掉或改成真实卖过的价格": ":n products show a crossed-out price they never really sold at in the last :d days: made-up reference prices get Google Shopping listings rejected and break US and EU rules. Remove them or use a price you really charged"
 }

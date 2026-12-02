@@ -20,6 +20,21 @@ class PriceHistory
 
     public const DAYS = 30;
 
+    /** A crossed-out price must be one the product really sold at recently (FTC, EU Omnibus, Google Merchant Center) */
+    public const REFERENCE_DAYS = 90;
+
+    /**
+     * Products on sale showing a crossed-out ("compare at") price that was never their real price in the last
+     * REFERENCE_DAYS days: no recorded store price reached it. Runs with the store as the current store.
+     */
+    public static function unbackedCompareAt(): \Illuminate\Database\Eloquent\Builder
+    {
+        $since = now()->subDays(self::REFERENCE_DAYS);
+
+        return \App\Models\Product::where('status', 'active')->whereHas('variants', fn ($q) => $q->whereColumn('compare_at_price', '>', 'price')
+            ->whereRaw('compare_at_price > (SELECT COALESCE(MAX(h.price), 0) FROM variant_price_history h WHERE h.product_variant_id = product_variants.id AND h.market_id IS NULL AND h.created_at >= ?)', [$since]));
+    }
+
     /** A variant's price was set or changed. */
     public static function record(ProductVariant $v): void
     {

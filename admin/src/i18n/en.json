@@ -4208,5 +4208,18 @@
   "主营品类（1–2 个关键词，匹配商品类型、标签或标题）": "Focus categories (1–2 keywords matched against product type, tags or title)",
   "价格带下限（0 = 不限）": "Price band from (0 = no limit)",
   "价格带上限（0 = 不限）": "Price band to (0 = no limit)",
-  "设了主营品类或价格带后，不符合的采集商品上架时会存为草稿，AI 店长也只在这个范围里选品。": "With focus categories or a price band set, collected products outside them are published as drafts, and the AI manager only sources within them."
+  "设了主营品类或价格带后，不符合的采集商品上架时会存为草稿，AI 店长也只在这个范围里选品。": "With focus categories or a price band set, collected products outside them are published as drafts, and the AI manager only sources within them.",
+  "有订单": "Has orders",
+  "带来访问": "Brings visits",
+  "有浏览没订单": "Views, no orders",
+  "几乎没人看": "Hardly any views",
+  "没带来访问": "No visits",
+  "时间太短": "Too early",
+  "AI 做的事有没有用（近 30 天）": "Is the AI's work paying off? (30 days)",
+  "动作": "Action",
+  "见效": "Working",
+  "毛利": "Gross profit",
+  "有足够时间但没效果的": "Had time, brought nothing",
+  "\"见效\"指已经满 7 天（SEO 页 14 天）的动作里，有订单或带来访问的比例。AI 店长每周复盘时会看这张表，多做见效的事，停掉没用的。": "\"Working\" is the share of actions at least 7 days old (SEO pages 14) that brought orders or visits. The AI manager reads this in its weekly review: more of what works, less of what doesn't.",
+  "AI 店长还没有可以评估的动作。": "No AI manager actions to judge yet."
 }

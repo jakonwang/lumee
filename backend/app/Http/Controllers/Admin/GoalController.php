@@ -16,6 +16,12 @@ class GoalController extends Controller
         return response()->json($planner->plan($current->getOrFail()));
     }
 
+    /** What the AI manager's actions of the last 30 days brought (orders, gross profit, visits) */
+    public function actionResults(CurrentStore $current, \App\Operator\ActionResults $results): JsonResponse
+    {
+        return response()->json($results->report($current->getOrFail()));
+    }
+
     public function update(Request $request, CurrentStore $current, GoalPlanner $planner): JsonResponse
     {
         $data = $request->validate([
