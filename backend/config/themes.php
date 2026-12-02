@@ -17,12 +17,19 @@ $headingFonts = [
     'Cinzel' => 'Cinzel（古典大写）',
     'Marcellus' => 'Marcellus（柔和罗马体）',
     'Noto Serif SC' => '思源宋体',
+    'Fraunces' => 'Fraunces（复古柔和衬线）',
+    'Libre Baskerville' => 'Libre Baskerville（经典书卷）',
 ];
 $bodyFonts = [
     'Inter' => 'Inter（清晰现代）',
     'Jost' => 'Jost（几何感）',
     'Lato' => 'Lato（圆润友好）',
     'Noto Sans SC' => '思源黑体',
+    'Montserrat' => 'Montserrat（现代几何）',
+    'Nunito Sans' => 'Nunito Sans（柔和易读）',
+    'Karla' => 'Karla（轻巧个性）',
+    'DM Sans' => 'DM Sans（简洁利落）',
+    'Manrope' => 'Manrope（科技感）',
 ];
 
 $aurora = [
@@ -261,6 +268,11 @@ $fresh['settings']['typography']['fields']['heading_font']['options'] = [
     'Poppins' => 'Poppins（圆润几何）',
     'DM Sans' => 'DM Sans（简洁利落）',
     'Noto Sans SC' => '思源黑体',
+    'Nunito' => 'Nunito（圆润可爱）',
+    'Fredoka' => 'Fredoka（童趣圆体）',
+    'Space Grotesk' => 'Space Grotesk（科技极客）',
+    'Outfit' => 'Outfit（清爽几何）',
+    'Manrope' => 'Manrope（现代科技）',
 ];
 
 /*
@@ -306,6 +318,8 @@ $bold['settings']['typography']['fields']['heading_font']['options'] = [
     'Archivo Narrow' => 'Archivo Narrow（紧凑现代）',
     'Bebas Neue' => 'Bebas Neue（海报大字）',
     'Noto Sans SC' => '思源黑体',
+    'Anton' => 'Anton（超粗海报）',
+    'Montserrat' => 'Montserrat（粗体几何）',
 ];
 
 /*
@@ -349,6 +363,10 @@ $luxe['settings']['typography']['fields']['heading_font']['options'] = [
     'Cormorant Garamond' => 'Cormorant Garamond（优雅衬线）',
     'Playfair Display' => 'Playfair Display（杂志感）',
     'Noto Serif SC' => '思源宋体',
+    'Cinzel' => 'Cinzel（古典大写）',
+    'Marcellus' => 'Marcellus（柔和罗马体）',
+    'Fraunces' => 'Fraunces（复古柔和衬线）',
+    'DM Serif Display' => 'DM Serif Display（醒目衬线）',
 ];
 
 return [

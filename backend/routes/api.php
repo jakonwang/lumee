@@ -376,6 +376,7 @@ Route::prefix('admin')->group(function () {
                 Route::get('themes', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'index']);
                 Route::post('themes', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'store']);
                 Route::post('themes/import', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'import'])->middleware('throttle:imports');
+                Route::get('themes/presets', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'presets']);   // industry templates
                 Route::get('themes/market', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'market']);
                 Route::post('themes/market/{id}/install', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'installListing'])->whereNumber('id')->middleware('throttle:imports');
                 Route::patch('themes/{id}', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'update'])->whereNumber('id');

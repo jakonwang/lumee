@@ -186,6 +186,13 @@ class ThemeService
      */
     public function resolve(Store $store, bool $preview = false, ?string $ref = null, ?array $proposal = null): ThemeContext
     {
+        // Previewing an industry template ("p-{key}") on this store's products, before it's added to the library
+        if ($preview && $ref !== null && ($preset = self::presetRef($ref)) !== null) {
+            $config = app(ThemePresets::class)->config($preset);
+
+            return new ThemeContext($store, $config, [], true, ThemePresets::theme($preset));
+        }
+
         $row = $ref !== null ? $this->rowForRef($store, $ref) : null;
         if (! $row && ($ref === null || ! config("themes.$ref"))) {
             $row = $this->liveRow($store);
@@ -327,10 +334,17 @@ class ThemeService
 
         $valid = (int) $id === $store->id
             && (int) $exp >= time()
-            && (config("themes.$theme") !== null || (preg_match('/^r\d+$/', $theme) && $this->rowForRef($store, $theme)))
+            && (config("themes.$theme") !== null || self::presetRef($theme) !== null
+                || (preg_match('/^r\d+$/', $theme) && $this->rowForRef($store, $theme)))
             && hash_equals($this->sign((int) $id, $theme, (int) $exp), $sig);
 
         return $valid ? $theme : null;
+    }
+
+    /** "p-{key}" → the industry template key, when it exists. */
+    public static function presetRef(string $ref): ?string
+    {
+        return preg_match('/^p-([a-z0-9_]+)$/', $ref, $m) && ThemePresets::exists($m[1]) ? $m[1] : null;
     }
 
     private function sign(int $storeId, string $theme, int $exp): string

@@ -43,12 +43,19 @@ class ThemeLibraryController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'theme' => ['required_without:copy_of', 'string', Rule::in(array_keys(config('themes')))],
+            'theme' => ['required_without_all:copy_of,preset', 'string', Rule::in(array_keys(config('themes')))],
             'copy_of' => ['nullable', 'integer'],
+            'preset' => ['nullable', 'string', Rule::in(array_keys(config('theme_presets.presets')))],
         ]);
         $this->ensureRoom();
 
-        if (! empty($data['copy_of'])) {
+        if (! empty($data['preset'])) {
+            $row = StoreTheme::create([
+                'theme' => \App\Themes\ThemePresets::theme($data['preset']), 'source' => 'preset',
+                'name' => Str::limit((string) config("theme_presets.presets.{$data['preset']}.name"), 80, ''),
+                'draft' => app(\App\Themes\ThemePresets::class)->config($data['preset']), 'published' => null,
+            ]);
+        } elseif (! empty($data['copy_of'])) {
             $src = StoreTheme::findOrFail($data['copy_of']);
             $row = StoreTheme::create([
                 'theme' => $src->theme, 'source' => 'copy',
@@ -60,6 +67,25 @@ class ThemeLibraryController extends Controller
         }
 
         return response()->json(['data' => $this->present($row, false)], 201);
+    }
+
+    /**
+     * Industry templates: every preset with a signed link that previews it on this store's own products
+     * (nothing is saved until the merchant adds it), the industries, and the ones that suit this catalogue.
+     */
+    public function presets(CurrentStore $current, \App\Themes\ThemePresets $presets): JsonResponse
+    {
+        $store = $current->getOrFail();
+        $base = $store->storefrontUrl();
+
+        return response()->json([
+            'industries' => config('theme_presets.industries'),
+            'data' => array_map(fn ($p) => [...$p,
+                'preview_url' => $base.'/?_preview='.$this->themes->previewToken($store, 'p-'.$p['key']),
+            ], $presets->catalog()),
+            'recommended' => $presets->recommend($store),
+            'full' => StoreTheme::count() >= self::MAX_THEMES,
+        ]);
     }
 
     public function update(Request $request, int $id): JsonResponse

@@ -81,6 +81,7 @@ export const router = createRouter({
         { path: 'online-store/assistant', name: 'assistant', component: () => import('@/views/online-store/AssistantView.vue'), meta: { perm: 'online_store', title: t('AI 导购') } },
         { path: 'online-store/design-performance', name: 'design-performance', component: () => import('@/views/online-store/DesignPerformanceView.vue'), meta: { perm: 'online_store', title: t('装修效果') } },
         { path: 'online-store/redirects', name: 'redirects', component: () => import('@/views/online-store/RedirectsView.vue'), meta: { perm: 'online_store', title: t('网址重定向') } },
+        { path: 'online-store/templates', name: 'theme-templates', component: () => import('@/views/online-store/ThemeTemplatesView.vue'), meta: { perm: 'online_store', title: t('模板库') } },
         { path: 'online-store', name: 'online-store', component: () => import('@/views/online-store/ThemesView.vue'), meta: { perm: 'online_store', title: t('主题') } },
         { path: 'online-store/themes/:id(\\d+)/editor', name: 'theme-editor', component: () => import('@/views/ThemeEditorView.vue'), meta: { perm: 'online_store', title: t('店铺装修'), fullBleed: true, menu: 'online-store' } },
         { path: 'settings', name: 'settings', redirect: () => ({ name: useAuth().can('settings') ? 'settings-general' : 'settings-staff' }) },

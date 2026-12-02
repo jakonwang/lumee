@@ -38,7 +38,7 @@ const library = computed(() => themes.value.filter((x) => !x.live))
 const full = computed(() => themes.value.length >= max.value)
 const storefront = computed(() => live.value?.preview_url.split('/?')[0] ?? '')
 
-const sourceLabel: Record<string, string> = { copy: t('副本'), import: t('导入'), shopify: 'Shopify', market: t('主题市场') }
+const sourceLabel: Record<string, string> = { preset: t('行业模板'), copy: t('副本'), import: t('导入'), shopify: 'Shopify', market: t('主题市场') }
 
 // Marketplace: themes from developers, reviewed by Lumée
 interface MarketTheme { id: number; name: string; tagline: string | null; description: string | null; preview_url: string | null; demo_url: string | null; template: string; swatches: string[]; installs: number; developer: string | null; installed: boolean; price: string; purchased: boolean }
@@ -230,12 +230,14 @@ const converted = computed(() => report.value?.report.sections.filter((s) => s.t
 const skipped = computed(() => report.value?.report.sections.filter((s) => !s.to) ?? [])
 
 const addOptions = computed(() => [
-  { key: 'template', label: t('从模板添加'), disabled: full.value },
+  { key: 'presets', label: t('从行业模板库挑选…') },
+  { key: 'template', label: t('从基础版式添加'), disabled: full.value },
   { key: 'lumee', label: t('导入主题包（.zip）'), disabled: full.value },
   { key: 'shopify', label: t('从 Shopify 主题导入'), disabled: full.value },
 ])
 function onAdd(key: string) {
-  if (key === 'template') showTemplates.value = true
+  if (key === 'presets') router.push({ name: 'theme-templates' })
+  else if (key === 'template') showTemplates.value = true
   else openImport(key as 'lumee' | 'shopify')
 }
 </script>
@@ -257,6 +259,14 @@ function onAdd(key: string) {
         </NDropdown>
       </div>
     </div>
+
+    <button type="button" class="tpl-banner" @click="router.push({ name: 'theme-templates' })">
+      <span>
+        <strong>{{ t('行业模板库') }}</strong>
+        <span class="meta">{{ t('珠宝、服装、美妆、家居、数码、食品、宠物等 {0} 个行业的现成设计，用你的商品先预览再使用', [12]) }}</span>
+      </span>
+      <span class="tpl-banner-go">{{ t('去挑选') }} →</span>
+    </button>
 
     <!-- Live theme -->
     <NCard v-if="loading" size="small"><NSkeleton height="260px" /></NCard>
@@ -479,5 +489,10 @@ function onAdd(key: string) {
 .mk-shot img { width: 100%; height: 100%; object-fit: cover; }
 .mk-shot .tpl-swatches { height: 100%; border: 0; border-radius: 0; }
 .mk-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.tpl-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 18px; border: 1px solid var(--brand-200, #BFE6D3); border-radius: 12px; background: var(--brand-50, #F0FAF5); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.tpl-banner > span:first-child { display: grid; gap: 2px; }
+.tpl-banner strong { font-size: 14px; }
+.tpl-banner:hover { border-color: var(--brand-300, #8FD3B4); }
+.tpl-banner-go { color: var(--brand-700, #0A7350); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mk-price { font-size: 13px; font-weight: 600; color: var(--brand-700, #0A7350); }
 </style>

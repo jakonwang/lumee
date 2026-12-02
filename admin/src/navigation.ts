@@ -105,6 +105,7 @@ export const sections: NavSection[] = [
     key: 'online-store', label: t('在线商店'), icon: StorefrontOutline, channel: true,
     pages: [
       { name: 'online-store', label: t('主题'), keywords: '装修 模板 编辑器 themes editor design templates' },
+      { name: 'theme-templates', label: t('模板库'), keywords: '行业模板 模板 预览 饰品 服装 美妆 家居 templates presets industry gallery' },
       { name: 'assistant', label: t('AI 导购'), keywords: '聊天 客服 ai assistant chat' },
       { name: 'pages', label: t('页面') },
       { name: 'blog', label: t('博客') },
