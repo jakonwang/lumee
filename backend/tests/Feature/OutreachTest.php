@@ -280,6 +280,34 @@ class OutreachTest extends TestCase
         $this->assertSame(2, LeadSearch::withoutGlobalScope('store')->count());
         Queue::assertPushed(\App\LeadFinder\RunLeadSearch::class, 1);
     }
+    public function test_too_many_bounces_pause_sending_until_the_week_is_clean_again(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->mailbox();
+        $seq = $this->sequence();
+        $acme = $this->lead('Acme Cell', 'US', ['buy@acme.example']);
+        $this->as()->postJson("/api/admin/outreach/sequences/{$seq['id']}/enroll", ['ids' => [$acme->id]])->assertOk();
+        $store = $this->store();
+        $e = OutreachEnrollment::first();
+
+        // Last week: 20 sent, 2 addresses bounced (10% > 5%)
+        for ($i = 0; $i < 20; $i++) {
+            OutreachMessage::forceCreate(['store_id' => $store->id, 'enrollment_id' => $e->id, 'step' => 0, 'subject' => 's', 'body' => 'b', 'status' => 'sent', 'sent_at' => now()->subDays(2)]);
+        }
+        foreach (['x1@dead.example', 'x2@dead.example'] as $i => $addr) {
+            OutreachEnrollment::forceCreate(['store_id' => $store->id, 'sequence_id' => $seq['id'], 'email' => $addr, 'status' => 'bounced', 'token' => str_repeat((string) $i, 40)]);
+        }
+        $this->assertTrue(Sequencer::bounceHealth()['paused']);
+        $this->assertNull(app(Sequencer::class)->runStore($store));   // held back, though an email is due
+        $this->assertSame([], $this->mail->sent);
+        $this->assertContains('outreach_bounce', array_column(app(\App\Ops\Doctor::class)->run($store)['issues'], 'code'));
+
+        // A week later those bounces no longer count: sending resumes by itself
+        CarbonImmutable::setTestNow('2026-12-02 16:00:00');
+        \Illuminate\Support\Carbon::setTestNow('2026-12-02 16:00:00');
+        $this->assertFalse(Sequencer::bounceHealth()['paused']);
+        $this->assertSame('sent', app(Sequencer::class)->runStore($store)?->status);
+    }
 }
 
 /** Records what would be sent; serves a scripted inbox. */

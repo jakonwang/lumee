@@ -107,6 +107,10 @@ class Doctor
                 }
             }
         }
+        $bounce = \App\Outreach\Sequencer::bounceHealth();
+        if ($bounce['paused']) {
+            $add('outreach_bounce', 'warning', __('开发信退信率 :r%，已自动暂停发送：请清理名单里无效的邮箱', ['r' => $bounce['rate']]), 'outreach');
+        }
         if (SourcingTask::where('status', 'queued')->exists() && ! Sourcing::online($store)) {
             $add('extension', 'warning', __('有选品任务在排队，但浏览器采集插件不在线：请打开装了插件的浏览器并保持登录'), 'collect');
         }

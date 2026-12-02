@@ -5,7 +5,7 @@
  * pace, the main bottlenecks and the quotas the AI manager works to today.
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import { NButton, NCard, NInput, NInputNumber, NSkeleton, NTag, useMessage } from 'naive-ui'
+import { NButton, NCard, NInput, NInputNumber, NSkeleton, NSwitch, NTag, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 import { toolLabel } from './labels'
@@ -20,6 +20,7 @@ interface Plan {
   month: { profit: number; projected: number; target: number; elapsed_pct: number; on_track: boolean | null; gap: number | null }
   quotas: Record<string, number>
   bottlenecks: { code: string; message: string }[]
+  daily_digest: boolean
   brand: Record<'repeat' | 'organic' | 'rating' | 'focus', { value: number | null; target: number; ok: boolean | null; orders?: number; visits?: number; reviews?: number; set?: boolean; outside?: number | null }>
 }
 
@@ -32,10 +33,12 @@ const results = ref<Results | null>(null)
 const plan = ref<Plan | null>(null)
 const saving = ref(false)
 const form = reactive<Goal>({ monthly_profit: 0, min_margin_pct: 30, ad_budget_month: 0, focus: '', ai_budget_usd: 20 })
+const digest = ref(true)
 
 function fill(p: Plan) {
   plan.value = p
   Object.assign(form, p.goal)
+  digest.value = p.daily_digest
 }
 onMounted(async () => {
   http.get('/operator/action-results').then((r) => { results.value = r.data }).catch(() => {})
@@ -48,7 +51,7 @@ onMounted(async () => {
 async function save() {
   saving.value = true
   try {
-    fill((await http.put('/operator/goals', form)).data)
+    fill((await http.put('/operator/goals', { ...form, daily_digest: digest.value })).data)
     message.success(t('已保存，AI 店长下次运行会按新目标工作'))
   } catch (e) {
     message.error(errorMessage(e))
@@ -113,6 +116,11 @@ const assumed = computed(() => {
           <label>{{ t('每月广告预算（{0}）', [cur]) }}<NInputNumber v-model:value="form.ad_budget_month" :min="0" :step="50" :precision="0" /></label>
           <label>{{ t('每月 AI 预算（美元）') }}<NInputNumber v-model:value="form.ai_budget_usd" :min="1" :max="2000" :step="5" :precision="0" /></label>
           <label>{{ t('主攻方向（市场、品类）') }}<NInput v-model:value="form.focus" type="textarea" maxlength="500" :autosize="{ minRows: 2, maxRows: 4 }" :placeholder="t('例如：美国，925 银和珍珠饰品，客单价 30–60 美元')" /></label>
+          <label class="switch-row">
+            <NSwitch v-model:value="digest" />
+            <span>{{ t('每天早上发经营日报') }}</span>
+          </label>
+          <p class="muted">{{ t('每天 8 点发到店主邮箱：昨天的订单和利润、AI 店长做了什么、哪些事等你处理。') }}</p>
           <NButton type="primary" :loading="saving" @click="save">{{ t('保存目标') }}</NButton>
           <p class="muted">{{ t('广告预算只用于计算，系统不会替你充值或投放；AI 预算就是 AI 店长每月的花费上限。') }}</p>
         </div>
@@ -212,6 +220,7 @@ const assumed = computed(() => {
 .right { display: grid; gap: 16px; min-width: 0; }
 .form { display: grid; gap: 12px; }
 .form label { display: grid; gap: 4px; font-size: 13px; }
+.form .switch-row { display: flex; align-items: center; gap: 8px; }
 .muted { color: var(--ink-muted); font-size: 12px; line-height: 1.6; margin: 0; }
 .pace { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
 .k { font-size: 12px; color: var(--ink-muted); }

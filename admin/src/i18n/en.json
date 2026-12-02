@@ -4229,5 +4229,7 @@
   "近 7 天缓存命中 {0} 次（省下 {0} 次 Claude 调用）": "{0} cached answers in the last 7 days ({0} Claude calls saved)",
   "AI 分析分数线": "AI analysis score threshold",
   "规则分低于此分数的线索不调用 AI，节省费用": "Leads with a rule score below this are not sent to the AI, to save cost",
-  "AI 分析 {0} 条 · 规则筛掉 {1} 条": "{0} analyzed by AI · {1} filtered out by rules"
+  "AI 分析 {0} 条 · 规则筛掉 {1} 条": "{0} analyzed by AI · {1} filtered out by rules",
+  "每天早上发经营日报": "Morning summary email",
+  "每天 8 点发到店主邮箱：昨天的订单和利润、AI 店长做了什么、哪些事等你处理。": "Sent to the owner at 8:00 every day: yesterday's orders and profit, what the AI manager did, and what is waiting for you."
 }

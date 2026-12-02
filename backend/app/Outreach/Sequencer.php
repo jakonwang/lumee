@@ -118,10 +118,44 @@ class Sequencer
 
     // ---- sending ----
 
+    /** Bounce brake: over the last BOUNCE_DAYS days, at least BOUNCE_MIN_SENT sent and more than BOUNCE_MAX_PCT % bounced */
+    public const BOUNCE_DAYS = 7;
+
+    public const BOUNCE_MIN_SENT = 20;
+
+    public const BOUNCE_MAX_PCT = 5;
+
+    /**
+     * How the last week's outreach landed. Mailbox providers mark a sender that keeps hitting dead addresses as a spammer,
+     * and then the store's order emails land in spam too: above the line, sending stops until the week's rate is back
+     * under it (bounces older than a week no longer count) — on its own, no setting to forget.
+     *
+     * @return array{sent: int, bounced: int, rate: ?float, paused: bool}
+     */
+    public static function bounceHealth(): array
+    {
+        $since = now()->subDays(self::BOUNCE_DAYS);
+        $sent = OutreachMessage::where('status', 'sent')->where('sent_at', '>=', $since)->count();
+        $bounced = OutreachEnrollment::where('status', 'bounced')->where('updated_at', '>=', $since)->count();
+        $rate = $sent ? round($bounced / $sent * 100, 1) : null;
+
+        return ['sent' => $sent, 'bounced' => $bounced, 'rate' => $rate, 'paused' => $sent >= self::BOUNCE_MIN_SENT && $rate > self::BOUNCE_MAX_PCT];
+    }
+
     /** Send at most one due email for the store, if its pace allows. Returns the message, or null. */
     public function runStore(Store $store): ?OutreachMessage
     {
         if (! MailboxSettings::canSend($store)) {
+            return null;
+        }
+        $health = self::bounceHealth();
+        if ($health['paused']) {
+            \App\Ops\OpsAlerts::send($store, 'outreach_bounce', \App\Ops\OpsAlerts::inOwnerLocale($store, fn () => __('开发信已自动暂停：退信率过高')), [
+                \App\Ops\OpsAlerts::inOwnerLocale($store, fn () => __('近 :d 天发出 :s 封，退信 :b 封（:r%，上限 :m%）。继续发会让邮箱被当成垃圾邮件发件人，连订单邮件也可能进垃圾箱。', [
+                    'd' => self::BOUNCE_DAYS, 's' => $health['sent'], 'b' => $health['bounced'], 'r' => $health['rate'], 'm' => self::BOUNCE_MAX_PCT])),
+                \App\Ops\OpsAlerts::inOwnerLocale($store, fn () => __('请清理名单里无效的邮箱；退信率降下来后会自动恢复发送。')),
+            ]);
+
             return null;
         }
         $s = MailboxSettings::raw($store);
