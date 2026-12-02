@@ -92,6 +92,8 @@
         footer .tagline { font-size: 14px; color: var(--ink-muted); max-width: 460px; margin: 8px auto 0; line-height: 1.6; }
         .btn-block { display: block; width: 100%; text-align: center; }
         /* Product page buy button: one line, even with long labels ("Añadir a la cesta") */
+        /* Product page columns may shrink below their content (a long row of thumbnails must not squeeze the buy box) */
+        .pdp > * { min-width: 0; }
         .buy-row .btn { padding-inline: 18px; letter-spacing: .12em; line-height: 1.25; text-align: center; }
         .btn-ghost { background: none; color: var(--rose-gold-700); border: 1px solid var(--rose-gold-300); }
         .header-right { display: flex; align-items: center; gap: 32px; }
