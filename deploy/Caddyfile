@@ -39,9 +39,19 @@ https:// {
 	file_server
 }
 
-# Merchant admin (Vue SPA build)
+# Merchant admin (Vue SPA build). The admin calls /api/admin/... on its own host,
+# so /api goes to Laravel; everything else is the single-page app.
 admin.lumee.shop {
-	root * /var/www/lumee/admin/dist
-	try_files {path} /index.html
-	file_server
+	encode zstd gzip
+
+	handle /api/* {
+		root * /var/www/lumee/backend/public
+		php_fastcgi unix//run/php/php8.2-fpm.sock
+	}
+
+	handle {
+		root * /var/www/lumee/admin/dist
+		try_files {path} /index.html
+		file_server
+	}
 }
