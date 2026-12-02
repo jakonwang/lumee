@@ -22,14 +22,15 @@ class CheckoutService
     /**
      * Shipping rates for a destination, cheapest first. The country's own zone wins; countries
      * no zone lists use the "rest of world" zone (if the store has one — otherwise no shipping).
+     * $lines (variant id => quantity of the physical items) lets pickup be offered only at shops that hold them.
      */
-    public function shippingRates(int $subtotal, ?string $country, int $weight = 0, bool $physical = true): Collection
+    public function shippingRates(int $subtotal, ?string $country, int $weight = 0, bool $physical = true, array $lines = []): Collection
     {
         if (! $physical) {
             return collect([\App\Shipping\Pickup::digital()]);   // nothing to ship
         }
         $store = app(\App\Tenancy\CurrentStore::class)->get();
-        $pickup = $store ? \App\Shipping\Pickup::rates($store) : [];
+        $pickup = $store ? \App\Shipping\Pickup::rates($store, $country, $lines) : [];
         $zones = ShippingZone::with('rates')->orderBy('position')->get();
         $zone = ($country ? $zones->first(fn (ShippingZone $z) => in_array($country, $z->countries ?? [], true)) : null)
             ?? $zones->first(fn (ShippingZone $z) => $z->isRestOfWorld());
@@ -104,7 +105,13 @@ class CheckoutService
             $afterDiscount = $subtotal - $discounts['amount'];
             $weight = array_sum(array_map(fn ($l) => $l[0]->weight * $l[1], $lines));   // locked variants, grams
             $physical = collect($lines)->contains(fn ($l) => ! $l[0]->product->digital);
-            $rate = $this->shippingRates($afterDiscount, $data['country'], $weight, $physical)->firstWhere('id', (int) $data['shipping_rate_id']);
+            $stockLines = [];
+            foreach ($lines as $l) {
+                if (! $l[0]->product->digital && ! $l[0]->product->is_gift_card) {
+                    $stockLines[$l[0]->id] = ($stockLines[$l[0]->id] ?? 0) + $l[1];
+                }
+            }
+            $rate = $this->shippingRates($afterDiscount, $data['country'], $weight, $physical, $stockLines)->firstWhere('id', (int) $data['shipping_rate_id']);
             if (! $rate) {
                 throw ValidationException::withMessages(['shipping_rate_id' => __('Please choose a shipping method.')]);
             }
@@ -176,7 +183,7 @@ class CheckoutService
                 )->filter(fn ($v, $k) => $k !== 'tax_id' || $v)->all(),
                 'shipping_method' => array_filter([
                     'id' => $rate->id, 'name' => $rate->name, 'description' => $rate->description, 'price' => $rate->price,
-                    'type' => $rate->id === \App\Shipping\Pickup::DIGITAL_ID ? 'digital' : ($rate->id <= -100 ? 'pickup' : 'shipping'),
+                    'type' => $rate->id === \App\Shipping\Pickup::DIGITAL_ID ? 'digital' : (\App\Shipping\Pickup::locationIdFor((int) $rate->id) ? 'pickup' : 'shipping'),
                     'pickup' => \App\Shipping\Pickup::location($store, (int) $rate->id),
                 ], fn ($v) => $v !== null),
                 'payment_gateway' => $data['payment_gateway'],
@@ -220,8 +227,16 @@ class CheckoutService
                     'preorder' => \App\Catalog\Preorders::isPreorder($variant, $qty),
                     'gift' => $variant->product->is_gift_card ? $gift : null,
                 ]);
-                // Reserve stock at order placement (Shopify default behaviour)
-                \App\Services\Inventory::change($variant->id, -$qty, 'order', $order->id);
+            }
+            // Reserve stock at order placement (Shopify default behaviour), at the location that fulfils it:
+            // the pickup shop, else the market's warehouse that has everything in stock
+            if ($pickupId = \App\Shipping\Pickup::locationIdFor((int) $rate->id)) {
+                // Picked up at the shop: fulfilled (and its stock taken) there, whatever the market's routing says
+                $order->forceFill(['location_id' => $pickupId, 'pickup_status' => 'preparing'])->save();
+            }
+            $locationId = \App\Inventory\OrderRouting::assign($order->load('items'));
+            foreach ($lines as [$variant, $qty]) {
+                \App\Services\Inventory::change($variant->id, -$qty, 'order', $order->id, null, $locationId);
             }
 
             $promoTitles = collect($discounts['lines'])->where('type', 'promotion')->pluck('title')->implode('、');

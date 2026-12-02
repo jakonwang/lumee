@@ -80,13 +80,14 @@ class PurchasingController extends Controller
         $data = $request->validate([
             'supplier_id' => ['required', 'integer'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'location_id' => ['nullable', 'integer'],   // where the goods are received (default: the main warehouse)
             'lines' => ['required', 'array', 'min:1', 'max:300'],
             'lines.*.variant_id' => ['required', 'integer'],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'lines.*.cost' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ]);
         $supplier = Supplier::findOrFail($data['supplier_id']);
-        $po = $purchasing->create($supplier, array_map(fn ($l) => [...$l, 'cost' => isset($l['cost']) && $l['cost'] !== '' ? Money::toMinor($l['cost']) : null], $data['lines']), $data['note'] ?? null);
+        $po = $purchasing->create($supplier, array_map(fn ($l) => [...$l, 'cost' => isset($l['cost']) && $l['cost'] !== '' ? Money::toMinor($l['cost']) : null], $data['lines']), $data['note'] ?? null, $data['location_id'] ?? null);
 
         return response()->json(['data' => $this->orderRow($po->load('supplier:id,name'))], 201);
     }
@@ -114,7 +115,7 @@ class PurchasingController extends Controller
     private function orderRow(PurchaseOrder $po): array
     {
         return [
-            ...$po->only('id', 'number', 'status', 'note', 'supplier_note', 'tracking', 'sent_at', 'confirmed_at', 'shipped_at', 'received_at', 'created_at'),
+            ...$po->only('id', 'number', 'status', 'location_id', 'note', 'supplier_note', 'tracking', 'sent_at', 'confirmed_at', 'shipped_at', 'received_at', 'created_at'),
             'name' => $po->name(), 'supplier' => $po->supplier?->name, 'supplier_id' => $po->supplier_id,
             'expected_at' => $po->expected_at?->toDateString(), 'total' => Money::format($po->total),
             'items' => array_map(fn ($i) => [...$i, 'cost' => Money::format((int) $i['cost'])], $po->items),

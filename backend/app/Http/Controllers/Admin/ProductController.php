@@ -19,7 +19,10 @@ class ProductController extends Controller
         $products = Product::query()
             ->with('variants:id,product_id,price,compare_at_price,inventory_quantity,position')
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->with('line:id,title')
             ->when($request->query('q'), fn ($q, $term) => $q->where('title', 'like', "%{$term}%"))
+            ->when($request->query('line'), fn ($q, $line) => $line === 'none' ? $q->whereNull('product_line_id')
+                : $q->whereIn('product_line_id', app(\App\Catalog\ProductLines::class)->descendantIds((int) $line)))
             ->latest('id')
             ->paginate(min((int) $request->query('per_page', 20), 100));
 
@@ -73,6 +76,7 @@ class ProductController extends Controller
             'is_gift_card' => ['sometimes', 'boolean'],
             'b2b_only' => ['sometimes', 'boolean'],
             'supplier_id' => ['sometimes', 'nullable', 'integer'],
+            'product_line_id' => ['sometimes', 'nullable', 'integer'],
             'size_chart' => ['sometimes', 'nullable', \Illuminate\Validation\Rule::in(\App\Catalog\SizeCharts::TYPES)],   // US sizes → each market's system
             'digital' => ['sometimes', 'boolean'],
             'upsell_ids' => ['sometimes', 'nullable', 'array', 'max:3'],
@@ -93,6 +97,17 @@ class ProductController extends Controller
             'tags' => ['sometimes', 'nullable', 'array', 'max:50'],
             'tags.*' => ['string', 'max:50'],
 
+            // Structured data (规格参数 · 认证)
+            'specs' => ['sometimes', 'nullable', 'array', 'max:'.\App\Catalog\ProductSpecs::MAX_ATTRIBUTES],
+            'specs.*.attribute_id' => ['required', 'integer'],
+            'specs.*.value' => ['nullable'],
+            'highlights' => ['sometimes', 'nullable', 'array', 'max:'.\App\Catalog\ProductSpecs::MAX_HIGHLIGHTS],
+            'highlights.*' => ['nullable', 'string', 'max:160'],
+            'materials' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'care' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'certifications' => ['sometimes', 'nullable', 'array', 'max:'.\App\Catalog\ProductSpecs::MAX_CERTIFICATIONS],
+            'certifications.*' => ['nullable', 'string', 'max:40'],
+
             'images' => ['sometimes', 'array', 'max:20'],
             'images.*.id' => ['required', 'integer'],
             'images.*.alt' => ['nullable', 'string', 'max:255'],
@@ -108,6 +123,7 @@ class ProductController extends Controller
             'variants.*.price' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'variants.*.compare_at_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'variants.*.sku' => ['nullable', 'string', 'max:100'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:64'],
             'variants.*.inventory' => ['nullable', 'integer', 'min:-100000', 'max:1000000'],
             'variants.*.image_id' => ['nullable', 'integer'],
             'variants.*.weight' => ['nullable', 'integer', 'min:0', 'max:1000000'],

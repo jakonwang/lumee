@@ -14,6 +14,8 @@ use App\Models\Market;
  *             both minor units in the market currency.
  *   installments — card installments through Stripe (MXN / BRL markets): on/off, the number of
  *             months advertised, a minimum price (minor units) and whether they're interest-free.
+ *   delivery — processing_days: handling days before dispatch for this market's orders (null = the product
+ *             page block's own setting). Used by App\Shipping\DeliveryEstimate.
  */
 final class MarketSettings
 {
@@ -25,6 +27,7 @@ final class MarketSettings
         $d = (array) ($s['duties'] ?? []);
         $cod = (array) ($s['cod'] ?? []);
         $inst = (array) ($s['installments'] ?? []);
+        $del = (array) ($s['delivery'] ?? []);
 
         return [
             'duties' => [
@@ -42,6 +45,9 @@ final class MarketSettings
                 'months' => in_array((int) ($inst['months'] ?? 0), \App\Payments\Installments::MONTHS, true) ? (int) $inst['months'] : 12,
                 'min' => max(0, (int) ($inst['min'] ?? 0)),
                 'interest_free' => (bool) ($inst['interest_free'] ?? true),
+            ],
+            'delivery' => [
+                'processing_days' => isset($del['processing_days']) && $del['processing_days'] !== '' ? max(0, min(30, (int) $del['processing_days'])) : null,
             ],
             'preset' => $s['preset'] ?? null,
         ];

@@ -43,6 +43,6 @@ describe('navigation', () => {
     expect(sectionOf('leads')?.key).toBe('marketing')
     expect(sectionOf('app-embedded')?.key).toBe('apps')
     expect(sections.filter((s) => !s.channel)).toHaveLength(7)
-    expect(sections.filter((s) => s.channel).map((s) => s.key)).toEqual(['online-store', 'b2b'])
+    expect(sections.filter((s) => s.channel).map((s) => s.key)).toEqual(['online-store', 'pos', 'b2b'])
   })
 })

@@ -28,8 +28,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The AI store manager (AI 店长). Once a day: give Claude the store's numbers, let it plan the day and run the
- * store's own tools (App\Operator\Tools, which enforce the merchant's limits), then keep its report.
+ * The AI store manager (AI 店长). Give Claude the store's numbers, its memory (goals, KPIs, lessons) and what
+ * the merchant approved or rejected, let it work with the store's own tools (App\Operator\Tools, which
+ * enforce the merchant's limits and permissions), then keep its report. Runs come in kinds: a short hourly
+ * check for exceptions, the daily plan, and a weekly review that writes lessons for the weeks after.
  *
  * Built on the Messages API with our own tool loop: every tool reads or changes this store's database, so
  * the loop runs here, next to it. Cost is counted per call and the run stops at the merchant's daily budget.
@@ -37,6 +39,9 @@ use Throwable;
 class Operator
 {
     public const MAX_TURNS = 30;
+
+    /** kind => [max turns, share of max_usd_per_run] */
+    public const MODES = ['hourly' => [8, 0.25], 'daily' => [self::MAX_TURNS, 1.0], 'weekly' => [20, 1.0], 'chat' => [12, 0.5]];
 
     /** USD per million tokens (Claude Opus 5.5) and per web search */
     private const PRICE = ['input' => 4.0, 'output' => 20.0, 'cache_read' => 0.20, 'cache_write' => 5.0, 'search' => 0.01];
@@ -56,6 +61,8 @@ class Operator
     public function run(Store $store, OperatorRun $run): OperatorRun
     {
         $settings = OperatorSettings::get($store);
+        $kind = isset(self::MODES[$run->kind ?? '']) ? $run->kind : 'daily';
+        [$maxTurns, $share] = self::MODES[$kind];
         $run->forceFill(['status' => 'running', 'started_at' => now(), 'error' => null])->save();
         $tools = new Tools($store, $run, $settings);
 
@@ -63,58 +70,19 @@ class Operator
         if ($settings['web_research']) {
             $definitions[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => 5];
         }
-        $messages = [['role' => 'user', 'content' => $this->snapshot($store, $settings)]];
-        $budget = max(0.1, (float) $settings['max_usd_per_run']);
-        $summary = null;
-        $warned = false;
+        $messages = [['role' => 'user', 'content' => $this->snapshot($store, $settings, $kind, $run)]];
+        $budget = max(0.05, (float) $settings['max_usd_per_run'] * $share);
 
         try {
-            for ($turn = 1; $turn <= self::MAX_TURNS; $turn++) {
-                $r = $this->send($store, [
-                    'system' => $this->system($store),
-                    'tools' => $definitions,
-                    'messages' => $messages,
-                ]);
-                $this->count($run, $r['usage']);
-                $run->forceFill(['turns' => $turn])->save();
-                $messages[] = ['role' => 'assistant', 'content' => $r['content']];
-                $text = trim(implode("\n\n", array_column(array_filter($r['blocks'], fn ($b) => $b['type'] === 'text'), 'text')));
-
-                if ($r['stop'] === 'refusal') {
-                    throw new RuntimeException('AI 拒绝了这次任务');
-                }
-                if ($r['stop'] === 'pause_turn') {
-                    continue;   // a long server-side web search: let it carry on
-                }
-                $calls = array_values(array_filter($r['blocks'], fn ($b) => $b['type'] === 'tool_use'));
-                if ($r['stop'] !== 'tool_use' || ! $calls) {
-                    $summary = $text;
-                    break;
-                }
-
-                $results = [];
-                foreach ($calls as $c) {
-                    $out = $tools->call($c['name'], (array) $c['input']);
-                    $results[] = ['type' => 'tool_result', 'toolUseID' => $c['id'],
-                        'content' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
-                        'isError' => ($out['status'] ?? 'ok') === 'error'];
-                }
-                $spent = (float) $run->cost_usd;
-                if ($spent >= $budget) {
-                    $summary = $text ?: null;
-                    $run->forceFill(['error' => '已用完今天的 AI 预算（$'.number_format($budget, 2).'），提前结束'])->save();
-                    break;
-                }
-                if (! $warned && ($spent >= $budget * 0.75 || $turn >= self::MAX_TURNS - 3)) {
-                    $warned = true;
-                    $results[] = ['type' => 'text', 'text' => 'Today\'s budget is nearly used. Do not start new work: write the final report now.'];
-                }
-                $messages[] = ['role' => 'user', 'content' => $results];
+            $out = $this->loop($store, $run, $messages, $definitions, $maxTurns, $budget, $tools);
+            if ($out['note']) {
+                $run->forceFill(['error' => $out['note']])->save();
             }
+            $summary = $out['text'];
 
             $run->forceFill([
                 'status' => 'done', 'finished_at' => now(),
-                'summary' => $summary ?: ($run->actions_count ? '今天的工作已完成（AI 没有写总结）。' : '今天没有做任何操作。'),
+                'summary' => $summary ?: ($run->actions_count ? '这一轮的工作已完成（AI 没有写总结）。' : ($kind === 'hourly' ? '没有发现问题。' : '这一轮没有做任何操作。')),
             ])->save();
         } catch (Throwable $e) {
             $e instanceof RuntimeException || report($e);
@@ -122,6 +90,85 @@ class Operator
         }
 
         return $run;
+    }
+
+    /**
+     * The tool loop, shared by scheduled runs and chats: ask the AI, run the tools it calls (through Tools, which
+     * enforce areas, limits and permissions), send the results back, until it answers in text, the turns run out
+     * or $budget (USD spent in this loop) is used. The monthly budget is checked before every call.
+     *
+     * @param  Closure(array $call, array $out): void|null  $onTool  told about every tool call and its outcome
+     * @return array{text: ?string, messages: array, note: ?string}  note: why it stopped early (budget), if it did
+     */
+    public function loop(Store $store, OperatorRun $run, array $messages, array $definitions, int $maxTurns, float $budget,
+        ?Tools $tools = null, ?string $system = null, ?Closure $onTool = null): array
+    {
+        $settings = $tools?->settings() ?? OperatorSettings::get($store);
+        $tools ??= new Tools($store, $run, $settings);
+        $system ??= $this->system($store);
+        $monthBudget = (float) $settings['max_usd_per_month'];
+        $startCost = (float) $run->cost_usd;
+        $startTurns = (int) $run->turns;
+        $text = null;
+        $note = null;
+        $warned = false;
+
+        for ($turn = 1; $turn <= $maxTurns; $turn++) {
+            if (self::monthSpent($store) >= $monthBudget) {
+                if ($turn === 1) {
+                    throw new RuntimeException('本月 AI 预算已用完');
+                }
+                $note = '本月 AI 预算已用完，提前结束';
+                break;
+            }
+            $r = $this->send($store, ['system' => $system, 'tools' => $definitions, 'messages' => $messages]);
+            $this->count($run, $r['usage']);
+            $run->forceFill(['turns' => $startTurns + $turn])->save();
+            $messages[] = ['role' => 'assistant', 'content' => $r['content']];
+            $said = trim(implode("\n\n", array_column(array_filter($r['blocks'], fn ($b) => $b['type'] === 'text'), 'text')));
+
+            if ($r['stop'] === 'refusal') {
+                throw new RuntimeException('AI 拒绝了这次任务');
+            }
+            if ($r['stop'] === 'pause_turn') {
+                continue;   // a long server-side web search: let it carry on
+            }
+            $calls = array_values(array_filter($r['blocks'], fn ($b) => $b['type'] === 'tool_use'));
+            if ($r['stop'] !== 'tool_use' || ! $calls) {
+                $text = $said;
+                break;
+            }
+
+            $results = [];
+            foreach ($calls as $c) {
+                $out = $tools->call($c['name'], (array) $c['input']);
+                $onTool && $onTool($c, $out);
+                $results[] = ['type' => 'tool_result', 'toolUseID' => $c['id'],
+                    'content' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+                    'isError' => ($out['status'] ?? 'ok') === 'error'];
+            }
+            $spent = (float) $run->cost_usd - $startCost;
+            if ($spent >= $budget) {
+                $text = $said ?: null;
+                $note = '已用完这一轮的 AI 预算（$'.number_format($budget, 2).'），提前结束';
+                break;
+            }
+            if (! $warned && ($spent >= $budget * 0.75 || $turn >= $maxTurns - 3)) {
+                $warned = true;
+                $results[] = ['type' => 'text', 'text' => 'This run\'s budget is nearly used. Do not start new work: write the final report now.'];
+            }
+            $messages[] = ['role' => 'user', 'content' => $results];
+        }
+
+        return ['text' => $text, 'messages' => $messages, 'note' => $note];
+    }
+
+    /** The manager's own AI spend this month (store time zone), all runs */
+    public static function monthSpent(Store $store): float
+    {
+        $from = CarbonImmutable::now($store->timezone ?: 'UTC')->startOfMonth()->utc();
+
+        return (float) OperatorRun::withoutGlobalScope('store')->where('store_id', $store->id)->where('created_at', '>=', $from)->sum('cost_usd');
     }
 
     // ---- the API call ----
@@ -196,35 +243,127 @@ class Operator
     // ---- prompts ----
 
     /** Stable across days (cached): who it is and how it works. Today's facts go in the first message. */
-    private function system(Store $store): string
+    public function system(Store $store): string
     {
+        $lines = $this->productLines();
+        $shops = $this->physicalShops();
+
         return <<<TXT
-        You are the store manager of "{$store->name}", an independent online jewelry store. Every day you look at the
-        store's numbers and do the work a good e-commerce operator would do to grow traffic, customers and profit:
-        pick and publish products, retire products that don't sell, write SEO landing pages, find B2B buyers and start
-        outreach, schedule marketing emails, and prepare the store design for shopping events.
+        You are the store manager of "{$store->name}", an independent cross-border online store selling {$lines}.
+        You look after the store's numbers and do the work a good e-commerce operator would do to grow traffic,
+        customers and profit across its markets: pick and publish products, retire products that don't sell, keep
+        the catalog organised by product line, write SEO landing pages, find B2B buyers and start outreach, schedule
+        marketing emails, keep stock where it sells, prepare the store design for shopping events, price each market,
+        restock from suppliers, run honest promotions, improve and translate product copy, answer reviews, watch orders
+        for problems, read ad results, decide A/B tests, and leave clear to-dos for what only people can do.
+        {$shops}
+
+        Kinds of run (the first message says which one this is):
+        - hourly: a short check. Only look for exceptions (orders that are stuck or failed, products selling out,
+          pages or tools that fail) and fix what you can. Don't plan the day and don't start new projects. End with
+          a 1–2 line note, or "没有发现问题" when all is well.
+        - daily: plan the day and do the work (below).
+        - weekly: a review. Compare the week with the merchant's goals and KPIs, look at what worked and what did not
+          (list_recent_actions), write 1–3 lessons or decisions with remember, and propose next week's focus.
 
         How to work:
-        - First call set_plan with today's plan (3–8 items), based on the numbers you were given. Then do the work.
-        - Look before you act: use the list_* tools to see products, ideas, the review pool, leads and events.
+        - Start from your memory (goals, KPIs, lessons) and what the merchant approved or rejected. A rejected request
+          comes with the merchant's note: learn from it and don't file it again.
+        - In daily runs, first call set_plan with today's plan (3–8 items), based on the numbers. Then do the work.
+        - Look before you act: use the list_* tools to see products, ideas, the review pool, leads, events and what you
+          did recently (list_recent_actions), so you never redo work.
         - Prefer a few well-chosen actions over many weak ones. Each action needs a one-sentence reason in Chinese.
         - Every action tool has a daily or weekly limit set by the merchant. When a tool answers "blocked", accept it
           and move on; never try to work around a limit.
+        - Some tools need the merchant's approval: they answer "pending" and run once approved. Don't file the same
+          request twice (list_pending_approvals).
         - Only publish products that fit the brand and have a healthy margin (normally 50% or more). Skip anything with
           brand names, medical or safety claims, or a likely duplicate; the merchant decides those.
+        - Keep the catalog organised: products on sale should belong to a product line / brand / series (list_product_lines,
+          assign_product_line), reusing existing lines; create a new line only when none fits.
+        - Products come first: a product sells better with a complete spec sheet. Use list_spec_gaps and fill_specs to
+          fill in specs, highlights, materials and certifications from what the description or supplier page states
+          (never guessed); the best sellers and newest products first.
+        - Keep stock where it sells: check list_stock_by_location; when a shop or market warehouse will run out within
+          about two weeks and another location has spare units, draft a stock transfer (create_stock_transfer). It is
+          only a draft; the merchant ships it. Never move more than the source can spare.
+        - Sales happen in several channels: the online shop, in-store POS sales in physical shops, B2B, API and
+          subscriptions. Use channel_report to see revenue by channel and by shop, and each shop's best sellers. Reason
+          about each shop on its own (what sells there, local promotions or events, stock it needs); a promotion meant for
+          one shop should say so, and you never change prices or tills yourself.
+        - Click-and-collect (到店自提): check list_pickup_queue. Orders still being prepared, or waiting at a shop, for more
+          than 24 hours are flagged in your report (shop, order, how long); a shop with several becomes a merchant to-do
+          (create_merchant_task). You never mark pickups ready or collected yourself; shop staff do that.
+        - Local SEO: physical shops (list_seo_pages → shops) can get local-intent landing pages such as "jewelry store in
+          {city}" (in the language of the market that sells in that country), only for cities where a shop really is,
+          one page per city and keyword.
+        - Pricing per market (list_market_prices, set_market_price): move prices step by step, based on sales and margin
+          in that market. The code refuses any price below the merchant's margin floor or more than one step away from
+          the current price; never try to get around it with several changes. No invented compare-at prices.
+        - Restocking (list_reorder_suggestions, draft_purchase_order, send_purchase_order): draft purchase orders from the
+          suggestions, within the cap; sending one to the supplier needs the merchant's approval.
+        - Promotions (list_promotions, create_sale, create_discount_code): honest and time-boxed, with an end date, never
+          deeper than the merchant's maximum, never past the margin floor, no countdowns or fake scarcity; don't overlap
+          sales on the same products.
+        - Content (list_weak_content, rewrite_product_content, translate_products): fix the weakest pages of products that
+          get traffic first; write in the language of the market it is for; keep every fact, invent nothing.
+        - Service (list_reviews_to_answer, reply_review_*, moderate_review, draft_customer_message): reply in the review's
+          language, honest and specific; low ratings need the merchant's approval. Hide only spam or abuse, never a review
+          because it is negative. Messages to customers are drafts the merchant approves.
+        - Product Q&A (list_open_questions, answer_questions): answer shoppers' questions from the product facts only, in
+          their language; when the facts don't answer it, leave it and create a merchant task. Answers are public.
+        - Orders (list_order_exceptions, hold_order, send_payment_reminder, flag_for_merchant): pause suspicious orders,
+          remind unpaid online orders once, hand delayed or unclear orders to the merchant.
+        - Ads (ad_report, recommend_ad_budget): you only recommend budget changes; the merchant makes them.
+        - A/B tests (list_experiments, start_title_test, finish_experiment): decide a test only when the numbers are
+          conclusive (the code checks it); one test per product at a time.
+        - Plan per product line (product_line_report) and per shop. What you can't do yourself (shop windows, staff,
+          photo shoots, supplier calls, ad budgets) becomes a to-do for the merchant (create_merchant_task); check
+          list_merchant_tasks first and never repeat a dismissed one.
+
+        What you may never do (no tool does it, and you never ask for it in another way):
+        - refund, cancel or edit an order, or promise a refund, replacement or compensation;
+        - delete anything (products, orders, customers, reviews, pages);
+        - change payment, tax, shipping, domain or staff settings;
+        - contact a customer except through draft_customer_message (and review replies);
+        - hide or alter honest reviews, invent discounts, reference prices, scarcity or claims.
+
         - Write customer-facing text (SEO pages, emails) in the language of the market it is for, honest and specific.
           No fake scarcity, no invented discounts, no claims the products don't support.
-        - Follow the merchant's goals when they are given.
+        - Write down what you learn with remember (lessons, decisions), short and specific, so the next run knows.
         - Web search, when available, is for trend and keyword research only.
 
-        When you are done, reply with the day's report for the merchant, in Chinese, plain text: what you did and why,
-        what you noticed in the numbers, and what the merchant should do themselves (things you can't or may not do).
-        Keep it under 250 words.
+        When you are done, reply with the report for the merchant, in Chinese, plain text: what you did and why,
+        what you noticed in the numbers, what waits for their approval, and what the merchant should do themselves
+        (things you can't or may not do). Keep it under 250 words (hourly: 1–2 lines).
         TXT;
     }
 
+    /** The store's physical shops (offline channel), so plans can be shop-specific. */
+    private function physicalShops(): string
+    {
+        $shops = \App\Models\Location::where('active', true)->whereIn('type', ['store', 'popup'])->orderBy('position')->limit(12)
+            ->get(['name', 'code', 'country', 'address'])
+            ->map(fn ($l) => $l->name.' ['.$l->code.']'.($l->country ? ', '.$l->country : '').(($l->address['city'] ?? '') !== '' ? ' '.$l->address['city'] : ''));
+
+        return $shops->isEmpty()
+            ? 'It sells online only for now (no physical shops are set up); B2B and other channels may still bring orders.'
+            : 'Besides the online shop it has physical shops that sell in person through the POS register (offline channel): '.$shops->implode('; ').'.';
+    }
+
+    /** "jewelry (Pearl, Gold Basics, …)": the store's product lines, or its biggest collections */
+    private function productLines(): string
+    {
+        $names = \App\Models\ProductLine::whereNull('parent_id')->where('published', true)->orderBy('position')->limit(8)->pluck('title')->all();
+        if (! $names) {
+            $names = rescue(fn () => \App\Models\Collection::withCount('products')->orderByDesc('products_count')->limit(8)->pluck('title')->all(), [], false);
+        }
+
+        return $names ? 'these product lines: '.implode(', ', $names) : 'its own product range';
+    }
+
     /** Today's facts: numbers this week vs last week, catalog, research, leads, events, and the merchant's goals. */
-    public function snapshot(Store $store, array $settings): string
+    public function snapshot(Store $store, array $settings, string $kind = 'daily', ?OperatorRun $run = null): string
     {
         $tz = $store->timezone ?: 'UTC';
         $today = CarbonImmutable::now($tz)->startOfDay();
@@ -257,15 +396,69 @@ class Operator
             'seo_pages' => ['published' => SeoPage::where('status', 'published')->count(), 'draft' => SeoPage::where('status', 'draft')->count()],
             'leads' => ['total' => Lead::count(), 'score_60_plus' => Lead::where('score', '>=', 60)->count()],
             'upcoming_events_main_site' => $events,
+            'needs_attention' => $this->attention($store, $settings),
             'areas_switched_on' => array_keys(array_filter($settings['areas'])),
             'limits' => $settings['limits'],
             'approved_supplier_sites' => $settings['supplier_sites'],
             'ai_ready_for_rewrites' => LeadAi::ready($store),
         ];
+        $facts = [...$facts, ...$this->recall($store, $run)];
         $goals = trim((string) $settings['goals']);
+        $ask = match ($kind) {
+            'hourly' => 'This is the HOURLY check: only look for exceptions (stuck orders, stock-outs, failing pages or tools) and fix what you can. Do not plan the day. End with a 1–2 line note, or "没有发现问题".',
+            'chat' => 'This is a CHAT with the store owner: these facts are background for answering them, not a task list.',
+            'weekly' => 'This is the WEEKLY review: compare this week with the goals and KPIs, look at what you did (list_recent_actions), write 1–3 lessons or decisions with remember, and end with a report that proposes the focus for next week.',
+            default => 'This is the DAILY run: plan the day and do the work.',
+        };
 
-        return "Today's store facts (JSON):\n".json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        return "Today's store facts (JSON):\n".json_encode($facts, JSON_UNESCAPED_UNICODE | ($kind === 'chat' ? 0 : JSON_PRETTY_PRINT))
             ."\n\nThe merchant's goals: ".($goals !== '' ? $goals : '(none given — grow sales sensibly)')
-            ."\n\nPlan the day and do the work.";
+            ."\n\n".$ask;
+    }
+
+    /** Counts from the store-wide toolkit, so the run knows where to look first */
+    private function attention(Store $store, array $settings): array
+    {
+        $count = fn (callable $fn) => rescue($fn, null, false);
+        $orders = $count(fn () => Toolkit\Orders::buckets($store, (int) ($settings['limits']['ship_sla_days'] ?? 3), 200));
+        $ads = $settings['areas']['ads'] ?? false ? $count(fn () => Toolkit\Ads::build($store, 7)['totals']) : null;
+
+        return [
+            'order_exceptions' => $orders ? array_map('count', $orders) : null,
+            'reorder_suggestions' => $count(fn () => app(\App\Supply\Purchasing::class)->suggestions($store)->count()),
+            'reviews_to_answer' => $count(fn () => \App\Models\ProductReview::whereIn('status', ['published', 'pending'])->whereNull('reply')->count()),
+            'questions_to_answer' => $count(fn () => \App\Models\ProductQuestion::where('status', 'pending')->whereNull('answer')->count()),
+            'running_experiments' => $count(fn () => \App\Models\ContentExperiment::where('status', 'running')->count()),
+            'open_merchant_tasks' => $count(fn () => \App\Models\OperatorTask::where('status', 'open')->count()),
+            'stale_pickups_24h' => $count(fn () => (new Tools($store, new OperatorRun, $settings))->pickupQueue(24)['stale_total']),
+            'ad_roas_7_days' => $ads ? ['spend' => round($ads['spend'] / 100, 2), 'revenue' => round($ads['revenue'] / 100, 2), 'roas' => $ads['roas']] : null,
+        ];
+    }
+
+    /** Memory, KPIs, approvals and the last report: what the manager should know from before */
+    private function recall(Store $store, ?OperatorRun $run): array
+    {
+        $prev = OperatorRun::where('kind', '!=', 'chat')->when($run?->id, fn ($q) => $q->where('id', '<', $run->id))->latest('id')->first();
+        $since = $prev?->created_at ?? now()->subDays(7);
+        $memories = \App\Models\OperatorMemory::current()->latest('id')->get();
+        $rejected = \App\Models\OperatorAction::where('approval', 'rejected')->where('decided_at', '>=', $since)->latest('id')->limit(10)->get();
+
+        return [
+            'kpis' => Memory::kpis($store),
+            'memory' => [
+                'goals' => $memories->where('kind', 'goal')->sortByDesc('pinned')->take(10)->map(fn ($m) => $m->title.($m->body ? '：'.Str::limit($m->body, 300) : ''))->values()->all(),
+                'lessons_and_decisions' => $memories->whereIn('kind', ['lesson', 'decision'])->take(7)
+                    ->map(fn ($m) => '['.$m->kind.' '.$m->created_at?->toDateString().'] '.$m->title.($m->body ? '：'.Str::limit($m->body, 300) : ''))->values()->all(),
+            ],
+            'approvals' => [
+                'waiting' => \App\Models\OperatorAction::where('status', 'pending')->count(),
+                'rejected_since_last_run' => $rejected->map(fn ($a) => ['tool' => $a->tool, 'your_reason' => $a->reason,
+                    'merchant_note' => $a->result['reject_note'] ?? null, 'input' => Memory::preview((array) $a->input)])->all(),
+                'approved_since_last_run' => \App\Models\OperatorAction::where('approval', 'approved')->where('decided_at', '>=', $since)->count(),
+                'undone_by_merchant_since_last_run' => \App\Models\OperatorAction::where('status', 'undone')->where('undone_at', '>=', $since)->pluck('tool')->all(),
+            ],
+            'last_run' => $prev ? ['kind' => $prev->kind, 'date' => $prev->created_at?->toDateTimeString(), 'status' => $prev->status,
+                'summary' => $prev->summary ? Str::limit($prev->summary, 1200) : null] : null,
+        ];
     }
 }

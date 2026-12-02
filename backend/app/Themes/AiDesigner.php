@@ -322,6 +322,7 @@ class AiDesigner
         $catalogue = collect($allowed)->map(function ($d, $type) {
             $fields = collect($d['fields'])->map(fn ($f, $k) => match ($f['type']) {
                 'image' => "$k: image (set by the merchant — leave it out)",
+                'line' => "$k: product line (leave it out — every line is shown)",
                 'select' => "$k: one of ".implode('|', array_keys($f['options'])),
                 'range' => "$k: number {$f['min']}–{$f['max']}",
                 'checkbox' => "$k: true|false",
@@ -464,7 +465,7 @@ class AiDesigner
                 $key = (string) ($pair['key'] ?? '');
                 $value = (string) ($pair['value'] ?? '');
                 $f = $def['fields'][$key] ?? null;
-                if (! $f || $f['type'] === 'image') {
+                if (! $f || in_array($f['type'], ['image', 'line'], true)) {
                     continue;
                 }
                 $ok = match (true) {

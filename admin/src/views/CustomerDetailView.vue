@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NButton, NCard, NDatePicker, NIcon, NInput, NModal, NSelect, NSkeleton, NSwitch, NTag, NEmpty, useMessage } from 'naive-ui'
 import { ArrowBackOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
-import { type Order, financialLabel, fulfillmentLabel, formatDate } from '@/api/orders'
+import { type Order, type OrderChannel, channelLabel, financialLabel, fulfillmentLabel, formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 import CustomerPointsCard from '@/components/CustomerPointsCard.vue'
 
@@ -18,6 +18,7 @@ interface Detail {
   tax_exempt: boolean; company: { id: number; name: string; payment_terms: number | null; tax_exempt: boolean } | null
   first_order_at: string | null; last_order_at: string | null; last_login_at: string | null; created_at: string
   orders: Order[]
+  channels?: { channel: OrderChannel; orders: number; revenue: string }[]
 }
 
 const route = useRoute()
@@ -121,6 +122,13 @@ const sourceLabel: Record<string, string> = { checkout: t('结账时勾选'), po
         <div class="stat"><div class="label">{{ t('订单数') }}</div><div class="value">{{ c.orders_count }}</div></div>
         <div class="stat"><div class="label">{{ t('客单价') }}</div><div class="value">{{ currency }} {{ c.aov }}</div></div>
         <div class="stat"><div class="label">{{ t('最近下单') }}</div><div class="value small">{{ c.last_order_at ? formatDate(c.last_order_at) : '—' }}</div></div>
+      </div>
+
+      <div v-if="(c.channels?.length ?? 0) > 1 || c.channels?.some((x) => x.channel !== 'online')" class="channels">
+        <span class="channels-label">{{ t('各渠道消费') }}</span>
+        <span v-for="x in c.channels" :key="x.channel" class="channel-chip">
+          {{ channelLabel[x.channel] ?? x.channel }} · {{ x.orders }} {{ t('单') }} · {{ currency }} {{ x.revenue }}
+        </span>
       </div>
 
       <div class="grid">
@@ -231,4 +239,7 @@ const sourceLabel: Record<string, string> = { checkout: t('结账时勾选'), po
 .co-link { color: var(--brand-700); cursor: pointer; font-weight: 500; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .privacy-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.channels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 16px; }
+.channels-label { font-size: 12px; color: var(--ink-muted); }
+.channel-chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--brand-50); color: var(--brand-800); border: 1px solid var(--brand-100); }
 </style>

@@ -1,0 +1,43 @@
+/* AI 店长 console: the page shell shared by its tabs (loaded scoped by each). White surfaces, green accent only. */
+.page { display: grid; gap: 20px; }
+/* Console tabs that fit one screen: the page fills the space under the section tabs and its panels scroll inside.
+   184px = top bar (60) + content padding (32 + 32) + section tabs (~60). Falls back to normal flow on small screens. */
+.page.fill { display: flex; flex-direction: column; gap: 16px; height: calc(100vh - 184px); min-height: 560px; }
+.fill-body { flex: 1; min-height: 0; }
+.panel { border: 1px solid var(--border); border-radius: 12px; background: #fff; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; flex: none; }
+.panel-head .muted, .panel-head .go { font-weight: 400; }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.panel-foot { flex: none; padding: 10px 16px; border-top: 1px solid var(--border); }
+@media (max-width: 1100px), (max-height: 680px) {
+  .page.fill { height: auto; min-height: 0; }
+  .panel-body { max-height: 420px; }
+}
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.page-title { margin: 0; }
+.page-sub { margin: 4px 0 0; max-width: 720px; }
+.center { display: flex; justify-content: center; padding: 48px; }
+.center.small { padding: 12px; }
+.muted { color: var(--ink-muted); font-size: 12px; }
+.top { margin: 0 0 10px; }
+.notice { border: 1px solid var(--brand-500); background: var(--brand-50); border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; background: #fff; }
+.stat .k { font-size: 12px; color: var(--ink-muted); }
+.stat .v { font-size: 22px; font-weight: 600; margin-top: 4px; }
+.stat small { font-size: 13px; color: var(--ink-muted); font-weight: 400; }
+.stat.hot { border-color: var(--brand-500); background: var(--brand-50); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.section-title { font-size: 15px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.link { background: none; border: 0; padding: 0; cursor: pointer; color: var(--brand-700); font-size: 13px; }
+.go { font-size: 12px; color: var(--brand-700); white-space: nowrap; text-decoration: none; }
+.err { margin: 8px 0 0; font-size: 13px; color: var(--ink-muted); }
+.bar { height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--brand-600, #0E8A5F); border-radius: 4px; transition: width .3s; }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--brand-50); color: var(--brand-700); font-size: 12px; font-weight: 600; border: 1px solid var(--brand-500); }
+@media (max-width: 960px) {
+  .grid { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

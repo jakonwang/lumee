@@ -12,7 +12,7 @@ import {
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 
-interface Market { id: number; name: string; currency: string; url: string; settings: { duties: { mode: string; rate: number; threshold: string }; cod: { enabled: boolean; fee: string; max: string }; installments: { enabled: boolean; months: number; min: string; interest_free: boolean; available: boolean }; preset: string | null }; payments: { key: string; name: string; enabled: boolean }[] }
+interface Market { id: number; name: string; currency: string; url: string; settings: { duties: { mode: string; rate: number; threshold: string }; cod: { enabled: boolean; fee: string; max: string }; installments: { enabled: boolean; months: number; min: string; interest_free: boolean; available: boolean }; delivery?: { processing_days: number | null }; preset: string | null }; payments: { key: string; name: string; enabled: boolean }[] }
 interface Preset { key: string; name: string; rounding: string; duty_mode: string; payments: string[]; tips: string[] }
 interface Event { key: string; name: string; start: string; end: string; prep_from: string; days_left: number; preparing: boolean; tip: string }
 
@@ -24,6 +24,7 @@ const tab = ref('design')
 const duties = reactive({ mode: 'none', rate: 0, threshold: 0 })
 const cod = reactive({ enabled: false, fee: 0, max: 0 })
 const installments = reactive({ enabled: false, months: 12, min: 0, interest_free: true })
+const delivery = reactive<{ processing_days: number | null }>({ processing_days: null })
 const events = ref<Event[]>([])
 const saving = ref(false)
 
@@ -32,6 +33,7 @@ function fill(m: Market) {
   Object.assign(cod, { enabled: m.settings.cod.enabled, fee: Number(m.settings.cod.fee), max: Number(m.settings.cod.max) })
   const i = m.settings.installments
   Object.assign(installments, { enabled: i.enabled, months: i.months, min: Number(i.min), interest_free: i.interest_free })
+  delivery.processing_days = m.settings.delivery?.processing_days ?? null
 }
 watch(() => props.market, async (m) => {
   if (!m) return
@@ -43,7 +45,7 @@ watch(() => props.market, async (m) => {
 async function save() {
   saving.value = true
   try {
-    await http.put(`/markets/${props.market!.id}/localization`, { duties, cod, installments })
+    await http.put(`/markets/${props.market!.id}/localization`, { duties, cod, installments, delivery })
     message.success(t('已保存'))
     emit('saved')
   } catch (e) {
@@ -158,6 +160,16 @@ const modeLabels: Record<string, string> = { none: t('不处理'), included: t('
             <p v-if="installments.enabled" class="muted small" style="margin: -8px 0 0">{{ t('低于最低金额的商品不显示分期，订单也不分期。') }}</p>
             <NFormItem v-if="installments.enabled" :label="t('免息（商家承担分期手续费）')"><NSwitch v-model:value="installments.interest_free" /></NFormItem>
           </div>
+        </NTabPane>
+
+        <NTabPane name="delivery" :tab="t('送达时间')">
+          <p class="muted">{{ t('商品页「预计送达」按买家所在国家计算：运输天数和截单时间取自「设置 → 运费」里这个国家所在区域的运费；这里可以单独设置这个市场的备货天数（例如从本地仓发货更快）。') }}</p>
+          <NFormItem :label="t('备货天数（下单到发货）')">
+            <NInputNumber v-model:value="delivery.processing_days" :min="0" :max="30" :precision="0" clearable :placeholder="t('跟随商品页模块设置')" style="width: 220px">
+              <template #suffix>{{ t('工作日') }}</template>
+            </NInputNumber>
+          </NFormItem>
+          <RouterLink :to="{ name: 'settings-shipping' }" class="link">{{ t('去设置运输天数和截单时间') }}</RouterLink>
         </NTabPane>
 
         <NTabPane name="presets" :tab="t('区域预设')">

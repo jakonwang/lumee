@@ -74,7 +74,7 @@ class Purchasing
     }
 
     /** @param  array<int, array{variant_id: int, quantity: int, cost?: ?int}>  $lines  cost in minor units (store currency) */
-    public function create(Supplier $supplier, array $lines, ?string $note = null): PurchaseOrder
+    public function create(Supplier $supplier, array $lines, ?string $note = null, ?int $locationId = null): PurchaseOrder
     {
         $variants = ProductVariant::with('product:id,title')->whereIn('id', array_column($lines, 'variant_id'))->get()->keyBy('id');   // this store's only
         $items = [];
@@ -91,12 +91,16 @@ class Purchasing
             throw ValidationException::withMessages(['items' => __('至少要有一个商品')]);
         }
 
-        return DB::transaction(function () use ($supplier, $items, $note) {
+        if ($locationId !== null && ! \App\Models\Location::whereKey($locationId)->exists()) {   // this store's only
+            throw ValidationException::withMessages(['location_id' => __('收货地点不存在')]);
+        }
+
+        return DB::transaction(function () use ($supplier, $items, $note, $locationId) {
             $store = Store::whereKey($supplier->store_id)->lockForUpdate()->first();
             $number = max(1000, (int) PurchaseOrder::where('store_id', $store->id)->max('number')) + 1;
 
             return PurchaseOrder::create([
-                'supplier_id' => $supplier->id, 'number' => $number, 'status' => 'draft', 'items' => $items, 'note' => $note,
+                'supplier_id' => $supplier->id, 'number' => $number, 'status' => 'draft', 'items' => $items, 'note' => $note, 'location_id' => $locationId,
                 'total' => array_sum(array_map(fn ($i) => $i['quantity'] * $i['cost'], $items)),
             ]);
         });
@@ -138,7 +142,7 @@ class Purchasing
         $this->expect($po, ['sent', 'confirmed', 'shipped']);
         DB::transaction(function () use ($po) {
             foreach ($po->items as $i) {
-                Inventory::change((int) $i['variant_id'], (int) $i['quantity'], 'purchase', null, $po->name());
+                Inventory::change((int) $i['variant_id'], (int) $i['quantity'], 'purchase', null, $po->name(), $po->location_id ? (int) $po->location_id : null);   // at the PO's destination
                 if (! empty($i['cost'])) {
                     ProductVariant::whereKey($i['variant_id'])->update(['cost' => (int) $i['cost']]);
                 }

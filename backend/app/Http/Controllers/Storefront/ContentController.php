@@ -155,6 +155,13 @@ class ContentController extends Controller
         foreach (Collection::published()->get(['handle', 'updated_at']) as $c) {
             $urls[] = ['loc' => $base.'/collections/'.rawurlencode($c->handle), 'lastmod' => $c->updated_at];
         }
+        $lines = app(\App\Catalog\ProductLines::class)->tree();   // only lines with something to buy
+        if ($lines->isNotEmpty()) {
+            $urls[] = ['loc' => $base.'/lines', 'lastmod' => null];
+        }
+        foreach ($lines->flatMap(fn ($l) => [$l, ...$l->children]) as $l) {
+            $urls[] = ['loc' => $base.'/lines/'.rawurlencode($l->handle), 'lastmod' => $l->updated_at];
+        }
         foreach (Product::active()->latest('updated_at')->limit(10000)->get(['id', 'handle', 'updated_at']) as $p) {
             $urls[] = ['loc' => $base.'/products/'.rawurlencode($p->handle), 'lastmod' => $p->updated_at, 'product_id' => $p->id];
         }
@@ -188,6 +195,25 @@ class ContentController extends Controller
                     }
                     $path = substr($u['loc'], strlen($base));
                     $urls[] = ['loc' => $base.$m->prefix($code).($path === '/' ? '' : $path), 'lastmod' => $u['lastmod']];
+                }
+            }
+        }
+
+        // Store locator: each site lists its own shops (the market's countries), in each of its languages
+        $sites = [[null, array_slice(Localization::enabled($store), 0)]];
+        foreach (MarketContext::live($store) as $m) {
+            $sites[] = [$m, $m->languages()];
+        }
+        foreach ($sites as [$m, $codes]) {
+            $shops = \App\Inventory\Locations::locatorFor($m, $store->id);
+            if ($shops->isEmpty()) {
+                continue;
+            }
+            foreach (array_values($codes) as $i => $code) {
+                $prefix = $m ? $m->prefix($code) : ($i === 0 ? '' : '/'.$code);
+                $urls[] = ['loc' => $base.$prefix.'/stores', 'lastmod' => $shops->max('updated_at')];
+                foreach ($shops as $l) {
+                    $urls[] = ['loc' => $base.$prefix.'/stores/'.rawurlencode(strtolower($l->code)), 'lastmod' => $l->updated_at];
                 }
             }
         }

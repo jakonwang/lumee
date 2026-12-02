@@ -376,7 +376,8 @@ class ThemeController extends Controller
         $product = \App\Models\Product::where('status', 'active')->latest('id')->value('handle');
         $schema = $this->themes->schema($row->theme);
         $out = [['key' => 'home', 'place' => 'home', 'label' => __('首页'), 'preview_url' => $base.'/'.$q]];
-        foreach (['product' => $product ? '/products/'.$product : null, 'collection' => '/collections/all', 'cart' => '/cart'] as $key => $path) {
+        $line = \App\Models\ProductLine::where('published', true)->orderBy('position')->orderBy('id')->value('handle');
+        foreach (['product' => $product ? '/products/'.$product : null, 'collection' => '/collections/all', 'line' => $line ? '/lines/'.$line : null, 'cart' => '/cart'] as $key => $path) {
             if (isset($schema['templates'][$key]) && $path) {
                 $out[] = ['key' => $key, 'place' => $key, 'label' => __($schema['templates'][$key]['label']), 'preview_url' => $base.$path.$q];
             }

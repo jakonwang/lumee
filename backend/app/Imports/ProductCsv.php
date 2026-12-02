@@ -30,6 +30,7 @@ class ProductCsv
         'published' => ['published'],
         'status' => ['status', '状态'],
         'collection' => ['collection', 'collections', '分类'],
+        'product_line' => ['product line', 'product_line', 'line', 'brand line', '产品线', '品牌线', '系列'],
         'option1_name' => ['option1 name', '规格1名称'],
         'option1_value' => ['option1 value', '规格1值'],
         'option2_name' => ['option2 name', '规格2名称'],
@@ -230,6 +231,7 @@ class ProductCsv
             'tags' => array_values(array_filter(array_map('trim', explode(',', $first['tags'] ?? '')))),
             'status' => $status,
             'collections' => array_values(array_filter(array_map('trim', explode(',', $first['collection'] ?? '')))),
+            'product_line' => trim((string) ($first['product_line'] ?? '')) ?: null,   // line handle (or title)
             'options' => $options,
             'variants' => $variants,
             'images' => $images,
@@ -242,7 +244,7 @@ class ProductCsv
     {
         $out = fopen('php://temp', 'r+');
         fwrite($out, "\u{FEFF}");   // BOM so Excel opens UTF-8 (Chinese) correctly
-        fputcsv($out, ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Status', 'Collection',
+        fputcsv($out, ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Status', 'Collection', 'Product Line',
             'Option1 Name', 'Option1 Value', 'Option2 Name', 'Option2 Value', 'Option3 Name', 'Option3 Value',
             'Variant SKU', 'Variant Price', 'Variant Compare At Price', 'Variant Inventory Qty', 'Variant Grams', 'Image Src']);
 
@@ -264,6 +266,7 @@ class ProductCsv
                     $first ? implode(', ', $p->tags ?? []) : '',
                     $first ? $p->status : '',
                     $first ? $p->collections->pluck('title')->implode(', ') : '',
+                    $first ? (string) $p->line?->handle : '',
                     ...$opt(0), ...$opt(1), ...$opt(2),
                     $v?->sku ?? '',
                     $v ? Money::format($v->price) : '',

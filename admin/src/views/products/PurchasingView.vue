@@ -11,6 +11,7 @@ import {
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { formatDate } from '@/api/orders'
+import { listLocations, type StoreLocation } from '@/api/locations'
 import { t } from '@/i18n'
 
 interface Supplier { id: number; name: string; contact_name: string | null; email: string | null; phone: string | null; platform: string | null; note: string | null; portal_url: string; products: number; open_orders: number }
@@ -59,21 +60,28 @@ function toggle(s: Suggestion, on: boolean) {
 
 // New order dialog
 const showOrder = ref(false)
-const orderForm = reactive({ supplier_id: null as number | null, note: '', lines: [] as { variant_id: number; label: string; quantity: number; cost: number | null }[] })
+const locations = ref<StoreLocation[]>([])
+const orderForm = reactive({ supplier_id: null as number | null, location_id: null as number | null, note: '', lines: [] as { variant_id: number; label: string; quantity: number; cost: number | null }[] })
 function newOrder(supplierId: number | null, rows: Suggestion[]) {
   const chosen = rows.filter((r) => picked.value[r.variant_id])
   if (!chosen.length) return message.warning(t('先勾选要采购的商品'))
   Object.assign(orderForm, {
-    supplier_id: supplierId ?? suppliers.value[0]?.id ?? null, note: '',
+    supplier_id: supplierId ?? suppliers.value[0]?.id ?? null, note: '', location_id: locations.value.find((l) => l.is_default)?.id ?? null,
     lines: chosen.map((r) => ({ variant_id: r.variant_id, label: r.title + (r.variant_title ? ` · ${r.variant_title}` : '') + (r.sku ? ` (${r.sku})` : ''), quantity: picked.value[r.variant_id], cost: r.cost ? Number(r.cost) : null })),
   })
   showOrder.value = true
+  if (!locations.value.length) {   // where the goods are received (stock lands there)
+    listLocations().then((r) => {
+      locations.value = r.data.filter((l) => l.active)
+      orderForm.location_id ??= locations.value.find((l) => l.is_default)?.id ?? null
+    }).catch(() => {})
+  }
 }
 const creating = ref(false)
 async function createOrder() {
   creating.value = true
   try {
-    await http.post('/purchase-orders', { supplier_id: orderForm.supplier_id, note: orderForm.note || null, lines: orderForm.lines.map((l) => ({ variant_id: l.variant_id, quantity: l.quantity, cost: l.cost })) })
+    await http.post('/purchase-orders', { supplier_id: orderForm.supplier_id, location_id: orderForm.location_id, note: orderForm.note || null, lines: orderForm.lines.map((l) => ({ variant_id: l.variant_id, quantity: l.quantity, cost: l.cost })) })
     message.success(t('已创建采购单（草稿），确认后点「发给供应商」'))
     showOrder.value = false
     picked.value = {}
@@ -229,6 +237,9 @@ function resetLink(s: Supplier) {
             </tr>
           </tbody>
         </table>
+        <NFormItem v-if="locations.length > 1" :label="t('收货地点')" style="margin-top: 12px">
+          <NSelect v-model:value="orderForm.location_id" :options="locations.map((l) => ({ label: `${l.name} · ${l.code}`, value: l.id }))" />
+        </NFormItem>
         <NFormItem :label="t('给供应商的备注')" style="margin-top: 12px"><NInput v-model:value="orderForm.note" type="textarea" maxlength="1000" :autosize="{ minRows: 2 }" /></NFormItem>
       </NForm>
       <template #footer>

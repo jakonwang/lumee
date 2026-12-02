@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
  * Creates/updates a product together with its images, options and variants in one transaction.
  *
  * Payload (all keys optional on update):
- *   title, handle, description, status, product_type, vendor
+ *   title, handle, description, status, product_type, vendor, product_line_id
+ *   specs: [{attribute_id, value}] (all of them; missing ones are removed), highlights, materials, care, certifications
  *   images:   [{id, alt?}]                       ordered; first = featured
  *   options:  [{name, values: [..]}]             max 3; empty = single default variant
  *   variants: [{id?, options: {Name: Value}, price, compare_at_price?, sku?, inventory, image_id?}]
@@ -38,6 +39,9 @@ class ProductService
             if (array_key_exists('supplier_id', $data)) {
                 $product->supplier_id = $data['supplier_id'] ? \App\Models\Supplier::whereKey($data['supplier_id'])->value('id') : null;   // this store's only
             }
+            if (array_key_exists('product_line_id', $data)) {
+                $product->product_line_id = $data['product_line_id'] ? \App\Models\ProductLine::whereKey($data['product_line_id'])->value('id') : null;   // this store's only
+            }
             if (array_key_exists('upsell_ids', $data)) {
                 $ids = array_values(array_unique(array_map('intval', (array) ($data['upsell_ids'] ?? []))));
                 $product->upsell_ids = Product::whereIn('id', $ids)->when($product->id, fn ($q) => $q->whereKeyNot($product->id))->pluck('id')->all() ?: null;   // store-scoped
@@ -50,6 +54,17 @@ class ProductService
             }
             if (array_key_exists('seo', $data)) {
                 $product->seo = \App\Support\Seo::clean($data['seo']);
+            }
+            if (array_key_exists('highlights', $data)) {
+                $product->highlights = \App\Catalog\ProductSpecs::cleanHighlights($data['highlights']);
+            }
+            if (array_key_exists('certifications', $data)) {
+                $product->certifications = \App\Catalog\ProductSpecs::cleanCertifications($data['certifications']);
+            }
+            foreach (['materials', 'care'] as $k) {
+                if (array_key_exists($k, $data)) {
+                    $product->{$k} = trim((string) $data[$k]) ?: null;
+                }
             }
             if ($isNew || array_key_exists('handle', $data)) {
                 $product->handle = $this->uniqueHandle($data['handle'] ?? $data['title'] ?? $product->title, $product->id);
@@ -84,6 +99,10 @@ class ProductService
 
             if (array_key_exists('collection_ids', $data)) {
                 $this->syncCollections($product, $data['collection_ids'] ?? []);
+            }
+
+            if (array_key_exists('specs', $data)) {
+                app(\App\Catalog\ProductSpecs::class)->setValues($product, (array) ($data['specs'] ?? []));
             }
 
             $first = $product->images()->first();
@@ -213,6 +232,9 @@ class ProductService
                 'image_id' => $imageId ?: null,
                 'position' => $position,
             ];
+            if (array_key_exists('barcode', $v)) {   // EAN/UPC scanned at the POS till
+                $attrs['barcode'] = trim((string) $v['barcode']) !== '' ? trim((string) $v['barcode']) : null;
+            }
             // Weight is optional in the payload (e.g. CSV without a weight column): keep what's there
             if (array_key_exists('weight', $v) && $v['weight'] !== null && $v['weight'] !== '') {
                 $attrs['weight'] = max(0, (int) $v['weight']);

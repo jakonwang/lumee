@@ -66,6 +66,9 @@ class RunProductImport implements ShouldQueue
                         'variants' => $existing ? $this->keepVariantIds($existing, $p['variants']) : $p['variants'],
                         'collection_ids' => $this->collectionIds($p['collections']),
                     ];
+                    if (! empty($p['product_line'])) {
+                        $data['product_line_id'] = $this->lineId($p['product_line']);
+                    }
 
                     // Images: download each; a failure is reported but doesn't block the product.
                     // When updating and the file lists no images, existing images are kept.
@@ -121,6 +124,17 @@ class RunProductImport implements ShouldQueue
 
             return $match ? [...$v, 'id' => $match->id] : $v;
         }, $variants);
+    }
+
+    /** Find a product line by handle (or title), creating a missing one. */
+    private function lineId(string $value): int
+    {
+        $lines = app(\App\Catalog\ProductLines::class);
+        $line = \App\Models\ProductLine::where('handle', $value)->first()
+            ?? \App\Models\ProductLine::where('title', $value)->first()
+            ?? \App\Models\ProductLine::create(['title' => Str::limit($value, 255, ''), 'handle' => $lines->uniqueHandle($value), 'kind' => 'line']);
+
+        return $line->id;
     }
 
     /** Find collections by title, creating missing ones. */

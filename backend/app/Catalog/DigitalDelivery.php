@@ -29,7 +29,7 @@ class DigitalDelivery
         if ($digital->isEmpty() || OrderDownload::withoutGlobalScope('store')->where('order_id', $order->id)->exists()) {
             return 0;
         }
-        $files = ProductFile::withoutGlobalScope('store')->whereIn('product_id', $digital)->get();
+        $files = ProductFile::withoutGlobalScope('store')->whereIn('product_id', $digital)->where('public', false)->get();   // public spec sheets are not the purchase
         foreach ($files as $f) {
             OrderDownload::withoutGlobalScope('store')->create([
                 'store_id' => $order->store_id, 'order_id' => $order->id, 'product_file_id' => $f->id, 'token' => Str::random(48),

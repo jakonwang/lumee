@@ -1,16 +1,43 @@
 {{-- Product page › product info (gallery, price, options, buy box). Uses the variables prepared in product.blade.php. --}}
 <div class="wrap pdp" data-section-id="{{ $section['id'] ?? 'main' }}">
+    @php
+        // Pictures for the full-screen viewer and the phone swipe gallery (videos stay thumbnails with a play icon)
+        $stills = $images->reject(fn ($i) => $i->isVideo())->values();
+        $lbList = $stills->map(fn ($i) => ['key' => $i->url(), 'src' => \App\Media\Img::url($i->url(), 1920), 'alt' => $i->alt ?: $product->title])->all();
+    @endphp
     <div class="gallery">
-        <div class="main-img">
+        <div class="main-img {{ $mainImage ? 'zoomable' : '' }}" id="main-box">
             @if ($mainImage)
-                <img id="main-img" {{ \App\Media\Img::attrs($mainImage->url(), 'product') }} alt="{{ $mainImage->alt ?: $product->title }}" fetchpriority="high">
+                <img id="main-img" {{ \App\Media\Img::attrs($mainImage->url(), 'product') }} data-key="{{ $mainImage->url() }}" alt="{{ $mainImage->alt ?: $product->title }}" fetchpriority="high">
+                <button type="button" class="zoom-btn" data-open-lb aria-label="{{ __('Enlarge image') }}" title="{{ __('Enlarge image') }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg>
+                </button>
             @else
                 <img class="ph" src="{{ $theme->placeholderUrl() }}" alt="">
             @endif
         </div>
+        @if ($stills->count() > 1)
+            {{-- Phones: swipe through the pictures (scroll snap); tap one to open the viewer --}}
+            <div class="m-track" id="m-track" aria-label="{{ __('Product images') }}">
+                @foreach ($stills as $img)
+                    <img {{ \App\Media\Img::attrs($img->url(), 'product') }} data-key="{{ $img->url() }}" data-index="{{ $loop->index }}" alt="{{ $img->alt ?: $product->title }}" @if (! $loop->first) loading="lazy" @endif>
+                @endforeach
+            </div>
+            <div class="m-dots" aria-hidden="true">@foreach ($stills as $img)<span @if ($loop->first) class="on" @endif></span>@endforeach</div>
+        @endif
         @if ($images->count() > 1)
             <div class="thumbs" role="list">
                 @foreach ($images as $img)
+                    @if ($img->isVideo())
+                        @if ($embed = $img->embedUrl())
+                            <button type="button" class="thumb thumb-video" role="listitem" data-image-id="{{ $img->id }}" data-video="{{ $embed }}"
+                                    aria-label="{{ $img->alt ?: __('Play video') }}" aria-current="false">
+                                <img {{ \App\Media\Img::attrs($img->url(), 'thumb') }} alt="" loading="lazy">
+                                <span class="play" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+                            </button>
+                        @endif
+                        @continue
+                    @endif
                     <button type="button" class="thumb" role="listitem" data-image-id="{{ $img->id }}" data-src="{{ $img->url() }}" data-main="{{ \App\Media\Img::url($img->url(), 960) }}" data-srcset="{{ \App\Media\Img::path($img->url()) ? collect(\App\Media\Img::PRESETS['product'][0])->map(fn ($w) => \App\Media\Img::url($img->url(), $w).' '.$w.'w')->implode(', ') : '' }}"
                             aria-label="{{ __('Show image :n', ['n' => $loop->iteration]) }}" aria-current="{{ $img->id === $mainImage?->id ? 'true' : 'false' }}">
                         <img {{ \App\Media\Img::attrs($img->url(), 'thumb') }} alt="" loading="lazy">
@@ -20,8 +47,28 @@
         @endif
     </div>
 
+    @if ($lbList)
+        {{-- Full-screen viewer: arrows / swipe to move, scroll / pinch / double-tap to zoom, drag to pan, Esc to close --}}
+        <dialog class="lb" id="lb" aria-label="{{ __('Product images') }}" data-images='@json($lbList)'>
+            <div class="lb-stage"><img class="lb-img" alt="" draggable="false"></div>
+            <button type="button" class="lb-close" aria-label="{{ __('Close') }}">&times;</button>
+            @if (count($lbList) > 1)
+                <button type="button" class="lb-nav lb-prev" aria-label="{{ __('Previous image') }}">&#8249;</button>
+                <button type="button" class="lb-nav lb-next" aria-label="{{ __('Next image') }}">&#8250;</button>
+            @endif
+            <div class="lb-count" aria-live="polite"></div>
+        </dialog>
+    @endif
+
     <div>
-        <div class="eyebrow">{{ $product->product_type ?: $store->name }}</div>
+        @php
+            $pdpLine = $product->relationLoaded('line') && $product->line?->published ? $product->line : null;
+        @endphp
+        @if ($pdpLine)
+            <a class="eyebrow pdp-line" href="{{ $pdpLine->url() }}">{{ $pdpLine->parent?->published ? $pdpLine->parent->title.' · ' : '' }}{{ $pdpLine->title }}</a>
+        @else
+            <div class="eyebrow">{{ $product->product_type ?: $store->name }}</div>
+        @endif
         <h1 class="display">{{ $product->title }}</h1>
         @if (($reviewSettings['enabled'] ?? false) && $product->rating_count)
             <a href="#reviews" class="pdp-rating">{{ str_repeat('★', (int) round($product->rating_avg)).str_repeat('☆', 5 - (int) round($product->rating_avg)) }} <span>{{ number_format($product->rating_avg, 1) }} · {{ trans_choice(':count review|:count reviews', $product->rating_count, ['count' => $product->rating_count]) }}</span></a>
@@ -79,11 +126,25 @@
         <form method="post" action="/cart/add" class="buy" id="buy">
             @csrf
             @if ($multi)
+                @php
+                    // Colour option with variant pictures → round picture swatches (App\Catalog\Swatches)
+                    $swatches = \App\Catalog\Swatches::forProduct($product);
+                @endphp
                 @foreach ($product->options as $opt)
-                    <fieldset class="opt" data-option="{{ $opt->name }}">
+                    @php
+                        $optSwatches = $swatches && $swatches['option'] === $opt->name ? $swatches['images'] : [];
+                    @endphp
+                    <fieldset class="opt {{ $optSwatches ? 'opt-swatch' : '' }}" data-option="{{ $opt->name }}">
                         <legend>{{ $opt->name }}<span data-selected-label>{{ $selected?->options[$opt->name] ?? '' }}</span></legend>
                         <div class="pills">
                             @foreach ($opt->values as $val)
+                                @if (isset($optSwatches[$val]))
+                                <label class="pill swatch" title="{{ $val }}">
+                                    <input type="radio" name="opt_{{ $loop->parent->index }}" value="{{ $val }}" @checked(($selected?->options[$opt->name] ?? null) === $val)>
+                                    <span><img src="{{ $optSwatches[$val]['thumb'] }}" alt="{{ $val }}" width="44" height="44" loading="lazy"></span>
+                                </label>
+                                @continue
+                                @endif
                                 <label class="pill">
                                     <input type="radio" name="opt_{{ $loop->parent->index }}" value="{{ $val }}" @checked(($selected?->options[$opt->name] ?? null) === $val)>
                                     <span>{{ $val }}@if ($sizeOption === $opt->name && $sizeSystem && ($local = \App\Catalog\SizeCharts::convert($product->size_chart, $val, $sizeSystem)))<small class="local-size"> · {{ $sizeSystem }} {{ $local }}</small>@endif</span>
@@ -258,6 +319,21 @@
         </style>
         @endpush
         @endonce
+
+        {{-- Pick up in store: availability of the chosen option at this site's shops (fetched per variant) --}}
+        @include($theme->view('partials.store-availability'))
+
+        @if (! $hidePrices && $selected)
+            {{-- Phones: a buy bar fixed at the bottom once the buy box scrolls away (mirrors the chosen option, price and button) --}}
+            <div class="sticky-buy" id="sticky-buy" aria-hidden="true">
+                @if ($mainImage)<img src="{{ \App\Media\Img::url($mainImage->url(), 160) }}" alt="" width="44" height="55" class="sb-img">@endif
+                <div class="sb-info">
+                    <div class="sb-title">{{ $product->title }}</div>
+                    <div class="sb-price" id="sb-price">{{ $m($selected->price) }}</div>
+                </div>
+                <button type="button" class="btn sb-add" id="sb-add" tabindex="-1" @disabled($stock <= 0)>{{ $stock <= 0 ? __('Sold out') : ($selPre ? __('Pre-order') : __('Add to bag')) }}</button>
+            </div>
+        @endif
 
         @if (($s['show_perks'] ?? true) && $theme->perks())
             <div class="perks">

@@ -12,6 +12,7 @@ import { http, errorMessage } from '@/api/http'
 import SettingsNav from '@/components/SettingsNav.vue'
 import MarketLocalizationDrawer from '@/components/MarketLocalizationDrawer.vue'
 import GlobalSitesCard from '@/components/GlobalSitesCard.vue'
+import { RouterLink } from 'vue-router'
 import { t } from '@/i18n'
 
 interface Market {
@@ -20,6 +21,7 @@ interface Market {
   daily_rate: number | null; rate: number | null; url: string; excluded_products: number; fixed_prices: number
   settings: { duties: { mode: string; rate: number; threshold: string }; preset: string | null }
   payments: { key: string; name: string; enabled: boolean }[]
+  fulfils_from?: { id: number; name: string; code: string; country: string | null }[]
 }
 interface Payload {
   data: Market[]; store_currency: string; store_url: string; currencies: string[]
@@ -229,6 +231,17 @@ async function toggle(m: Market, enabled: boolean) {
         <NFormItem :label="t('启用')" label-placement="left" :show-feedback="false">
           <NSwitch v-model:value="form.enabled" />
         </NFormItem>
+        <div v-if="editing" class="fulfils">
+          <div class="fh">
+            <span class="fl">{{ t('发货地点') }}</span>
+            <RouterLink :to="{ name: 'locations' }" class="flink">{{ t('管理门店与仓库') }}</RouterLink>
+          </div>
+          <ol v-if="editing.fulfils_from?.length" class="flist">
+            <li v-for="l in editing.fulfils_from" :key="l.id">{{ l.name }} <span class="muted">· {{ l.code }}{{ l.country ? ' · ' + l.country : '' }}</span></li>
+          </ol>
+          <p v-else class="muted">{{ t('还没有为这个市场发货的地点') }}</p>
+          <p class="muted">{{ t('这个市场的线上订单按顺序从这些地点发货，能一次发齐的优先') }}</p>
+        </div>
       </NForm>
       <template #footer>
         <div class="foot">
@@ -261,4 +274,9 @@ async function toggle(m: Market, enabled: boolean) {
   .row, .market { flex-direction: column; align-items: stretch; }
   .two { grid-template-columns: 1fr; }
 }
+.fulfils { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+.fh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.fl { font-size: 13px; font-weight: 500; }
+.flink { font-size: 12px; color: var(--brand-500); }
+.flist { margin: 0 0 6px; padding-left: 18px; font-size: 13px; display: grid; gap: 2px; }
 </style>

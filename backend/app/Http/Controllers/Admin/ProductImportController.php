@@ -33,7 +33,7 @@ class ProductImportController extends Controller
 
     public function export(ProductCsv $csv): StreamedResponse
     {
-        $products = Product::with('variants', 'options', 'images', 'collections')->orderBy('id')->get();
+        $products = Product::with('variants', 'options', 'images', 'collections', 'line')->orderBy('id')->get();
 
         return response()->streamDownload(fn () => print($csv->export($products)), 'products-'.now()->format('Ymd-His').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',

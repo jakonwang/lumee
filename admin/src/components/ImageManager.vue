@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { NIcon, NSpin, useMessage } from 'naive-ui'
-import { CloudUploadOutline, TrashOutline } from '@vicons/ionicons5'
+import { CloudUploadOutline, PlayOutline, TrashOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import type { ProductImage } from '@/api/products'
 import { t } from '@/i18n'
@@ -93,6 +93,7 @@ function onDragEnd() { dragIndex.value = null }
     >
       <img :src="img.url" :alt="img.alt ?? ''" draggable="false" />
       <span v-if="i === 0" class="badge">{{ t('主图') }}</span>
+      <span v-if="img.media_type === 'video'" class="vbadge"><NIcon size="12"><PlayOutline /></NIcon>{{ t('视频') }}</span>
       <button type="button" class="remove" :aria-label="t('删除图片')" @click="remove(i)">
         <NIcon size="14"><TrashOutline /></NIcon>
       </button>
@@ -111,6 +112,7 @@ function onDragEnd() { dragIndex.value = null }
 </template>
 
 <style scoped>
+.vbadge { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--brand-600, #0e8a5f); font-size: 11px; }
 .media {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px;
   border-radius: 12px; transition: background .15s;

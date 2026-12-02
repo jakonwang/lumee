@@ -10,7 +10,7 @@ use App\Models\Translation;
 
 /**
  * Content quality score (0–100) of a product against the brand kit, with every check explained:
- *   title 20 · images 30 · description 20 · attributes 15 · translations 10 · SEO 5
+ *   title 20 · images 30 · description 20 · attributes 15 (specs of the line template, highlights, type & tags, weight) · translations 10 · SEO 5
  * Stored on products.content_score so lists can sort and filter by it.
  */
 class ContentScorer
@@ -56,11 +56,19 @@ class ContentScorer
         $supplier = preg_match('#<img\b|<a\b|\p{Han}#u', $html) && ! str_starts_with((string) $store->locale, 'zh');
         $add('desc_clean', 'description', 6, $supplier ? 0 : 1, '描述里有外部图片、链接或中文，像是供应商原文');
 
-        // Attributes (15)
-        $add('type', 'attributes', 5, trim((string) $product->product_type) !== '' ? 1 : 0, '没有填写商品类型');
-        $add('tags', 'attributes', 5, count((array) $product->tags) / 3, '标签少于 3 个');
+        // Attributes (15): structured specs of the line's template, highlights, type and tags, weight
+        $specs = app(\App\Catalog\ProductSpecs::class);
+        $fill = $specs->fillRatio($product);
+        if ($fill === null) {   // no template for this product: a few specs of its own still count
+            $own = \App\Models\ProductAttributeValue::where('product_id', $product->id)->count();
+            $add('specs', 'attributes', 6, $own / 3, '还没有规格参数：在「规格参数库」建好模板，或在商品里用 AI 提取');
+        } else {
+            $add('specs', 'attributes', 6, $fill, '规格参数只填了 '.(int) round($fill * 100).'%（产品线的规格模板）');
+        }
+        $add('highlights', 'attributes', 3, count((array) $product->highlights) / 3, '卖点少于 3 条');
+        $add('type', 'attributes', 2, (trim((string) $product->product_type) !== '' ? 0.5 : 0) + min(0.5, count((array) $product->tags) / 6), '没有填写商品类型或标签少于 3 个');
         $withWeight = $product->variants->filter(fn ($v) => (int) $v->weight > 0)->count();
-        $add('weight', 'attributes', 5, $product->variants->count() ? $withWeight / $product->variants->count() : 0, '有规格没有填写重量（计算运费需要）');
+        $add('weight', 'attributes', 4, $product->variants->count() ? $withWeight / $product->variants->count() : 0, '有规格没有填写重量（计算运费需要）');
 
         // Translations (10): every language the store sells in besides the default
         $languages = $this->languages($store);

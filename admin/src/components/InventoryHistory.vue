@@ -14,7 +14,7 @@ const props = defineProps<{ productId: number; variants: { id?: number; title?: 
 const emit = defineEmits<{ adjusted: [variantId: number, inventory: number] }>()
 const message = useMessage()
 
-interface Entry { id: number; variant_id: number; variant: string | null; delta: number; quantity_after: number; reason: string; order: { id: number; name: string } | null; user: string | null; note: string | null; created_at: string }
+interface Entry { id: number; variant_id: number; variant: string | null; delta: number; quantity_after: number; reason: string; order: { id: number; name: string } | null; user: string | null; note: string | null; location?: string | null; created_at: string }
 const rows = ref<Entry[]>([])
 const loaded = ref(false)
 async function load() {
@@ -51,6 +51,7 @@ async function apply() {
 const reasonLabel: Record<string, string> = {
   created: t('创建商品'), edit: t('编辑商品'), manual: t('手动调整'), order: t('订单'), refund: t('退款退回'),
   cancel: t('取消订单退回'), import: t('CSV 导入'), api: t('API'), copy: t('从其他店铺复制'), purchase: t('采购入库'),
+  transfer: t('库存调拨'), pos: t('门店销售'),
 }
 </script>
 
@@ -78,7 +79,7 @@ const reasonLabel: Record<string, string> = {
           <td>
             {{ reasonLabel[r.reason] ?? r.reason }}
             <RouterLink v-if="r.order" :to="{ name: 'order', params: { id: r.order.id } }">{{ r.order.name }}</RouterLink>
-            <div v-if="r.note || r.user" class="muted">{{ [r.note, r.user].filter(Boolean).join(' · ') }}</div>
+            <div v-if="r.note || r.user || r.location" class="muted">{{ [r.location, r.note, r.user].filter(Boolean).join(' · ') }}</div>
           </td>
           <td class="num" :class="r.delta > 0 ? 'up' : 'down'">{{ r.delta > 0 ? '+' : '' }}{{ r.delta }}</td>
           <td class="num">{{ r.quantity_after }}</td>

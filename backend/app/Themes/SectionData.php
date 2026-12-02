@@ -240,6 +240,64 @@ class SectionData
         });
     }
 
+    /**
+     * The store's real figures for the stats band: countries it has shipped to, customers, average review rating.
+     * Only figures worth showing (at least 3 countries, 50 customers, 5 reviews) have a value. Cached for 6 hours.
+     *
+     * @return array<int, array{value: ?string, label: string}>
+     */
+    public function storeStats(): array
+    {
+        $storeId = app(\App\Tenancy\CurrentStore::class)->id();
+
+        return $this->memo('stats', function () use ($storeId) {
+            $raw = \Illuminate\Support\Facades\Cache::remember("store:$storeId:stats", now()->addHours(6), function () {
+                $countries = \App\Models\Order::whereNotNull('paid_at')->whereNull('cancelled_at')->latest('id')->limit(5000)->pluck('shipping_address')
+                    ->map(fn ($a) => strtoupper((string) (((array) (is_string($a) ? json_decode($a, true) : $a))['country'] ?? '')))->filter()->unique()->count();
+
+                return [
+                    'countries' => $countries,
+                    'customers' => \App\Models\Customer::count(),
+                    'rating' => ProductReview::published()->avg('rating'),
+                    'reviews' => ProductReview::published()->count(),
+                ];
+            });
+            $short = fn (int $n) => $n >= 1000 ? rtrim(rtrim(number_format($n / 1000, $n >= 10000 ? 0 : 1), '0'), '.').'k+' : (string) $n;
+
+            return [
+                ['value' => $raw['countries'] >= 3 ? (string) $raw['countries'] : null, 'label' => __('Countries shipped to')],
+                ['value' => $raw['customers'] >= 50 ? $short((int) $raw['customers']) : null, 'label' => __('Happy customers')],
+                ['value' => $raw['reviews'] >= 5 ? number_format((float) $raw['rating'], 1).'/5' : null, 'label' => __('Average rating')],
+            ];
+        });
+    }
+
+    /**
+     * Certification marks for the certifications bar: the union of what products on sale here carry (known codes in
+     * their canonical spelling), and/or the block's own list (one per line). @return string[]
+     */
+    public function certifications(string $source, string $manual): array
+    {
+        return $this->memo('cert|'.$source.'|'.md5($manual), function () use ($source, $manual) {
+            $out = [];
+            if ($source !== 'manual') {
+                Product::active()->whereNotNull('certifications')   // active(): on sale in this market
+                    ->limit(2000)->pluck('certifications')->each(function ($list) use (&$out) {
+                        foreach ((array) (is_string($list) ? json_decode($list, true) : $list) as $c) {
+                            $out[] = \App\Catalog\ProductSpecs::CERTIFICATIONS[$c] ?? (string) $c;
+                        }
+                    });
+            }
+            if ($source !== 'products') {
+                foreach (preg_split('/\R/u', $manual) as $line) {
+                    $out[] = \Illuminate\Support\Str::limit(trim(strip_tags($line)), 40, '');
+                }
+            }
+
+            return array_values(array_slice(array_unique(array_filter($out, fn ($c) => $c !== '')), 0, 16));
+        });
+    }
+
     /** Products for hotspots, by id (only ones on sale here). @param array<int|null> $ids */
     public function productsById(array $ids): Items
     {
@@ -248,8 +306,15 @@ class SectionData
         return $ids ? Product::active()->with(self::VARIANTS)->whereIn('id', $ids)->get()->keyBy('id') : collect();
     }
 
-    /** "Order now, arrives between …" for the shipping estimate block (business days skipped). @return array{0: CarbonImmutable, 1: CarbonImmutable} */
-    public static function deliveryWindow(int $processing, int $min, int $max): array
+    /**
+     * "Order now, arrives between …" for the shipping estimate block (business days skipped). With a cutoff hour (store
+     * time zone), orders placed before it leave the same business day and later ones the next; $cutoff is today's
+     * deadline while it's still ahead (null otherwise). $start: a fixed dispatch start (pre-orders' ship date).
+     * Per-country values come from App\Shipping\DeliveryEstimate.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: ?CarbonImmutable}
+     */
+    public static function deliveryWindow(int $processing, int $min, int $max, ?int $cutoffHour = null, ?CarbonImmutable $start = null): array
     {
         $add = function (CarbonImmutable $d, int $days): CarbonImmutable {
             while ($days > 0) {
@@ -262,8 +327,21 @@ class SectionData
             return $d;
         };
         $tz = app(\App\Tenancy\CurrentStore::class)->getOrFail()->timezone ?: 'UTC';
-        $start = $add(CarbonImmutable::now($tz), $processing);
+        $now = CarbonImmutable::now($tz);
+        $cutoff = null;
+        $base = $now;
+        if ($start && $start->gt($now)) {
+            $base = $start->setTimezone($tz);
+        } elseif ($cutoffHour !== null) {
+            $deadline = $now->startOfDay()->setTime(max(0, min(23, $cutoffHour)), 0);
+            if (! $now->isWeekend() && $now->lt($deadline)) {
+                $cutoff = $deadline;   // still in time for today's dispatch
+            } else {
+                $base = $add($now, 1);   // the clock starts the next business day
+            }
+        }
+        $dispatch = $add($base, $processing);
 
-        return [$add($start, $min), $add($start, max($min, $max))];
+        return [$add($dispatch, $min), $add($dispatch, max($min, $max)), $cutoff];
     }
 }

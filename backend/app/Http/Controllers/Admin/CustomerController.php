@@ -69,6 +69,10 @@ class CustomerController extends Controller
             'birthday' => $c->birthday?->toDateString(),
             'company' => $c->company_id ? \App\Models\Company::find($c->company_id, ['id', 'name', 'payment_terms', 'tax_exempt'])?->toArray() : null,
             'last_order_at' => $last,
+            'channels' => (clone $paid)->get(['id', 'channel', 'total', 'refunded_total', 'exchange_rate'])->groupBy(fn ($o) => $o->channel ?: 'online')
+                ->map(fn ($c, $channel) => [   // lifetime value per sales channel (online / in-store / B2B…), in the store currency
+                    'channel' => $channel, 'orders' => $c->count(), 'revenue' => Money::format((int) $c->sum(fn ($o) => $o->inStoreCurrency($o->total - $o->refunded_total))),
+                ])->sortByDesc('orders')->values(),
             'orders' => OrderResource::collection($orders),
         ]]);
     }

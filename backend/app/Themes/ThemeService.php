@@ -13,6 +13,8 @@ class ThemeService
     /** Valid collection / product ids for the sanitize() call in progress (null = don't check). */
     private ?array $collectionIds = null;
 
+    private ?array $lineIds = null;
+
     private ?array $productIds = null;
 
     /** Where a block may go when its schema doesn't say (the theme's own home blocks). */
@@ -87,6 +89,7 @@ class ThemeService
         // Referenced records must belong to the current store (all three models are store-scoped)
         $mediaIds = $checkMedia ? $this->existingMediaIds($input) : null;
         $this->collectionIds = $checkMedia ? \App\Models\Collection::pluck('id')->all() : null;
+        $this->lineIds = $checkMedia ? \App\Models\ProductLine::pluck('id')->all() : null;
         $this->productIds = $checkMedia ? $this->existingProductIds($input) : null;
 
         $settings = [];
@@ -404,6 +407,14 @@ class ThemeService
                 $id = (int) $value;
 
                 return $this->collectionIds === null || in_array($id, $this->collectionIds, true) ? $id : null;
+
+            case 'line':
+                if (! is_numeric($value)) {
+                    return null;
+                }
+                $id = (int) $value;
+
+                return $this->lineIds === null || in_array($id, $this->lineIds, true) ? $id : null;
 
             case 'product':
                 if (! is_numeric($value)) {

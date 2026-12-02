@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { h, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { useRouter } from 'vue-router'
-import { NButton, NDataTable, NTag, NCard, NInput, NSpace, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NDataTable, NTag, NCard, NInput, NSelect, NSpace, NPopselect, useMessage, type DataTableColumns } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import ProductImportModal from '@/components/ProductImportModal.vue'
 import CopyProductsModal from '@/components/CopyProductsModal.vue'
 import { useAuth } from '@/stores/auth'
+import { listProductLines, lineOptions, assignProductLine } from '@/api/productLines'
 import { t } from '@/i18n'
 
 interface Product {
@@ -15,6 +16,7 @@ interface Product {
   handle: string
   status: 'active' | 'draft' | 'archived'
   product_type: string | null
+  product_line?: string | null
   featured_image: string | null
   price: string
   price_max: string
@@ -27,6 +29,9 @@ const router = useRouter()
 const rows = ref<Product[]>([])
 const loading = ref(false)
 const q = ref('')
+const line = ref<string | null>(null)   // product line filter: an id, "none", or null for all
+const lineOpts = ref<{ value: number; label: string }[]>([])
+const lineFilterOptions = computed(() => [{ value: 'none', label: t('未归入产品线') }, ...lineOpts.value.map((o) => ({ value: String(o.value), label: o.label }))])
 const pagination = ref({ page: 1, pageSize: 20, itemCount: 0 })
 
 const statusMap = {
@@ -47,7 +52,7 @@ const columns: DataTableColumns<Product> = [
         : h('img', { src: '/placeholder.svg', alt: '', class: 'ph' })),
       h('div', [
         h('div', { style: 'font-weight:500' }, r.title),
-        h('div', { style: 'font-size:12px;color:var(--ink-muted)' }, r.product_type || '/' + r.handle),
+        h('div', { style: 'font-size:12px;color:var(--ink-muted)' }, [r.product_line, r.product_type].filter(Boolean).join(' · ') || '/' + r.handle),
       ]),
     ]),
   },
@@ -69,7 +74,7 @@ const columns: DataTableColumns<Product> = [
 async function load() {
   loading.value = true
   try {
-    const { data } = await http.get('/products', { params: { q: q.value || undefined, page: pagination.value.page } })
+    const { data } = await http.get('/products', { params: { q: q.value || undefined, line: line.value || undefined, page: pagination.value.page } })
     rows.value = data.data
     pagination.value.itemCount = data.meta.total
   } finally {
@@ -82,6 +87,8 @@ watch(q, () => {
   clearTimeout(timer)
   timer = setTimeout(() => { pagination.value.page = 1; load() }, 300)
 })
+
+watch(line, () => { pagination.value.page = 1; load() })
 
 // Bulk import / export
 const message = useMessage()
@@ -125,7 +132,26 @@ async function judgeMarkets() {
   }
 }
 
-onMounted(load)
+// Selection → put into a product line
+const assigning = ref(false)
+async function assignLine(id: number) {
+  assigning.value = true
+  try {
+    const r = await assignProductLine(id, checked.value)
+    message.success(t('已把 {0} 个商品放进「{1}」', [r.changed, lineOpts.value.find((o) => o.value === id)?.label ?? '']))
+    checked.value = []
+    load()
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    assigning.value = false
+  }
+}
+
+onMounted(() => {
+  load()
+  listProductLines(true).then((list) => { lineOpts.value = lineOptions(list) }).catch(() => {})
+})
 </script>
 
 <template>
@@ -149,9 +175,16 @@ onMounted(load)
           <span>{{ t('已选 {0} 件', [checked.length]) }}</span>
           <NButton size="small" @click="copyOpen = true">{{ t('复制到其他店铺') }}</NButton>
           <NButton size="small" :loading="fitting" @click="judgeMarkets">{{ t('AI 判断市场') }}</NButton>
+          <NPopselect v-if="lineOpts.length" :options="lineOpts" trigger="click" scrollable @update:value="assignLine">
+            <NButton size="small" :loading="assigning">{{ t('放进产品线') }}</NButton>
+          </NPopselect>
           <NButton size="small" quaternary @click="checked = []">{{ t('取消选择') }}</NButton>
         </div>
-        <NInput v-else v-model:value="q" :placeholder="t('搜索商品名称')" clearable size="small" style="max-width: 260px" />
+        <div v-else class="filters">
+          <NInput v-model:value="q" :placeholder="t('搜索商品名称')" clearable size="small" style="max-width: 260px" />
+          <NSelect v-if="lineOpts.length" v-model:value="line" :options="lineFilterOptions" clearable filterable size="small"
+            :placeholder="t('全部产品线')" style="width: 200px" />
+        </div>
       </div>
       <NDataTable
         v-model:checked-row-keys="checked"
@@ -184,6 +217,7 @@ onMounted(load)
 <style scoped>
 .head { display: flex; justify-content: space-between; align-items: flex-start; }
 .toolbar { padding: 12px 16px; min-height: 52px; display: flex; align-items: center; }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; }
 .bulk { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .bulk span { margin-right: 4px; color: var(--ink); font-weight: 500; }
 :deep(.pcell) { display: flex; align-items: center; gap: 12px; }

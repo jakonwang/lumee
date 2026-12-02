@@ -195,7 +195,7 @@ class AccountController extends Controller
     {
         $customer = CustomerSession::user();
         $orders = $customer->isVerified()
-            ? Order::with('items')->where('customer_id', $customer->id)->latest('id')->paginate(10)
+            ? Order::with('items', 'location:id,name')->where('customer_id', $customer->id)->latest('id')->paginate(10)   // web, in-store (POS) and pickup orders
             : null;
 
         $store = app(CurrentStore::class)->getOrFail();

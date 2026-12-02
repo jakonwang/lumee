@@ -53,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
         'cart' => 60, 'discount-code' => 20, 'checkout' => 10,
         'staff-invite' => 20, 'invite-accept' => 20, 'imports' => 10, 'refunds' => 30,
         'customer-login' => 10, 'customer-register' => 10, 'customer-email' => 5,
-        'billing' => 20, 'review-submit' => 5, 'newsletter' => 10, 'campaign-test' => 10, 'review-import' => 10,
+        'billing' => 20, 'review-submit' => 5, 'question-submit' => 5, 'question-vote' => 30, 'newsletter' => 10, 'campaign-test' => 10, 'review-import' => 10,
     ];
 
     public function boot(): void
@@ -65,7 +65,7 @@ class AppServiceProvider extends ServiceProvider
         // Shoppers see changes right away: saving anything shown on the storefront drops the store's cached pages
         foreach ([\App\Models\Product::class, \App\Models\ProductVariant::class, \App\Models\ProductImage::class, \App\Models\ProductOption::class,
             \App\Models\Collection::class, \App\Models\StoreTheme::class, \App\Models\StoreThemeMarket::class, \App\Models\StoreMedia::class,
-            \App\Models\Page::class, \App\Models\Menu::class, \App\Models\BlogPost::class, \App\Models\ProductReview::class,
+            \App\Models\Page::class, \App\Models\Menu::class, \App\Models\BlogPost::class, \App\Models\ProductReview::class, \App\Models\ProductQuestion::class,
             \App\Models\Market::class, \App\Models\MarketPrice::class, \App\Models\MarketProductExclusion::class, \App\Models\Translation::class,
             \App\Models\Promotion::class, \App\Models\Discount::class, \App\Models\DesignExperiment::class, \App\Models\ContentExperiment::class,
             \App\Models\ThemeSchedule::class, \App\Models\Store::class] as $model) {

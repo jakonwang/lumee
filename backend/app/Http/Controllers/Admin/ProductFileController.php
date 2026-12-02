@@ -15,26 +15,43 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** Digital product files, resetting a buyer's download links, and local pickup locations. */
+/** Digital product files and public downloads (spec sheets, manuals), resetting a buyer's download links, and local pickup locations. */
 class ProductFileController extends Controller
 {
     public const MAX_FILES = 10;
 
+    /** Upload a file: paid digital delivery (default), or with public=1 a spec sheet / manual / certificate for the product page. */
     public function store(Request $request, Product $product): JsonResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:512000']], ['file.max' => __('文件不能超过 500MB')]);
-        if (ProductFile::where('product_id', $product->id)->count() >= self::MAX_FILES) {
+        $request->validate([
+            'file' => ['required', 'file', 'max:512000'],
+            'public' => ['sometimes', 'boolean'],
+            'label' => ['nullable', 'string', 'max:120'],
+        ], ['file.max' => __('文件不能超过 500MB')]);
+        $public = $request->boolean('public');
+        if (ProductFile::where('product_id', $product->id)->where('public', $public)->count() >= self::MAX_FILES) {
             throw ValidationException::withMessages(['file' => __('每个商品最多 :p0 个文件', ['p0' => self::MAX_FILES])]);
         }
         $upload = $request->file('file');
         $name = Str::limit(preg_replace('/[^\pL\pN._ -]+/u', '_', $upload->getClientOriginalName()) ?: 'file', 190, '');
-        $path = $upload->storeAs("digital/{$product->store_id}/{$product->id}", Str::uuid().'-'.$name, 'local');
-        $file = ProductFile::create(['store_id' => $product->store_id, 'product_id' => $product->id, 'path' => $path, 'filename' => $name, 'size' => $upload->getSize()]);
-        if (! $product->digital) {
+        $path = $upload->storeAs(($public ? 'docs' : 'digital')."/{$product->store_id}/{$product->id}", Str::uuid().'-'.$name, 'local');
+        $file = ProductFile::create(['store_id' => $product->store_id, 'product_id' => $product->id, 'path' => $path, 'filename' => $name, 'size' => $upload->getSize(),
+            'public' => $public, 'label' => trim((string) $request->input('label')) ?: null]);
+        if (! $public && ! $product->digital) {
             $product->forceFill(['digital' => true])->save();
         }
 
         return response()->json(['data' => $file->toApi()], 201);
+    }
+
+    /** Rename a public download (label) */
+    public function update(Request $request, Product $product, int $id): JsonResponse
+    {
+        $data = $request->validate(['label' => ['nullable', 'string', 'max:120']]);
+        $file = ProductFile::where('product_id', $product->id)->findOrFail($id);
+        $file->update(['label' => trim((string) ($data['label'] ?? '')) ?: null]);
+
+        return response()->json(['data' => $file->toApi()]);
     }
 
     public function destroy(Product $product, int $id): JsonResponse
@@ -77,6 +94,7 @@ class ProductFileController extends Controller
         ], $data['locations']))];
         $store->settings = $settings;
         $store->save();
+        Pickup::syncLegacy($store, (bool) $data['enabled'], $settings['pickup']['locations']);   // pickup points are locations now
 
         return response()->json(['data' => Pickup::settings($store)]);
     }

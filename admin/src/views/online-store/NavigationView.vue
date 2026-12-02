@@ -29,6 +29,7 @@ const menus = ref<MenuState[]>([])
 const typeOptions = ref<SelectOption[]>([])
 const collectionOptions = ref<SelectOption[]>([])
 const pageOptions = ref<SelectOption[]>([])
+const lineOptions = ref<SelectOption[]>([])
 const productOptions = reactive<Record<string, SelectOption[]>>({})   // per row id (remote search results)
 
 const HINTS: Record<string, string> = {
@@ -60,6 +61,7 @@ async function load() {
     typeOptions.value = Object.entries(data.types as Record<string, string>).map(([value, label]) => ({ value, label }))
     collectionOptions.value = collections.map((c) => ({ value: c.id, label: c.title }))
     pageOptions.value = (data.pages as { id: number; title: string }[]).map((p) => ({ value: p.id, label: p.title }))
+    lineOptions.value = ((data.lines ?? []) as { id: number; title: string }[]).map((l) => ({ value: l.id, label: l.title }))
     menus.value = data.data.map((m: { handle: string; title: string; items: MenuItem[] }) => ({
       handle: m.handle, title: m.title, rows: flatten(m.items), saving: false, dirty: false,
     }))
@@ -150,7 +152,7 @@ function onTargetChange(m: MenuState, r: Row, options: SelectOption[]) {
 }
 
 async function save(m: MenuState) {
-  const missing = m.rows.find((r) => !r.title.trim() || (['collection', 'product', 'page'].includes(r.type) && !r.target_id) || (r.type === 'url' && !r.url))
+  const missing = m.rows.find((r) => !r.title.trim() || (['collection', 'product', 'page', 'line'].includes(r.type) && !r.target_id) || (r.type === 'url' && !r.url))
   if (missing) {
     message.error(t('请完整填写「{0}」的名称和链接', [missing.title || t('未命名')]))
     return
@@ -203,6 +205,8 @@ onMounted(load)
           @update:value="onTargetChange(m, r, productOptions[r.id] ?? [])" />
         <NSelect v-else-if="r.type === 'page'" v-model:value="r.target_id" :options="pageOptions" size="small" class="f-target"
           :placeholder="pageOptions.length ? t('选择页面') : t('还没有页面')" filterable @update:value="onTargetChange(m, r, pageOptions)" />
+        <NSelect v-else-if="r.type === 'line'" v-model:value="r.target_id" :options="lineOptions" size="small" class="f-target"
+          :placeholder="lineOptions.length ? t('选择产品线') : t('还没有产品线')" filterable @update:value="onTargetChange(m, r, lineOptions)" />
         <NInput v-else-if="r.type === 'url'" v-model:value="r.url" size="small" class="f-target" :placeholder="t('https://… 或 /pages/…')" @update:value="touch(m)" />
         <span v-else class="f-target" />
 

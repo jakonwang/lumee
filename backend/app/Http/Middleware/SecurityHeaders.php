@@ -15,9 +15,14 @@ use Symfony\Component\HttpFoundation\Response;
  *  - HSTS on HTTPS: browsers stop trying plain http.
  *  - Framing: storefront pages may be framed by the store itself and the admin (the theme editor previews them);
  *    everything else (API, platform pages) not at all — no clickjacking.
+ *  - Embeds: storefront pages may embed the hosts in FRAME_HOSTS (videos, the store locator's OpenStreetMap map, which
+ *    needs no API key). There is no frame-src restriction today; the list is what a future one must allow.
  */
 class SecurityHeaders
 {
+    /** Hosts storefront pages embed in iframes (keep in sync with any frame-src policy). */
+    public const FRAME_HOSTS = ['https://www.openstreetmap.org', 'https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com'];
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);

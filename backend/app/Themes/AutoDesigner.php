@@ -33,11 +33,11 @@ class AutoDesigner
 
     /** Home page blocks per region, in order (blocks without data are skipped). */
     public const RECIPES = [
-        'us' => ['slideshow', 'marquee', 'market_bestsellers', 'category_circles', 'ugc_wall', 'newsletter'],
-        'eu' => ['slideshow', 'trust_bar', 'product_tabs', 'ugc_wall', 'newsletter'],
+        'us' => ['slideshow', 'marquee', 'market_bestsellers', 'category_circles', 'stats_band', 'ugc_wall', 'certifications_bar', 'newsletter'],
+        'eu' => ['slideshow', 'trust_bar', 'product_tabs', 'certifications_bar', 'stats_band', 'ugc_wall', 'newsletter'],
         'latam' => ['slideshow', 'marquee', 'category_circles', 'flash_sale', 'market_bestsellers', 'trust_bar'],
         'sea' => ['slideshow', 'category_circles', 'flash_sale', 'product_tabs', 'trust_bar'],
-        'me' => ['slideshow', 'market_bestsellers', 'ugc_wall', 'trust_bar', 'newsletter'],
+        'me' => ['slideshow', 'market_bestsellers', 'stats_band', 'ugc_wall', 'certifications_bar', 'trust_bar', 'newsletter'],
     ];
 
     public function __construct(private ThemeService $themes, private MarketThemes $markets, private BannerComposer $banners) {}
@@ -188,6 +188,26 @@ class AutoDesigner
                         continue 2;
                     }
                     $set['heading'] = DesignCopy::get($lang, 'from_customers');
+                    break;
+                case 'stats_band':
+                    // Only real figures (countries shipped to, customers, rating): never invented numbers
+                    $real = array_values(array_filter($data->storeStats(), fn ($r) => $r['value'] !== null));
+                    if (count($real) < 2) {
+                        continue 2;
+                    }
+                    $set['auto'] = true;
+                    foreach ([1, 2, 3, 4] as $n) {
+                        $set["stat{$n}_value"] = '';
+                        $set["stat{$n}_label"] = '';
+                    }
+                    $set['tone'] = $region === 'me' ? 'dark' : 'muted';
+                    break;
+                case 'certifications_bar':
+                    if (count($data->certifications('products', '')) < 2) {
+                        continue 2;
+                    }
+                    $set['source'] = 'products';
+                    $set['heading'] = '';
                     break;
                 case 'trust_bar':
                     $set['returns'] = ($r = \App\Returns\Returns::settings($store))['enabled'] ? DesignCopy::get($lang, 'returns', ['days' => $r['window_days']]) : '';

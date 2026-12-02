@@ -17,6 +17,9 @@ interface Rate {
   condition: 'none' | 'subtotal' | 'weight'
   min: string | number | null
   max: string | number | null
+  transit_min_days?: number | null
+  transit_max_days?: number | null
+  cutoff_hour?: number | null
 }
 interface Zone { id?: number; name: string; countries: string[]; rates: Rate[] }
 
@@ -103,9 +106,10 @@ function removeZone(i: number) {
 // ── rate editor ──────────────────────────────────────────────────────────
 const rateModal = ref(false)
 const rateTarget = ref<[number, number | null]>([0, null])
-const rateDraft = ref<{ name: string; description: string; price: number | null; condition: Rate['condition']; min: number | null; max: number | null }>({
-  name: '', description: '', price: 0, condition: 'none', min: null, max: null,
+const rateDraft = ref<{ name: string; description: string; price: number | null; condition: Rate['condition']; min: number | null; max: number | null; transit_min_days: number | null; transit_max_days: number | null; cutoff_hour: number | null }>({
+  name: '', description: '', price: 0, condition: 'none', min: null, max: null, transit_min_days: null, transit_max_days: null, cutoff_hour: null,
 })
+const hourOptions = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))
 
 function editRate(zi: number, ri: number | null) {
   rateTarget.value = [zi, ri]
@@ -117,6 +121,9 @@ function editRate(zi: number, ri: number | null) {
     condition: r?.condition ?? 'none',
     min: r?.min !== null && r?.min !== undefined ? Number(r.min) : null,
     max: r?.max !== null && r?.max !== undefined ? Number(r.max) : null,
+    transit_min_days: r?.transit_min_days ?? null,
+    transit_max_days: r?.transit_max_days ?? null,
+    cutoff_hour: r?.cutoff_hour ?? null,
   }
   rateModal.value = true
 }
@@ -126,6 +133,7 @@ function saveRate() {
   if (!d.name.trim()) return message.warning(t('请填写运费名称'))
   if (d.price === null) return message.warning(t('请填写运费'))
   if (d.condition !== 'none' && d.min !== null && d.max !== null && d.max <= d.min) return message.warning(t('上限必须大于下限'))
+  if (d.transit_min_days !== null && d.transit_max_days !== null && d.transit_max_days < d.transit_min_days) return message.warning(t('最多运输天数不能少于最少天数'))
   const [zi, ri] = rateTarget.value
   const money = d.condition === 'subtotal'
   const rate: Rate = {
@@ -136,6 +144,9 @@ function saveRate() {
     condition: d.condition,
     min: d.condition === 'none' || d.min === null ? null : money ? d.min.toFixed(2) : d.min,
     max: d.condition === 'none' || d.max === null ? null : money ? d.max.toFixed(2) : d.max,
+    transit_min_days: d.transit_min_days,
+    transit_max_days: d.transit_max_days,
+    cutoff_hour: d.cutoff_hour,
   }
   if (ri === null) zones.value[zi].rates.push(rate)
   else zones.value[zi].rates[ri] = rate
@@ -146,6 +157,13 @@ function saveRate() {
 function removeRate(zi: number, ri: number) {
   zones.value[zi].rates.splice(ri, 1)
   dirty.value = true
+}
+
+function transitText(r: Rate): string {
+  const a = r.transit_min_days ?? r.transit_max_days, b = r.transit_max_days ?? r.transit_min_days
+  if (a === null || a === undefined) return ''
+  const days = a === b ? t('{0} 个工作日送达', [a]) : t('{0}–{1} 个工作日送达', [a, b])
+  return r.cutoff_hour !== null && r.cutoff_hour !== undefined ? `${days} · ${t('{0} 前下单当天发货', [`${String(r.cutoff_hour).padStart(2, '0')}:00`])}` : days
 }
 
 function conditionText(r: Rate): string {
@@ -199,7 +217,7 @@ onMounted(load)
         <div v-for="(r, ri) in z.rates" :key="r.id ?? `r-${ri}`" class="rate">
           <div class="rate-main">
             <div class="rate-name">{{ r.name }}<span v-if="r.description" class="muted"> · {{ r.description }}</span></div>
-            <div class="muted">{{ conditionText(r) }}</div>
+            <div class="muted">{{ conditionText(r) }}<template v-if="transitText(r)"> · {{ transitText(r) }}</template></div>
           </div>
           <div class="rate-price">{{ Number(r.price) === 0 ? t('免运费') : `${currency} ${r.price}` }}</div>
           <div class="rate-actions">
@@ -265,6 +283,23 @@ onMounted(load)
         </div>
         <p v-if="rateDraft.condition === 'subtotal'" class="muted hint">{{ t('按折扣后的商品金额计算。例如「最低金额 99、运费 0」就是满 99 包邮。') }}</p>
         <p v-if="rateDraft.condition === 'weight'" class="muted hint">{{ t('按购物车里所有商品的总重量计算，商品重量在商品编辑页的每个 SKU 上填写。') }}</p>
+        <div class="section-label">{{ t('商品页送达时间（选填）') }}</div>
+        <div class="grid3">
+          <NFormItem :label="t('最少运输天数')">
+            <NInputNumber v-model:value="rateDraft.transit_min_days" :min="0" :max="120" :precision="0" clearable :placeholder="t('不填')" style="width: 100%">
+              <template #suffix>{{ t('工作日') }}</template>
+            </NInputNumber>
+          </NFormItem>
+          <NFormItem :label="t('最多运输天数')">
+            <NInputNumber v-model:value="rateDraft.transit_max_days" :min="0" :max="120" :precision="0" clearable :placeholder="t('不填')" style="width: 100%">
+              <template #suffix>{{ t('工作日') }}</template>
+            </NInputNumber>
+          </NFormItem>
+          <NFormItem :label="t('当天发货截单时间')">
+            <NSelect v-model:value="rateDraft.cutoff_hour" :options="hourOptions" clearable :placeholder="t('不设置')" />
+          </NFormItem>
+        </div>
+        <p class="muted hint">{{ t('填写后，这个区域国家的买家会在商品页看到「X 小时内下单，预计 X 月 X 日–X 月 X 日送达」。同一区域有多个运费时，用对所有订单都适用的最便宜那个计算；截单时间按店铺时区，不填则用商品页「预计送达」模块的天数。') }}</p>
         <div class="modal-foot">
           <NButton @click="rateModal = false">{{ t('取消') }}</NButton>
           <NButton type="primary" attr-type="submit">{{ t('确定') }}</NButton>
@@ -282,6 +317,9 @@ onMounted(load)
 .zone-title { font-weight: 600; font-size: 15px; }
 .muted { color: var(--ink-muted); font-size: 13px; font-weight: 400; }
 .empty-rates { padding: 8px 0; }
+.section-label { font-size: 13px; font-weight: 600; margin: 16px 0 8px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+@media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } }
 .rate { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
 .rate:first-of-type { border-top: 0; }
 .rate-name { font-size: 14px; }

@@ -6,6 +6,7 @@ import LineChart from '@/components/charts/LineChart.vue'
 import FunnelChart from '@/components/charts/FunnelChart.vue'
 import ColumnChart from '@/components/charts/ColumnChart.vue'
 import { t } from '@/i18n'
+import { channelLabel, type OrderChannel } from '@/api/orders'
 
 interface Stat { value: string | number; change: number | null }
 interface Row { key: string | null; sessions: number; purchases: number; revenue: string; conversion: number }
@@ -28,6 +29,8 @@ interface Analytics {
   referrers: Row[]
   campaigns: Row[]
   countries: { code: string | null; name: string; sessions: number; orders: number; revenue: string; share: number }[]
+  channels?: { channel: OrderChannel; orders: number; paid_orders: number; revenue: string; aov: string; share: number }[]
+  locations?: { location_id: number | null; name: string | null; code: string | null; type: string | null; orders: number; pos_orders: number; revenue: string }[]
   products: { id: number | null; title: string; views: number; carts: number; qty: number; orders: number; revenue: string; cart_rate: number | null; conversion: number | null }[]
   customers: { new: { orders: number; revenue: string }; returning: { orders: number; revenue: string } }
   returning_visitors: number
@@ -308,6 +311,44 @@ function exportCsv() {
                 <div class="cell-bar"><span :style="{ width: share(data.sources, r.sessions) }" /></div>
               </td>
               <td class="num">{{ num(r.sessions) }}</td><td class="num">{{ pct(r.conversion) }}</td><td class="num">{{ money(r.revenue) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </NCard>
+    </div>
+
+    <!-- Sales channels (online / in-store POS / B2B …) + locations -->
+    <div class="two">
+      <NCard size="small" content-style="padding: 0">
+        <template #header>
+          {{ t('销售渠道') }}
+          <NTooltip>
+            <template #trigger><span class="info">?</span></template>
+            {{ t('按订单的成交渠道统计：在线商店、门店 POS、B2B 批发、API 和订阅续费。销售额为已付款订单扣除退款。') }}
+          </NTooltip>
+        </template>
+        <NEmpty v-if="!data?.channels?.length" :description="t('暂无数据')" size="small" style="padding: 24px" />
+        <table v-else class="tbl">
+          <thead><tr><th>{{ t('渠道') }}</th><th class="num">{{ t('订单数') }}</th><th class="num">{{ t('客单价') }}</th><th class="num">{{ t('销售额') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="c in data.channels" :key="c.channel">
+              <td>
+                <div>{{ channelLabel[c.channel] ?? c.channel }} <span class="muted">{{ c.share }}%</span></div>
+                <div class="cell-bar"><span :style="{ width: revenueShare(c.share) }" /></div>
+              </td>
+              <td class="num">{{ c.orders }}</td><td class="num">{{ money(c.aov) }}</td><td class="num">{{ money(c.revenue) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </NCard>
+      <NCard :title="t('门店与仓库销售额')" size="small" content-style="padding: 0">
+        <NEmpty v-if="!data?.locations?.length" :description="t('暂无数据')" size="small" style="padding: 24px" />
+        <table v-else class="tbl">
+          <thead><tr><th>{{ t('地点') }}</th><th class="num">{{ t('订单数') }}</th><th class="num">{{ t('门店收银') }}</th><th class="num">{{ t('销售额') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="l in data.locations" :key="l.location_id ?? 0">
+              <td><span v-if="l.code" class="code">{{ l.code }}</span>{{ l.name ?? t('未分配') }}</td>
+              <td class="num">{{ l.orders }}</td><td class="num">{{ l.pos_orders }}</td><td class="num">{{ money(l.revenue) }}</td>
             </tr>
           </tbody>
         </table>

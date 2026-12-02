@@ -19,6 +19,7 @@ class ShippingRate extends Model
     protected $fillable = [
         'store_id', 'zone_id', 'name', 'description', 'price',
         'min_subtotal', 'max_subtotal', 'min_weight', 'max_weight', 'position',
+        'transit_min_days', 'transit_max_days', 'cutoff_hour',   // delivery promise (App\Shipping\DeliveryEstimate)
     ];
 
     protected function casts(): array
@@ -29,6 +30,9 @@ class ShippingRate extends Model
             'max_subtotal' => 'integer',
             'min_weight' => 'integer',
             'max_weight' => 'integer',
+            'transit_min_days' => 'integer',
+            'transit_max_days' => 'integer',
+            'cutoff_hour' => 'integer',
         ];
     }
 

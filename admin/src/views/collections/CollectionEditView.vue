@@ -11,6 +11,7 @@ import FieldInput from '@/components/theme/FieldInput.vue'
 import ProductPicker from '@/components/ProductPicker.vue'
 import SeoCard from '@/components/SeoCard.vue'
 import { invalidateCollections, type CollectionDetail, type CollectionProduct } from '@/api/collections'
+import { listProductLines } from '@/api/productLines'
 import { t } from '@/i18n'
 
 const route = useRoute()
@@ -41,13 +42,17 @@ const rules = ref<Rule[]>([])
 const rulesMatch = ref<'all' | 'any'>('all')
 const fieldOptions = [
   { value: 'tag', label: t('商品标签') }, { value: 'type', label: t('商品类型') }, { value: 'vendor', label: t('品牌') },
+  { value: 'line', label: t('产品线') },
   { value: 'title', label: t('商品名称') }, { value: 'price', label: t('价格') }, { value: 'stock', label: t('库存') },
 ]
 const opOptions: Record<string, { value: string; label: string }[]> = {
-  tag: [{ value: 'equals', label: t('等于') }], type: [{ value: 'equals', label: t('等于') }], vendor: [{ value: 'equals', label: t('等于') }],
+  tag: [{ value: 'equals', label: t('等于') }], type: [{ value: 'equals', label: t('等于') }], vendor: [{ value: 'equals', label: t('等于') }], line: [{ value: 'equals', label: t('等于') }],
   title: [{ value: 'contains', label: t('包含') }], price: [{ value: 'gt', label: t('大于') }, { value: 'lt', label: t('小于') }],
   stock: [{ value: 'in_stock', label: t('有货') }, { value: 'out_of_stock', label: t('缺货') }],
 }
+// "Product line" conditions pick a line (matched by handle; a brand also takes its series' products)
+const lineHandleOptions = ref<{ value: string; label: string }[]>([])
+listProductLines().then((lines) => { lineHandleOptions.value = lines.map((l) => ({ value: l.handle, label: l.title })) }).catch(() => {})
 function addRule() {
   rules.value.push({ field: 'tag', op: 'equals', value: '' })
 }
@@ -203,6 +208,8 @@ onMounted(() => { load(); if (!id.value) setTimeout(() => { dirty.value = false 
               <NSelect v-model:value="r.field" :options="fieldOptions" size="small" style="width: 120px" @update:value="onField(r)" />
               <NSelect v-model:value="r.op" :options="opOptions[r.field]" size="small" style="width: 100px" />
               <NInputNumber v-if="r.field === 'price'" v-model:value="(r.value as number)" :min="0" :precision="2" size="small" style="width: 140px" />
+              <NSelect v-else-if="r.field === 'line'" v-model:value="(r.value as string)" :options="lineHandleOptions" size="small" filterable
+                :placeholder="t('选择产品线')" style="flex: 1; min-width: 140px" />
               <NInput v-else-if="r.field !== 'stock'" v-model:value="(r.value as string)" size="small" maxlength="100" style="flex: 1; min-width: 140px" />
               <button type="button" class="icon-btn" :aria-label="t('删除条件')" @click="rules.splice(i, 1)"><NIcon size="16"><CloseOutline /></NIcon></button>
             </div>

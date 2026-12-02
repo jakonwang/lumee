@@ -160,16 +160,17 @@ class CatalogDeliveryTest extends TestCase
         $this->as()->putJson('/api/admin/settings/pickup', ['enabled' => true, 'locations' => [
             ['name' => 'Soho studio', 'address' => '12 Greek St, London', 'hours' => 'Mon–Sat 10–6', 'instructions' => 'Bring your order number'],
         ]])->assertOk()->assertJsonPath('data.locations.0.name', 'Soho studio');
+        $rateId = \App\Shipping\Pickup::rateId(\App\Models\Location::withoutGlobalScope('store')->where('name', 'Soho studio')->value('id'));   // stable: -100000 - location id
 
         $cart = $this->shopper()->post(self::HOST.'/cart/add', ['variant_id' => $p['variants'][0]['id'], 'quantity' => 1])->getCookie('lumee_cart', false)->getValue();
         $this->withCredentials()->withUnencryptedCookie('lumee_cart', $cart)->getJson(self::HOST.'/checkout/shipping-rates?country=FR')
-            ->assertOk()->assertJsonFragment(['id' => -100, 'name' => 'Pick up at Soho studio']);
-        $this->buy($p['variants'][0]['id'], 1, -100)->assertRedirect();
+            ->assertOk()->assertJsonFragment(['id' => $rateId, 'name' => 'Pick up at Soho studio']);
+        $this->buy($p['variants'][0]['id'], 1, $rateId)->assertRedirect();
         $order = Order::withoutGlobalScope('store')->latest('id')->first();
         $this->assertSame('pickup', $order->shipping_method['type']);
         $this->assertSame('Soho studio', $order->shipping_method['pickup']['name']);
         $this->assertSame(0, (int) $order->shipping_total);
         $this->get(self::HOST."/orders/{$order->token}")->assertSee('12 Greek St, London')->assertSee('Bring your order number');
-        $this->buy($p['variants'][0]['id'], 1, -101)->assertSessionHasErrors('shipping_rate_id');   // no such location
+        $this->buy($p['variants'][0]['id'], 1, $rateId - 1)->assertSessionHasErrors('shipping_rate_id');   // no such location
     }
 }

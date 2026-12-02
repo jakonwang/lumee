@@ -46,9 +46,17 @@ class OrderNotifier
         }
     }
 
+    /** Shipped. Pickup orders get their "ready for pickup" email from pickupReady() instead (when staff mark it ready). */
     public function orderFulfilled(Order $order): void
     {
-        $this->send($order, ($order->shipping_method['type'] ?? null) === 'pickup' ? 'pickup_ready' : 'shipping_confirmation');
+        if (($order->shipping_method['type'] ?? null) !== 'pickup') {
+            $this->send($order, 'shipping_confirmation');
+        }
+    }
+
+    public function pickupReady(Order $order): void
+    {
+        $this->send($order, 'pickup_ready');
     }
 
     /** Queue one email. $force bypasses the store's on/off switch (manual "resend"). */

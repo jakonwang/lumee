@@ -67,11 +67,24 @@ class Customer extends Authenticatable
     {
         // Newly subscribed → welcome flow (if the store has it switched on)
         static::created(fn (Customer $c) => app(\App\Webhooks\Webhooks::class)->customerCreated($c));
+        static::saving(function (Customer $c) {
+            if ($c->isDirty('phone')) {
+                $c->phone_normalized = self::normalizePhone($c->phone);   // in-store lookup by phone (POS)
+            }
+        });
         static::saved(function (Customer $c) {
             if ($c->wasChanged('accepts_marketing') && $c->accepts_marketing || ($c->wasRecentlyCreated && $c->accepts_marketing)) {
                 app(\App\Marketing\Flows::class)->onSubscribed($c);
             }
         });
+    }
+
+    /** Digits only (last 20), so "+44 7700-900 123" and "447700900123" match. */
+    public static function normalizePhone(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        return $digits === '' ? null : substr($digits, -20);
     }
 
     /** Record a marketing consent change (subscribe or unsubscribe) and where it came from. */

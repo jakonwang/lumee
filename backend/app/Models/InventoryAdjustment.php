@@ -13,7 +13,7 @@ class InventoryAdjustment extends Model
 
     public const UPDATED_AT = null;
 
-    public const REASONS = ['created', 'edit', 'manual', 'order', 'refund', 'cancel', 'import', 'api', 'copy'];
+    public const REASONS = ['created', 'edit', 'manual', 'order', 'refund', 'cancel', 'import', 'api', 'copy', 'purchase', 'transfer', 'pos'];
 
     protected $guarded = ['id'];
 

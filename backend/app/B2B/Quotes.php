@@ -2,7 +2,6 @@
 
 namespace App\B2B;
 
-use App\Http\Controllers\Admin\ManualOrderController;
 use App\Models\Cart;
 use App\Models\Customer;
 use App\Models\Order;
@@ -86,7 +85,7 @@ class Quotes
         $terms = (int) ($company?->payment_terms ?? 0);
 
         // Quotes are priced in the store currency, even when the buyer opens the link inside a market
-        $order = app(\App\Markets\MarketContext::class)->within(null, fn () => app(ManualOrderController::class)->create($store, [
+        $order = app(\App\Markets\MarketContext::class)->within(null, fn () => app(\App\Orders\ManualOrders::class)->create($store, [
             'email' => $quote->email, 'first_name' => $a['first_name'] ?? null, 'last_name' => $a['last_name'] ?? null,
             'phone' => $a['phone'] ?? null, 'address1' => $a['address1'] ?? null, 'address2' => $a['address2'] ?? null,
             'city' => $a['city'] ?? null, 'province' => $a['province'] ?? null, 'zip' => $a['zip'] ?? null, 'country' => $a['country'] ?? null,

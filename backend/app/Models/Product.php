@@ -16,11 +16,12 @@ class Product extends Model
 
     public const TRANSLATION_TYPE = 'product';
 
-    public const TRANSLATABLE = ['title', 'description', 'product_type', 'seo'];
+    public const TRANSLATABLE = ['title', 'description', 'product_type', 'seo', 'materials', 'care'];
 
     protected $fillable = [
         'title', 'handle', 'description', 'status', 'vendor',
-        'product_type', 'tags', 'featured_image', 'seo', 'taxable', 'is_gift_card', 'subscription', 'b2b_only', 'digital', 'size_chart', 'supplier_id',
+        'product_type', 'tags', 'featured_image', 'seo', 'taxable', 'is_gift_card', 'subscription', 'b2b_only', 'digital', 'size_chart', 'supplier_id', 'product_line_id',
+        'highlights', 'materials', 'care', 'certifications',
     ];
 
     protected function casts(): array
@@ -35,6 +36,8 @@ class Product extends Model
             'rating_count' => 'integer',
             'tags' => 'array',
             'seo' => 'array',
+            'highlights' => 'array',
+            'certifications' => 'array',
         ];
     }
 
@@ -56,6 +59,18 @@ class Product extends Model
     public function options(): HasMany
     {
         return $this->hasMany(ProductOption::class)->orderBy('position');
+    }
+
+    /** The brand / product line / series it belongs to (产品线). */
+    public function line(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(ProductLine::class, 'product_line_id');
+    }
+
+    /** Spec values (规格参数), see App\Catalog\ProductSpecs */
+    public function specs(): HasMany
+    {
+        return $this->hasMany(ProductAttributeValue::class);
     }
 
     public function collections(): \Illuminate\Database\Eloquent\Relations\BelongsToMany

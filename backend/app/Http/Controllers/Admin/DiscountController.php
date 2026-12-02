@@ -8,6 +8,7 @@ use App\Support\Money;
 use App\Tenancy\CurrentStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -64,11 +65,17 @@ class DiscountController extends Controller
 
     private function validated(Request $request, CurrentStore $current, ?Discount $existing = null): array
     {
-        $request->merge(['code' => Discount::normalizeCode((string) $request->input('code'))]);
+        return self::clean($request->all(), $current->id(), $existing);
+    }
 
-        $data = $request->validate([
+    /** Validate a discount code (admin form and the AI store manager use the same rules); returns the model's attributes. */
+    public static function clean(array $input, int $storeId, ?Discount $existing = null): array
+    {
+        $input['code'] = Discount::normalizeCode((string) ($input['code'] ?? ''));
+
+        $data = Validator::make($input, [
             'code' => ['required', 'string', 'min:3', 'max:40', 'regex:/^[A-Z0-9_-]+$/',
-                Rule::unique('discounts', 'code')->where('store_id', $current->id())->ignore($existing?->id)],
+                Rule::unique('discounts', 'code')->where('store_id', $storeId)->ignore($existing?->id)],
             'type' => ['required', Rule::in(array_keys(Discount::TYPES))],
             'value' => ['nullable', 'numeric', 'min:0'],
             'min_subtotal' => ['nullable', 'numeric', 'min:0'],
@@ -82,7 +89,7 @@ class DiscountController extends Controller
             'code.unique' => __('这个折扣码已经存在'),
             'code.min' => __('折扣码至少 3 个字符'),
             'ends_at.after' => __('结束时间必须晚于开始时间'),
-        ]);
+        ])->validate();
 
         $value = (float) ($data['value'] ?? 0);
         if ($data['type'] === 'percentage' && ($value < 1 || $value > 100 || floor($value) != $value)) {

@@ -31,6 +31,7 @@ class Order extends Model
         'financial_status', 'fulfillment_status', 'shipping_address', 'shipping_method',
         'payment_gateway', 'payment_reference', 'stripe_account', 'application_fee', 'dispute', 'tracking_company', 'tracking_number',
         'note', 'paid_at', 'fulfilled_at', 'review_requested_at', 'delivered_at', 'cancelled_at', 'cancel_reason',
+        'pickup_status', 'pickup_ready_at', 'picked_up_at', 'picked_up_by',
     ];
 
     protected function casts(): array
@@ -67,6 +68,9 @@ class Order extends Model
             'tracking_registered_at' => 'datetime',
             'tracking_synced_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'tenders' => 'array',
+            'pickup_ready_at' => 'datetime',
+            'picked_up_at' => 'datetime',
         ];
     }
 
@@ -81,6 +85,28 @@ class Order extends Model
     public function market(): BelongsTo
     {
         return $this->belongsTo(Market::class);
+    }
+
+    /** Where it is fulfilled (or was sold), see App\Inventory\OrderRouting. */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    /** 到店自提 lifecycle (orders.pickup_status): preparing → ready (customer told) → picked_up (handed over = fulfilled). */
+    public const PICKUP_STATUSES = ['preparing', 'ready', 'picked_up'];
+
+    public function isPickup(): bool
+    {
+        return ($this->shipping_method['type'] ?? null) === 'pickup';
+    }
+
+    /** Sales channels (orders.channel): where the sale happened, for reports. */
+    public const CHANNELS = ['online', 'pos', 'b2b', 'api', 'subscription'];
+
+    public function posShift(): BelongsTo
+    {
+        return $this->belongsTo(PosShift::class);
     }
 
     public function items(): HasMany

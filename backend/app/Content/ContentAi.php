@@ -71,6 +71,111 @@ class ContentAi
         ];
     }
 
+    /**
+     * Read the product's spec values out of its description and the collected supplier page (never invented): one value
+     * per attribute of the product's spec template, plus highlights / materials / care / certifications when the source
+     * states them. Nothing is saved here (ProductSpecs::setValues does).
+     *
+     * @return array{specs: array<int, array{attribute_id: int, name: string, value: string}>, highlights: string[], materials: ?string, care: ?string, certifications: string[]}
+     */
+    public function extractSpecs(Store $store, Product $product): array
+    {
+        $specs = app(\App\Catalog\ProductSpecs::class);
+        $attrs = $specs->template($product->product_line_id);
+        $raw = fn (string $f) => $product->getRawOriginal($f);
+        $text = fn ($html) => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags(str_replace(['<br>', '</p>', '</li>', '</tr>'], "\n", (string) $html)))), 0, 6000);
+        $collected = \App\Models\CollectedItem::where('product_id', $product->id)->latest('id')->first();
+        $source = array_filter([
+            'title' => $raw('title'),
+            'product_type' => $raw('product_type'),
+            'description' => $text($raw('description')),
+            'options' => $product->options()->get(['name', 'values'])->map->only('name', 'values')->all(),
+            'supplier_page' => $collected ? array_filter([
+                'title' => $collected->original['title'] ?? $collected->data['title'] ?? null,
+                'description' => $text($collected->original['description'] ?? $collected->data['description'] ?? ''),
+                'attributes' => $collected->original['attributes'] ?? $collected->data['attributes'] ?? null,
+            ]) : null,
+        ]);
+        $list = $attrs->map(fn ($a) => array_filter(['id' => $a->id, 'name' => $a->getRawOriginal('name'), 'unit' => $a->unit, 'type' => $a->type,
+            'options' => $a->type === 'select' ? array_values((array) $a->options) : null]))->values()->all();
+        $codes = implode(', ', array_keys(\App\Catalog\ProductSpecs::CERTIFICATIONS));
+        $language = Localization::languages()[Localization::storeDefault($store)] ?? 'English';
+
+        $prompt = "You fill in the structured spec sheet of a product in the online store \"{$store->name}\".\n"
+            ."Use ONLY facts the source states. Never guess or invent a value, a certification or a claim; leave a spec out when the source doesn't give it.\n"
+            ."- specs: for the attributes listed below, the value from the source. Numbers: just the number in the attribute's unit (convert if the source uses another unit). bool: \"yes\" or \"no\". select: exactly one of the options.\n"
+            ."- highlights: up to 6 short benefit bullets in {$language}, only from stated facts.\n"
+            ."- materials / care: one short paragraph each in {$language}, or empty when not stated.\n"
+            ."- certifications: only ones the source explicitly names; known codes: {$codes}.\n\n"
+            .'Attributes (JSON): '.json_encode($list, JSON_UNESCAPED_UNICODE)."\n\nSource (JSON):\n".json_encode($source, JSON_UNESCAPED_UNICODE);
+        $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['specs', 'highlights', 'materials', 'care', 'certifications'],
+            'properties' => [
+                'specs' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['attribute_id', 'value'],
+                    'properties' => ['attribute_id' => ['type' => 'integer'], 'value' => ['type' => 'string']]]],
+                'highlights' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'materials' => ['type' => 'string'], 'care' => ['type' => 'string'],
+                'certifications' => ['type' => 'array', 'items' => ['type' => 'string']],
+            ]];
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000);
+
+        // Keep only values that fit their attribute (unknown ids, wrong types and options are dropped)
+        $byId = $attrs->keyBy('id');
+        $out = [];
+        foreach ((array) ($r['specs'] ?? []) as $s) {
+            $a = $byId[(int) ($s['attribute_id'] ?? 0)] ?? null;
+            $norm = $a ? rescue(fn () => $specs->normalise($a, (string) ($s['value'] ?? '')), null, false) : null;
+            if ($norm) {
+                $out[$a->id] = ['attribute_id' => $a->id, 'name' => (string) $a->getRawOriginal('name'), 'value' => $norm[0]];
+            }
+        }
+
+        return [
+            'specs' => array_values($out),
+            'highlights' => (array) (\App\Catalog\ProductSpecs::cleanHighlights($r['highlights'] ?? []) ?? []),
+            'materials' => trim((string) ($r['materials'] ?? '')) ?: null,
+            'care' => trim((string) ($r['care'] ?? '')) ?: null,
+            'certifications' => (array) (\App\Catalog\ProductSpecs::cleanCertifications($r['certifications'] ?? []) ?? []),
+        ];
+    }
+
+    /**
+     * A draft answer to a shopper's product question (商品问答), in the question's language, from the product's own
+     * facts only (App\Catalog\ProductQuestions::facts). When the facts don't answer it, says so and suggests contacting
+     * the store instead of guessing. Nothing is saved here.
+     *
+     * @return array{answer: string, confident: bool, notes: string[]}
+     */
+    public function answerQuestion(Store $store, Product $product, string $question, ?string $locale = null): array
+    {
+        $k = BrandKit::for($store)->all();
+        $language = Localization::languages()[$locale ?: Localization::storeDefault($store)] ?? 'the language of the question';
+        $facts = json_encode(\App\Catalog\ProductQuestions::facts($product), JSON_UNESCAPED_UNICODE);
+        $banned = implode(', ', BrandKit::for($store)->bannedWords());
+        $prompt = <<<TXT
+        You answer a shopper's public question on a product page of the online store "{$store->name}".
+        Voice: {$k['voice']}
+        - Answer in {$language} (the language of the question if it differs), 1–4 short sentences, friendly and specific, signed by nobody.
+        - Use ONLY the product facts below. Never invent sizes, materials, certifications, delivery times, stock or promises.
+        - If the facts don't answer the question, say honestly that you'll check, and invite them to contact the store; set confident to false.
+        - Never promise refunds, discounts or compensation. No words from this list: {$banned}.
+        - notes: what the merchant should check before publishing (empty if nothing).
+
+        Question: {$question}
+
+        Product facts (JSON):
+        {$facts}
+        TXT;
+        $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['answer', 'confident', 'notes'],
+            'properties' => ['answer' => ['type' => 'string'], 'confident' => ['type' => 'boolean'], 'notes' => ['type' => 'array', 'items' => ['type' => 'string']]]];
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 1500);
+
+        return [
+            'answer' => mb_substr(trim(strip_tags((string) ($r['answer'] ?? ''))), 0, 3000),
+            'confident' => (bool) ($r['confident'] ?? false),
+            'notes' => array_values(array_filter((array) ($r['notes'] ?? []))),
+        ];
+    }
+
     /** Only the formatting the storefront theme styles; no attributes. */
     public static function safeHtml(string $html): string
     {

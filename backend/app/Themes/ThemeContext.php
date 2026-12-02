@@ -61,7 +61,10 @@ class ThemeContext
     /** Blocks of the product / collection / cart page. */
     public function templateSections(string $template): array
     {
-        return $this->prepare((array) ($this->config['templates'][$template] ?? []), false);
+        $list = $this->config['templates'][$template]
+            ?? rescue(fn () => app(ThemeService::class)->templateDefaults($this->theme)[$template] ?? [], [], false);   // saved before this template existed
+
+        return $this->prepare((array) $list, false);
     }
 
     /** Blocks of a campaign landing page (null = the theme has none for it yet). */

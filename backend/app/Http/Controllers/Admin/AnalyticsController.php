@@ -46,7 +46,7 @@ class AnalyticsController extends Controller
         // ---- Sales -----------------------------------------------------------------------
         $orders = Order::where('created_at', '>=', $prevStart->utc())->where('created_at', '<=', $end->utc())
             ->where('financial_status', '!=', 'voided')->whereNull('cancelled_at')
-            ->get(['id', 'email', 'created_at', 'total', 'refunded_total', 'exchange_rate', 'financial_status', 'discount_total', 'shipping_address']);
+            ->get(['id', 'email', 'created_at', 'total', 'refunded_total', 'exchange_rate', 'financial_status', 'discount_total', 'shipping_address', 'channel', 'location_id']);
         [$cur, $prev] = $orders->partition(fn ($o) => $o->created_at->gte($start->utc()));
         $paid = fn (Collection $c) => $c->whereIn('financial_status', Order::PAID_STATUSES);
         $net = fn (Collection $c) => (int) $c->sum(fn ($o) => $o->inStoreCurrency($o->total - $o->refunded_total));
@@ -135,12 +135,41 @@ class AnalyticsController extends Controller
             'landing_pages' => $this->breakdown('landing_path', $start, $end, 10),
             'referrers' => $this->breakdown('referrer_host', $start, $end, 8),
             'campaigns' => $this->breakdown('utm_campaign', $start, $end, 8),
+            'channels' => $this->channels($cur, $net, $paid),
+            'locations' => $this->locations($paid($cur), $net),
             'countries' => $this->countries($paid($cur), $start, $end),
             'products' => $this->products($paid($cur)->pluck('id'), $start, $end),
             'customers' => $this->customerMix($paid($cur)),
             'returning_visitors' => (int) $this->sessions($start, $end)->where('returning', true)->distinct()->count('visitor'),
             'live' => DB::table('analytics_sessions')->where('store_id', $this->storeId)->where('last_seen_at', '>=', now()->subMinutes(5))->count(),
         ]);
+    }
+
+    /** Sales by channel (orders.channel: online shop, in-store POS, B2B, API, subscription renewals). */
+    private function channels(Collection $orders, \Closure $net, \Closure $paid): Collection
+    {
+        $total = max(1, $net($paid($orders)));
+
+        return $orders->groupBy(fn ($o) => $o->channel ?: 'online')->map(function (Collection $c, string $channel) use ($net, $paid, $total) {
+            $revenue = $net($paid($c));
+            $count = $paid($c)->count();
+
+            return ['channel' => $channel, 'orders' => $c->count(), 'paid_orders' => $count, 'revenue' => Money::format($revenue),
+                'aov' => Money::format($count ? (int) round($revenue / $count) : 0), 'share' => round($revenue / $total * 100, 1), '_sort' => $revenue];
+        })->sortByDesc('_sort')->map(fn ($r) => collect($r)->except('_sort')->all())->values();
+    }
+
+    /** Revenue by the location that sold or shipped the order (shops and warehouses). */
+    private function locations(Collection $paidOrders, \Closure $net): Collection
+    {
+        $names = \App\Models\Location::whereIn('id', $paidOrders->pluck('location_id')->filter()->unique())->get(['id', 'name', 'code', 'type'])->keyBy('id');
+
+        return $paidOrders->groupBy(fn ($o) => (int) $o->location_id)->map(function (Collection $c, int $id) use ($net, $names) {
+            $revenue = $net($c);
+
+            return ['location_id' => $id ?: null, 'name' => $names->get($id)?->name, 'code' => $names->get($id)?->code, 'type' => $names->get($id)?->type,
+                'orders' => $c->count(), 'pos_orders' => $c->where('channel', 'pos')->count(), 'revenue' => Money::format($revenue), '_sort' => $revenue];
+        })->sortByDesc('_sort')->map(fn ($r) => collect($r)->except('_sort')->all())->values();
     }
 
     /** from/to (Y-m-d) in the store's time zone, or days=N ending today. */

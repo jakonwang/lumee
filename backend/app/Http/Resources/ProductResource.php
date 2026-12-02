@@ -26,6 +26,8 @@ class ProductResource extends JsonResource
             'handle' => $this->handle,
             'status' => $this->status,
             'product_type' => $this->product_type,
+            'product_line_id' => $this->product_line_id,
+            'product_line' => $this->relationLoaded('line') ? $this->line?->title : null,
             'featured_image' => $this->featured_image,
             'price' => Money::format($min),
             'price_max' => Money::format($max),

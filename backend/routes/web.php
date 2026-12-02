@@ -20,8 +20,18 @@ $storefront = function () {
         Route::get('/products/{handle}', [StorefrontController::class, 'product'])->name('store.product');
         Route::get('/products/{handle}/review', [\App\Http\Controllers\Storefront\ReviewController::class, 'fromEmail']);
         Route::post('/products/{handle}/reviews', [\App\Http\Controllers\Storefront\ReviewController::class, 'store'])->middleware('throttle:review-submit');
+        Route::post('/products/{handle}/questions', [\App\Http\Controllers\Storefront\ProductQuestionController::class, 'store'])->middleware('throttle:question-submit');   // product Q&A
+        Route::post('/products/{handle}/questions/{id}/helpful', [\App\Http\Controllers\Storefront\ProductQuestionController::class, 'helpful'])->whereNumber('id')->middleware('throttle:question-vote');
+        Route::get('/products/{handle}/files/{file}', [\App\Http\Controllers\Storefront\ProductSpecsController::class, 'download'])->whereNumber('file')->middleware('throttle:30,1');   // public spec sheets / manuals
+        Route::get('/compare', [\App\Http\Controllers\Storefront\ProductSpecsController::class, 'compare'])->name('store.compare');
+        // Store locator (门店地图) and in-store availability on the product page (fetched per variant, never page-cached)
+        Route::get('/products/{handle}/availability', [\App\Http\Controllers\Storefront\LocationController::class, 'availability'])->middleware('throttle:60,1');
+        Route::get('/stores', [\App\Http\Controllers\Storefront\LocationController::class, 'index'])->name('store.stores');
+        Route::get('/stores/{code}', [\App\Http\Controllers\Storefront\LocationController::class, 'show'])->where('code', '[A-Za-z0-9_\-]+')->name('store.location');
         Route::get('/collections', [CollectionController::class, 'index'])->name('store.collections');
         Route::get('/collections/{handle}', [CollectionController::class, 'show'])->name('store.collection');
+        Route::get('/lines', [\App\Http\Controllers\Storefront\ProductLineController::class, 'index'])->name('store.lines');   // brands / product lines / series
+        Route::get('/lines/{handle}', [\App\Http\Controllers\Storefront\ProductLineController::class, 'show'])->name('store.line');
         Route::get('/pages/{handle}', [ContentController::class, 'page'])->name('store.page');
         Route::get('/s/{slug}', [\App\Http\Controllers\Storefront\SeoPageController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');   // SEO landing pages
         Route::get('/search', [ContentController::class, 'search'])->name('store.search');

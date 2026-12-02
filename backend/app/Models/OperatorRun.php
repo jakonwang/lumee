@@ -6,12 +6,14 @@ use App\Tenancy\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** One day's work of the AI store manager. See App\Operator\Operator. */
+/** One run of the AI store manager (kind: hourly check | daily plan | weekly review | chat). See App\Operator\Operator. */
 class OperatorRun extends Model
 {
     use BelongsToStore;
 
-    protected $fillable = ['trigger', 'status', 'summary', 'plan', 'actions_count', 'turns', 'input_tokens', 'output_tokens', 'web_searches', 'cost_usd', 'error', 'started_at', 'finished_at'];
+    public const KINDS = ['hourly', 'daily', 'weekly', 'chat'];
+
+    protected $fillable = ['trigger', 'kind', 'title', 'status', 'summary', 'plan', 'actions_count', 'turns', 'input_tokens', 'output_tokens', 'web_searches', 'cost_usd', 'error', 'started_at', 'finished_at'];
 
     protected function casts(): array
     {
@@ -21,5 +23,11 @@ class OperatorRun extends Model
     public function actions(): HasMany
     {
         return $this->hasMany(OperatorAction::class, 'run_id');
+    }
+
+    /** A chat's messages (kind 'chat') */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(OperatorMessage::class, 'run_id');
     }
 }

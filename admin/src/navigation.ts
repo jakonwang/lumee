@@ -7,7 +7,7 @@
 import type { Component } from 'vue'
 import {
   HomeOutline, ReceiptOutline, PricetagOutline, PeopleOutline, MegaphoneOutline, BarChartOutline,
-  StorefrontOutline, SettingsOutline, AppsOutline, BulbOutline, BriefcaseOutline,
+  StorefrontOutline, SettingsOutline, AppsOutline, BulbOutline, BriefcaseOutline, CashOutline,
 } from '@vicons/ionicons5'
 import { t } from '@/i18n'
 
@@ -34,6 +34,10 @@ export const sections: NavSection[] = [
   { key: 'home', label: t('首页'), icon: HomeOutline, pages: [
     { name: 'dashboard', label: t('首页') },
     { name: 'ai-manager', label: t('AI 店长'), keywords: '自动运营 自动上架 托管 AI operator autopilot store manager' },
+    { name: 'ai-manager-chat', label: t('对话'), keywords: 'AI 店长 聊天 问答 布置任务 chat ask store manager' },
+    { name: 'ai-manager-approvals', label: t('审批'), keywords: 'AI 店长 审批队列 批准 approvals approve queue' },
+    { name: 'ai-manager-log', label: t('工作日志'), keywords: 'AI 店长 日报 运行记录 撤销 log runs undo' },
+    { name: 'ai-manager-settings', label: t('目标与权限'), keywords: 'AI 店长 目标 KPI 权限 预算 排班 goals permissions budget schedule' },
   ] },
   {
     key: 'orders', label: t('订单'), icon: ReceiptOutline,
@@ -49,7 +53,12 @@ export const sections: NavSection[] = [
     pages: [
       { name: 'products', label: t('全部商品'), keywords: '库存 规格 inventory stock variants' },
       { name: 'collections', label: t('分类') },
+      { name: 'product-lines', label: t('产品线 / 品牌'), keywords: '品牌 系列 产品线 品牌页 brands lines series' },
+      { name: 'product-attributes', label: t('规格参数'), keywords: '参数 属性 规格表 认证 对比 attributes specs specifications compare' },
+      { name: 'locations', label: t('门店与仓库'), keywords: 'warehouse store location 仓库 门店 库位' },
+      { name: 'transfers', label: t('库存调拨'), also: ['transfer-detail'], keywords: 'stock transfer 调货 调拨' },
       { name: 'reviews', label: t('评论') },
+      { name: 'product-questions', label: t('商品问答'), keywords: '问答 提问 买家问题 FAQ questions answers Q&A' },
       { name: 'gift-cards', label: t('礼品卡') },
     ],
   },
@@ -101,6 +110,14 @@ export const sections: NavSection[] = [
       { name: 'blog', label: t('博客') },
       { name: 'navigation', label: t('导航菜单') },
       { name: 'redirects', label: t('网址重定向') },
+    ],
+  },
+  {
+    key: 'pos', label: t('门店 POS'), icon: CashOutline, channel: true,
+    pages: [
+      { name: 'pos', label: t('收银台'), keywords: 'pos 收银 线下 门店 register in-store' },
+      { name: 'pos-shifts', label: t('班次与对账'), keywords: '交班 对账 Z 报表 shift cash drawer' },
+      { name: 'pos-registers', label: t('收银机'), keywords: '收银机 小票 till receipt' },
     ],
   },
   {

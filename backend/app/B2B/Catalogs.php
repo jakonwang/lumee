@@ -124,7 +124,7 @@ class Catalogs
                 }
                 $a = $data['shipping_address'];
 
-                return app(\App\Http\Controllers\Admin\ManualOrderController::class)->create($store, [
+                return app(\App\Orders\ManualOrders::class)->create($store, [
                     'email' => $data['email'], 'first_name' => $a['first_name'] ?? null, 'last_name' => $a['last_name'] ?? null,
                     'phone' => $a['phone'] ?? null, 'address1' => $a['address1'], 'address2' => $a['address2'] ?? null,
                     'city' => $a['city'], 'province' => $a['province'] ?? null, 'zip' => $a['zip'] ?? null, 'country' => $a['country'],

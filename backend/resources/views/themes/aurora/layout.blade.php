@@ -258,7 +258,8 @@
             @if ($theme->setting('footer.tagline'))
                 <div class="tagline">{{ $theme->setting('footer.tagline') }}</div>
             @endif
-            @if ($footerMenu)
+            @php($storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu))
+            @if ($footerMenu || $storesLink)
                 <nav class="footer-links" aria-label="{{ __('Footer') }}">
                     @foreach ($footerMenu as $item)
                         <a href="{{ $item['href'] }}">{{ $item['title'] }}</a>
@@ -266,6 +267,7 @@
                             <a href="{{ $child['href'] }}">{{ $child['title'] }}</a>
                         @endforeach
                     @endforeach
+                    @if ($storesLink)<a href="/stores">{{ __('Find a store') }}</a>@endif
                 </nav>
             @endif
             @if (count($seoLanguages) > 1)

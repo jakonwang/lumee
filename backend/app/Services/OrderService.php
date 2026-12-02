@@ -71,7 +71,7 @@ class OrderService
             foreach ($lines as [$item, $qty]) {
                 $item->increment('refunded_quantity', $qty);
                 if ($restock && $item->variant_id) {
-                    \App\Services\Inventory::change($item->variant_id, $qty, 'refund', $locked->id);
+                    \App\Services\Inventory::change($item->variant_id, $qty, 'refund', $locked->id, null, $locked->location_id ? (int) $locked->location_id : null);   // back where it was taken
                 }
             }
 
@@ -163,7 +163,7 @@ class OrderService
                 foreach ($locked->items as $item) {
                     $qty = $item->refundableQuantity();
                     if ($qty > 0 && $item->variant_id) {
-                        \App\Services\Inventory::change($item->variant_id, $qty, 'cancel', $locked->id);
+                        \App\Services\Inventory::change($item->variant_id, $qty, 'cancel', $locked->id, null, $locked->location_id ? (int) $locked->location_id : null);
                         $restocked += $qty;
                     }
                 }

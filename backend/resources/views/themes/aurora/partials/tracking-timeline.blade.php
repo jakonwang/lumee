@@ -1,4 +1,7 @@
-{{-- Package tracking on the order page: status steps + latest events. Expects $order. --}}
+{{-- Package tracking on the order page: status steps + latest events. Expects $order. Pickup orders show the pickup steps instead. --}}
+@if (method_exists($order, 'isPickup') && $order->isPickup())
+    @include($theme->view('partials.pickup-timeline'))
+@else
 @php
     $status = $order->tracking_status;
     $labels = [
@@ -51,3 +54,4 @@
     .trk-link { display: inline-block; margin-top: 12px; font-size: 13px; color: var(--rose-gold-700, #0A7350); }
     @media (max-width: 520px) { .trk-events li { grid-template-columns: 1fr; gap: 0; } }
 </style>
+@endif

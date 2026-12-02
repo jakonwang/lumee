@@ -11,10 +11,15 @@ import { http, errorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
 import ImageManager from '@/components/ImageManager.vue'
 import SeoCard from '@/components/SeoCard.vue'
+import { listProductLines, lineOptions as toLineOptions, type ProductLineSummary } from '@/api/productLines'
 import InventoryHistory from '@/components/InventoryHistory.vue'
+import StockByLocation from '@/components/StockByLocation.vue'
 import ProductMarketsCard from '@/components/ProductMarketsCard.vue'
 import ProductContentCard from '@/components/ProductContentCard.vue'
 import ProductExperimentCard from '@/components/ProductExperimentCard.vue'
+import ProductSpecsCard from '@/components/ProductSpecsCard.vue'
+import ProductDocsCard from '@/components/ProductDocsCard.vue'
+import { addVideo } from '@/api/productAttributes'
 import {
   type ProductDetail, type ProductImage, type ProductOption, type Variant,
   combinations, comboKey,
@@ -48,6 +53,7 @@ const form = reactive({
   b2b_only: false,
   size_chart: null as string | null,
   supplier_id: null as number | null,
+  product_line_id: null as number | null,
   subscription: { enabled: false, discount: 10, intervals: ['month:1'] as string[], only: false },
   digital: false,
   preorder: { enabled: false, ships_at: null as string | null, note: '' as string | null, limit: null as number | null },
@@ -61,6 +67,12 @@ const collectionIds = ref<number[]>([])
 const collectionOptions = ref<{ value: number; label: string }[]>([])
 const options = ref<ProductOption[]>([])
 const variants = ref<Variant[]>([blankVariant({})])
+// Structured data (规格参数 · 认证), saved with the product
+const specValues = ref<Record<number, string | null>>({})
+const highlights = ref<string[]>([])
+const materials = ref('')
+const care = ref('')
+const certifications = ref<string[]>([])
 const bulk = reactive({ price: null as number | null, inventory: null as number | null, weight: null as number | null })
 
 const currency = computed(() => auth.currentStore?.currency ?? 'USD')
@@ -81,6 +93,7 @@ function blankVariant(opts: Record<string, string>, base?: Partial<Variant>): Va
     price: base?.price ?? 0,
     compare_at_price: base?.compare_at_price ?? null,
     sku: null,
+    barcode: null,
     inventory: base?.inventory ?? 0,
     weight: base?.weight ?? 0,
     image_id: null,
@@ -113,7 +126,7 @@ function rebuildVariants() {
 }
 
 watch(options, rebuildVariants, { deep: true })
-watch([form, images, options, variants, collectionIds, tags, seo], () => { dirty.value = true }, { deep: true })
+watch([form, images, options, variants, collectionIds, tags, seo, specValues, highlights, materials, care, certifications], () => { dirty.value = true }, { deep: true })
 
 function addOption() {
   const suggestions = [t('材质 Material'), t('尺寸 Size'), t('颜色 Color')]
@@ -196,6 +209,32 @@ async function removeFile(fid: number) {
     message.error(errorMessage(e))
   }
 }
+// Gallery video (YouTube / Vimeo link; attached when the product is saved)
+const videoUrl = ref('')
+const addingVideo = ref(false)
+async function addVideoItem() {
+  if (!videoUrl.value.trim()) return
+  addingVideo.value = true
+  try {
+    images.value = [...images.value, await addVideo(videoUrl.value.trim())]
+    videoUrl.value = ''
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    addingVideo.value = false
+  }
+}
+const digitalFiles = computed(() => files.value.filter((f) => !f.public))
+function mergeCertifications(codes: string[]) {
+  certifications.value = [...new Set([...certifications.value, ...codes])]
+}
+// The product's line and the brand above it: their spec templates are listed
+const lines = ref<ProductLineSummary[]>([])
+const lineIds = computed(() => {
+  const l = lines.value.find((x) => x.id === form.product_line_id)
+  return l ? [l.id, ...(l.parent_id ? [l.parent_id] : [])] : []
+})
+
 const fileSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 const tomorrow = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() + 86400000 }
 
@@ -218,6 +257,7 @@ async function load() {
       b2b_only: !!p.b2b_only,
       size_chart: p.size_chart ?? null,
       supplier_id: p.supplier_id ?? null,
+      product_line_id: p.product_line_id ?? null,
       subscription: p.subscription?.intervals?.length ? { ...p.subscription } : { enabled: false, discount: 10, intervals: ['month:1'], only: false },
       digital: !!p.digital,
       preorder: p.preorder ? { ...p.preorder, note: p.preorder.note ?? '' } : { enabled: false, ships_at: null, note: '', limit: null },
@@ -228,6 +268,11 @@ async function load() {
     seo.value = { title: p.seo?.title ?? null, description: p.seo?.description ?? null }
     images.value = p.images
     collectionIds.value = [...p.collection_ids]
+    specValues.value = Object.fromEntries((p.specs ?? []).filter((x) => x.value !== null).map((x) => [x.id, x.value]))
+    highlights.value = [...(p.highlights ?? [])]
+    materials.value = p.materials ?? ''
+    care.value = p.care ?? ''
+    certifications.value = [...(p.certifications ?? [])]
     // Assign variants before options so the options watcher keeps them (matched by key)
     variants.value = p.variants.map(toEditable)
     options.value = p.options.map((o) => ({ ...o, values: [...o.values] }))
@@ -247,6 +292,11 @@ function payload() {
     upsell_ids: upsells.value.map((u) => u.id),
     tags: tags.value,
     seo: seo.value,
+    specs: Object.entries(specValues.value).filter(([, v]) => v !== null && String(v).trim() !== '').map(([k, v]) => ({ attribute_id: Number(k), value: v })),
+    highlights: highlights.value.map((x) => x.trim()).filter(Boolean),
+    materials: materials.value.trim() || null,
+    care: care.value.trim() || null,
+    certifications: certifications.value,
     options: activeOptions.value,
     variants: variants.value.map((v) => ({
       id: v.id,
@@ -254,6 +304,7 @@ function payload() {
       price: Number(v.price) || 0,
       compare_at_price: v.compare_at_price === null || v.compare_at_price === '' ? null : Number(v.compare_at_price),
       sku: v.sku || null,
+      barcode: v.barcode?.trim() || null,
       inventory: Number(v.inventory) || 0,
       weight: Math.max(0, Math.round(Number(v.weight) || 0)),
       image_id: v.image_id,
@@ -310,8 +361,10 @@ onBeforeRouteLeave(() => {
 })
 
 const supplierOptions = ref<{ value: number; label: string }[]>([])
+const productLineOptions = ref<{ value: number; label: string }[]>([])
 onMounted(() => {
   listCollections(true).then((list) => { collectionOptions.value = list.map((c) => ({ value: c.id, label: c.title })) })
+  listProductLines(true).then((list) => { lines.value = list; productLineOptions.value = toLineOptions(list) }).catch(() => {})
   http.get('/suppliers').then(({ data }) => { supplierOptions.value = data.data.map((s: { id: number; name: string }) => ({ value: s.id, label: s.name })) }).catch(() => {})
   load()
   if (!id.value) setTimeout(() => { dirty.value = false })
@@ -353,6 +406,10 @@ onMounted(() => {
 
         <NCard :title="t('图片')" size="small">
           <ImageManager v-model="images" />
+          <div class="video-add">
+            <NInput v-model:value="videoUrl" size="small" :placeholder="t('添加视频：粘贴 YouTube 或 Vimeo 链接')" @keyup.enter="addVideoItem" />
+            <NButton size="small" :loading="addingVideo" :disabled="!videoUrl.trim()" @click="addVideoItem">{{ t('添加视频') }}</NButton>
+          </div>
         </NCard>
 
         <NCard :title="t('规格')" size="small">
@@ -391,8 +448,14 @@ onMounted(() => {
             <NFormItem label="SKU" :show-feedback="false">
               <NInput v-model:value="variants[0].sku" :placeholder="t('可选')" />
             </NFormItem>
+            <NFormItem :label="t('条码（EAN / UPC）')" :show-feedback="false">
+              <NInput v-model:value="variants[0].barcode" :placeholder="t('门店收银扫码用，可选')" />
+            </NFormItem>
             <NFormItem :label="t('库存')" :show-feedback="false">
-              <NInputNumber v-model:value="variants[0].inventory" style="width: 100%" />
+              <div class="stock-cell">
+                <NInputNumber v-model:value="variants[0].inventory" style="width: 100%" />
+                <StockByLocation v-if="variants[0].id" :variant-id="variants[0].id" @updated="(n: number) => onAdjusted(variants[0].id as number, n)" />
+              </div>
             </NFormItem>
             <NFormItem :label="t('重量（用于按重量计算运费）')" :show-feedback="false">
               <NInputNumber v-model:value="variants[0].weight" :min="0" :precision="0" style="width: 100%">
@@ -421,7 +484,7 @@ onMounted(() => {
           <div class="vtable-wrap">
             <table class="vtable">
               <thead>
-                <tr><th style="width: 130px">{{ t('图片') }}</th><th>{{ t('规格') }}</th><th style="width: 130px">{{ t('价格') }}</th><th style="width: 130px">{{ t('原价') }}</th><th style="width: 130px">SKU</th><th style="width: 100px">{{ t('库存') }}</th><th style="width: 100px">{{ t('重量 (g)') }}</th></tr>
+                <tr><th style="width: 130px">{{ t('图片') }}</th><th>{{ t('规格') }}</th><th style="width: 130px">{{ t('价格') }}</th><th style="width: 130px">{{ t('原价') }}</th><th style="width: 130px">SKU</th><th style="width: 150px">{{ t('库存') }}</th><th style="width: 100px">{{ t('重量 (g)') }}</th></tr>
               </thead>
               <tbody>
                 <tr v-for="v in variants" :key="comboKey(activeOptions, v.options)">
@@ -442,14 +505,27 @@ onMounted(() => {
                   <td class="vname">{{ Object.values(v.options).join(' / ') }}</td>
                   <td><NInputNumber v-model:value="(v.price as number)" size="small" :min="0" :precision="2" :show-button="false" /></td>
                   <td><NInputNumber v-model:value="(v.compare_at_price as number | null)" size="small" :min="0" :precision="2" :show-button="false" clearable /></td>
-                  <td><NInput v-model:value="v.sku" size="small" placeholder="—" /></td>
-                  <td><NInputNumber v-model:value="v.inventory" size="small" :show-button="false" /></td>
+                  <td>
+                    <NInput v-model:value="v.sku" size="small" placeholder="—" />
+                    <NInput v-model:value="v.barcode" size="small" :placeholder="t('条码')" style="margin-top: 4px" />
+                  </td>
+                  <td>
+                    <div class="stock-cell">
+                      <NInputNumber v-model:value="v.inventory" size="small" :show-button="false" />
+                      <StockByLocation v-if="v.id" :variant-id="v.id" @updated="(n: number) => onAdjusted(v.id as number, n)" />
+                    </div>
+                  </td>
                   <td><NInputNumber v-model:value="v.weight" size="small" :min="0" :precision="0" :show-button="false" /></td>
                 </tr>
               </tbody>
             </table>
           </div>
         </NCard>
+
+        <ProductSpecsCard v-model:values="specValues" v-model:highlights="highlights" v-model:materials="materials" v-model:care="care"
+          :product-id="id" :line-ids="lineIds" @certifications="mergeCertifications" />
+
+        <ProductDocsCard v-model:certifications="certifications" v-model:files="files" :product-id="id" />
 
         <InventoryHistory v-if="id" :key="id" :product-id="id" :variants="variants" @adjusted="onAdjusted" />
 
@@ -533,7 +609,7 @@ onMounted(() => {
         <NCard :title="t('数字商品')" size="small">
           <NCheckbox v-model:checked="form.digital">{{ t('这是数字商品（文件下载，不需要发货）') }}</NCheckbox>
           <template v-if="form.digital">
-            <div v-for="f in files" :key="f.id" class="file-row">
+            <div v-for="f in digitalFiles" :key="f.id" class="file-row">
               <span class="file-name">{{ f.filename }}</span><span class="hint">{{ fileSize(f.size) }}</span>
               <NButton size="tiny" quaternary type="error" @click="removeFile(f.id)">{{ t('删除') }}</NButton>
             </div>
@@ -554,6 +630,12 @@ onMounted(() => {
           <p class="hint" style="margin-top: 8px">{{ t('税率在「设置 → 税费」中按国家设置。') }}</p>
         </NCard>
         <NCard :title="t('商品组织')" size="small">
+          <NFormItem :label="t('产品线 / 品牌')" :show-feedback="false" style="margin-bottom: 12px">
+            <NSelect v-model:value="form.product_line_id" :options="productLineOptions" clearable filterable :placeholder="t('不属于任何产品线')" />
+          </NFormItem>
+          <p v-if="!productLineOptions.length" class="hint" style="margin: -4px 0 12px">
+            <RouterLink :to="{ name: 'product-lines' }">{{ t('建立产品线') }}</RouterLink>{{ t('，买家可以按品牌和系列浏览') }}
+          </p>
           <NFormItem :label="t('商品类型')" :show-feedback="false">
             <NInput v-model:value="form.product_type" :placeholder="t('例如：项链、耳饰（显示在商品页标题上方）')" />
           </NFormItem>
@@ -598,6 +680,7 @@ small.hint { font-size: 12px; display: block; margin-top: 6px; }
 .vtable th { text-align: left; font-weight: 500; color: var(--ink-muted); padding: 8px 6px; background: var(--brand-50); }
 .vtable td { padding: 6px; border-top: 1px solid var(--border); vertical-align: middle; }
 .vname { font-weight: 500; white-space: nowrap; }
+.stock-cell { display: flex; align-items: center; gap: 8px; width: 100%; }
 @container (max-width: 820px) {
   .grid { grid-template-columns: 1fr; }
   .side { order: -1; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
@@ -606,5 +689,6 @@ small.hint { font-size: 12px; display: block; margin-top: 6px; }
 .file-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-upload { display: inline-block; cursor: pointer; }
+.video-add { display: flex; gap: 8px; margin-top: 12px; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; }
 </style>

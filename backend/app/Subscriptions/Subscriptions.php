@@ -195,7 +195,7 @@ class Subscriptions
                 'payment_gateway' => $sub->payment_gateway, 'financial_status' => 'pending', 'fulfillment_status' => 'unfulfilled',
                 'market_id' => $markets->market()?->id, 'exchange_rate' => $markets->rate(),
             ]);
-            $order->forceFill(['source' => 'subscription', 'subscription_id' => $sub->id])->save();
+            $order->forceFill(['source' => 'subscription', 'channel' => 'subscription', 'subscription_id' => $sub->id])->save();
             foreach ($lines as [$v, $qty, $unit]) {
                 $order->items()->create([
                     'product_id' => $v->product_id, 'variant_id' => $v->id, 'title' => $v->product->title,
@@ -212,8 +212,9 @@ class Subscriptions
 
     private function reserve(Order $order): void
     {
+        $locationId = \App\Inventory\OrderRouting::assign($order);
         foreach ($order->items as $item) {
-            Inventory::change($item->variant_id, -$item->quantity, 'order', $order->id);
+            Inventory::change($item->variant_id, -$item->quantity, 'order', $order->id, null, $locationId);
         }
     }
 

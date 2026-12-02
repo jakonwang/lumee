@@ -15,13 +15,26 @@
         </label>
 
         @foreach ($filters['groups'] as $g)
+            @if (($g['type'] ?? null) === 'range')
+                {{-- A number spec (规格参数): from – to --}}
+                <fieldset class="f-group">
+                    <legend>{{ $g['label'] }}@if ($g['unit']) <small>({{ $g['unit'] }})</small>@endif</legend>
+                    <div class="f-price">
+                        <input type="number" name="{{ $g['param_min'] }}" step="any" inputmode="decimal" value="{{ $g['from'] }}" placeholder="{{ $g['min'] }}" aria-label="{{ $g['label'] }} {{ __('Min') }}">
+                        <span>–</span>
+                        <input type="number" name="{{ $g['param_max'] }}" step="any" inputmode="decimal" value="{{ $g['to'] }}" placeholder="{{ $g['max'] }}" aria-label="{{ $g['label'] }} {{ __('Max') }}">
+                        <button type="submit">{{ __('Apply') }}</button>
+                    </div>
+                </fieldset>
+                @continue
+            @endif
             <fieldset class="f-group">
                 <legend>{{ $g['label'] }}</legend>
                 <div class="f-values {{ count($g['values']) <= 12 ? 'chips' : '' }}">
                     @foreach ($g['values'] as $v)
                         <label class="f-check {{ $v['count'] === 0 && ! $v['checked'] ? 'empty' : '' }}">
                             <input type="checkbox" name="{{ $g['param'] }}" value="{{ $v['value'] }}" @checked($v['checked']) onchange="this.form.submit()">
-                            <span>{{ $v['value'] }}</span><em>{{ $v['count'] }}</em>
+                            <span>{{ $v['label'] ?? $v['value'] }}</span><em>{{ $v['count'] }}</em>
                         </label>
                     @endforeach
                 </div>

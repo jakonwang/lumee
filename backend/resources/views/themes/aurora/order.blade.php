@@ -105,12 +105,20 @@
                     </div>
                 @endif
                 @if ($pickup)
+                    @php($pickupLoc = ! empty($pickup['location_id']) ? \App\Models\Location::withoutGlobalScope('store')->where('store_id', $order->store_id)->find($pickup['location_id']) : null)
                     <div class="options" style="margin-top:20px;padding:14px 16px;font-size:14px;line-height:1.7;">
                         <h2 style="margin:0 0 6px;">{{ __('Pickup') }}</h2>
-                        <strong>{{ $pickup['name'] }}</strong><br>{{ $pickup['address'] ?? '' }}
-                        @if (! empty($pickup['hours']))<br>{{ $pickup['hours'] }}@endif
+                        <strong>{{ $pickupLoc?->name ?? $pickup['name'] }}</strong><br>{{ $pickupLoc?->addressLine() ?: ($pickup['address'] ?? '') }}
+                        @php($pickupHours = $pickupLoc?->hoursFor() ?: ($pickup['hours'] ?? null))
+                        @if ($pickupHours)<br>{{ $pickupHours }}@endif
+                        @if ($pickupLoc?->phone())<br><a href="tel:{{ preg_replace('/[^0-9+]/', '', $pickupLoc->phone()) }}">{{ $pickupLoc->phone() }}</a>@endif
                         @if (! empty($pickup['instructions']))<br><span style="color:var(--ink-muted);">{{ $pickup['instructions'] }}</span>@endif
-                        <br><span style="color:var(--ink-muted);">{{ $order->fulfillment_status === 'fulfilled' ? __('Your order is ready for pickup.') : __('We’re preparing your order for pickup.') }}</span>
+                        @if ($pickupLoc)
+                            <br><a href="{{ $pickupLoc->directionsUrl() }}" target="_blank" rel="noopener" style="text-decoration:underline">{{ __('Directions') }} ↗</a>
+                        @endif
+                        @unless ($order->isCancelled())
+                            @include($theme->view('partials.pickup-timeline'))
+                        @endunless
                     </div>
                 @endif
 

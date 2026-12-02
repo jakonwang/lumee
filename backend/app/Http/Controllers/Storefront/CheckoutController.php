@@ -177,7 +177,14 @@ class CheckoutController extends Controller
 
         $physical = $cart->items->contains(fn ($i) => ! $i->variant?->product?->digital);
 
-        return $this->checkout->shippingRates($cart->subtotal() - $off, $country, $cart->weight(), $physical);
+        $lines = [];
+        foreach ($cart->items as $i) {
+            if ($i->variant && ! $i->variant->product?->digital && ! $i->variant->product?->is_gift_card) {
+                $lines[$i->variant_id] = ($lines[$i->variant_id] ?? 0) + (int) $i->quantity;
+            }
+        }
+
+        return $this->checkout->shippingRates($cart->subtotal() - $off, $country, $cart->weight(), $physical, $lines);
     }
 
     public function store(Request $request): RedirectResponse

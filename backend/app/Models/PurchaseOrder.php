@@ -13,7 +13,7 @@ class PurchaseOrder extends Model
 
     public const STATUSES = ['draft', 'sent', 'confirmed', 'shipped', 'received', 'cancelled'];
 
-    protected $fillable = ['supplier_id', 'number', 'status', 'items', 'total', 'note', 'supplier_note', 'expected_at', 'tracking',
+    protected $fillable = ['supplier_id', 'location_id', 'number', 'status', 'items', 'total', 'note', 'supplier_note', 'expected_at', 'tracking',
         'sent_at', 'confirmed_at', 'shipped_at', 'received_at'];
 
     protected function casts(): array

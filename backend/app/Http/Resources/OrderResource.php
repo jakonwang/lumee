@@ -57,6 +57,16 @@ class OrderResource extends JsonResource
             'client_country' => $this->client_country,
             'payment_gateway' => $this->payment_gateway,
             'source' => $this->source ?? 'web',
+            'channel' => $this->channel ?? 'online',   // online | pos | b2b | api | subscription
+            'location_id' => $this->location_id,
+            'tenders' => $this->tenders ? array_map(fn ($t) => [...$t, 'amount' => Money::format((int) ($t['amount'] ?? 0)), 'change' => Money::format((int) ($t['change'] ?? 0))], $this->tenders) : null,
+            'pos_shift_id' => $this->pos_shift_id,
+            'location' => $this->whenLoaded('location', fn () => $this->location?->only('id', 'name', 'code', 'type')),   // fulfils from (order detail)
+            'is_pickup' => ($this->shipping_method['type'] ?? null) === 'pickup',
+            'pickup_status' => $this->pickup_status,   // null | preparing | ready | picked_up
+            'pickup_ready_at' => $this->pickup_ready_at,
+            'picked_up_at' => $this->picked_up_at,
+            'picked_up_by' => $this->picked_up_by,
             'payment_due_at' => $this->payment_due_at,
             'po_number' => $this->po_number,
             'company' => $this->company_id ? \App\Models\Company::find($this->company_id, ['id', 'name'])?->only('id', 'name') : null,

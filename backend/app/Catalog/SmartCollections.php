@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
  *   tag      equals                     (case-insensitive)
  *   type     equals                     (product type)
  *   vendor   equals
+ *   line     equals                     (product line handle; a brand also matches its series' products)
  *   title    contains
  *   price    gt | lt                    (lowest variant price, major units)
  *   stock    in_stock | out_of_stock
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 class SmartCollections
 {
     public const FIELDS = [
-        'tag' => ['equals'], 'type' => ['equals'], 'vendor' => ['equals'], 'title' => ['contains'],
+        'tag' => ['equals'], 'type' => ['equals'], 'vendor' => ['equals'], 'line' => ['equals'], 'title' => ['contains'],
         'price' => ['gt', 'lt'], 'stock' => ['in_stock', 'out_of_stock'],
     ];
 
@@ -65,6 +66,7 @@ class SmartCollections
             'tag' => in_array($lc($r['value']), array_map($lc, (array) ($p->tags ?? [])), true),
             'type' => $lc($p->getRawOriginal('product_type') ?? $p->product_type) === $lc($r['value']),
             'vendor' => $lc($p->vendor) === $lc($r['value']),
+            'line' => in_array($lc($r['value']), array_map($lc, ProductLines::handlesOf($p)), true),
             'title' => str_contains($lc($p->getRawOriginal('title') ?? $p->title), $lc($r['value'])),
             'price' => $r['op'] === 'gt' ? $raw() > round($r['value'] * 100) : $raw() < round($r['value'] * 100),
             'stock' => ($p->variants->sum('inventory_quantity') > 0) === ($r['op'] === 'in_stock'),

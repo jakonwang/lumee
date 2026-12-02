@@ -80,8 +80,11 @@ class GrowthOrdersTest extends TestCase
     {
         $p = $this->product('Bangle', 50);
         $this->as()->putJson('/api/admin/settings/pickup', ['enabled' => true, 'locations' => [['name' => 'Studio', 'address' => '1 High St']]])->assertOk();
-        $this->buy([$p['variants'][0]['id'] => 1], ['shipping_rate_id' => -100])->assertRedirect();
+        $rateId = \App\Shipping\Pickup::rateId(\App\Models\Location::withoutGlobalScope('store')->where('name', 'Studio')->value('id'));
+        $this->buy([$p['variants'][0]['id'] => 1], ['shipping_rate_id' => $rateId])->assertRedirect();
         $o = $this->last();
+        // The email goes when the shop marks it ready (not when it is fulfilled)
+        $this->as()->postJson("/api/admin/orders/{$o->id}/pickup-ready")->assertOk()->assertJsonPath('data.pickup_status', 'ready');
         $this->as()->postJson("/api/admin/orders/{$o->id}/fulfill", [])->assertOk();
         $this->assertSame(['pickup_ready'], OrderNotification::withoutGlobalScope('store')->where('order_id', $o->id)->whereIn('type', ['pickup_ready', 'shipping_confirmation'])->pluck('type')->all());
         $this->as()->get('/api/admin/notifications/pickup_ready/preview')->assertOk()->assertSee('ready for pickup');

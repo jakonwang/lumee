@@ -1,68 +1,41 @@
 <script setup lang="ts">
-/** Local pickup locations shown as free "Pick up at …" options at checkout. */
+/**
+ * Local pickup now lives on the locations themselves (商品 › 门店与仓库): each shop has its own address, opening hours,
+ * pickup switch and stock. This card shows which shops offer pickup and links there.
+ */
 import { onMounted, ref } from 'vue'
-import { NButton, NCard, NInput, NSwitch, useMessage } from 'naive-ui'
-import { http, errorMessage } from '@/api/http'
+import { RouterLink } from 'vue-router'
+import { NButton, NCard } from 'naive-ui'
+import { listLocations, type StoreLocation } from '@/api/locations'
 import { t } from '@/i18n'
 
-interface Location { name: string; address: string; hours: string | null; instructions: string | null }
+const shops = ref<StoreLocation[]>([])
+const loaded = ref(false)
 
-const message = useMessage()
-const enabled = ref(false)
-const locations = ref<Location[]>([])
-const saving = ref(false)
-
-async function load() {
-  const { data } = await http.get('/settings/pickup')
-  enabled.value = data.data.enabled
-  locations.value = data.data.locations.map((l: Location) => ({ ...l, hours: l.hours ?? '', instructions: l.instructions ?? '' }))
-}
-
-function add() {
-  locations.value.push({ name: '', address: '', hours: '', instructions: '' })
-}
-
-async function save() {
-  saving.value = true
+onMounted(async () => {
   try {
-    const { data } = await http.put('/settings/pickup', { enabled: enabled.value, locations: locations.value })
-    enabled.value = data.data.enabled
-    message.success(t('自提设置已保存'))
-  } catch (e) {
-    message.error(errorMessage(e))
-  } finally {
-    saving.value = false
-  }
-}
-
-onMounted(load)
+    shops.value = (await listLocations()).data.filter((l) => l.pickup_enabled && l.active)
+  } catch { /* no products permission: the link is enough */ }
+  loaded.value = true
+})
 </script>
 
 <template>
   <NCard :title="t('到店自提')" size="small">
-    <template #header-extra><NSwitch v-model:value="enabled" /></template>
-    <p class="muted">{{ t('开启后，结账页会多出免运费的「到店自提」选项，买家可以选择到你的门店或仓库取货。') }}</p>
-    <div v-for="(l, i) in locations" :key="i" class="loc">
-      <div class="row2">
-        <NInput v-model:value="l.name" maxlength="80" :placeholder="t('自提点名称，例如：上海门店')" />
-        <NInput v-model:value="(l.hours as string)" maxlength="120" :placeholder="t('营业时间（选填）')" />
-      </div>
-      <NInput v-model:value="l.address" maxlength="200" :placeholder="t('详细地址')" />
-      <NInput v-model:value="(l.instructions as string)" maxlength="300" :placeholder="t('取货说明（选填，例如：请带上订单号）')" />
-      <div class="actions"><NButton size="tiny" quaternary type="error" @click="locations.splice(i, 1)">{{ t('删除') }}</NButton></div>
-    </div>
+    <p class="muted">{{ t('开启了「到店自提」的门店会出现在结账页，买家可以选择到店取货，订单从这家门店出库。') }}</p>
+    <ul v-if="shops.length" class="list">
+      <li v-for="s in shops" :key="s.id"><strong>{{ s.name }}</strong><span class="muted"> · {{ s.address_line || s.code }}</span></li>
+    </ul>
+    <p v-else-if="loaded" class="muted">{{ t('还没有开放自提的门店') }}</p>
     <div class="foot">
-      <NButton size="small" dashed :disabled="locations.length >= 10" @click="add">{{ t('添加自提点') }}</NButton>
-      <NButton size="small" type="primary" :loading="saving" @click="save">{{ t('保存') }}</NButton>
+      <RouterLink :to="{ name: 'locations' }"><NButton size="small" type="primary">{{ t('管理门店与仓库') }}</NButton></RouterLink>
     </div>
   </NCard>
 </template>
 
 <style scoped>
 .muted { color: var(--ink-muted); font-size: 12px; margin: 0 0 10px; }
-.loc { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.actions { display: flex; justify-content: flex-end; }
-.foot { display: flex; justify-content: space-between; margin-top: 10px; }
-@media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } }
+.list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.list .muted { margin: 0; }
+.foot { display: flex; justify-content: flex-end; }
 </style>

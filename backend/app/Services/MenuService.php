@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 /**
  * Navigation menus. Item shape:
- *   {id, title, type: home|all_products|collections|collection|product|url, target_id?, url?, children: [...]}
+ *   {id, title, type: home|all_products|collections|collection|lines|line|product|url, target_id?, url?, children: [...]}
  * At most two levels (top items + one level of dropdown children).
  */
 class MenuService
@@ -22,6 +22,8 @@ class MenuService
         'all_products' => '全部商品',
         'collections' => '全部分类',
         'collection' => '某个分类',
+        'lines' => '全部产品线 / 品牌',
+        'line' => '某个产品线 / 品牌',
         'product' => '某个商品',
         'page' => '某个页面',
         'search' => '搜索',
@@ -63,8 +65,9 @@ class MenuService
         $collectionIds = Collection::pluck('id')->all();   // store-scoped
         $productIds = null;                                 // loaded lazily
         $pageIds = null;
+        $lineIds = null;
 
-        $clean = function (array $list, int $depth) use (&$clean, &$count, $collectionIds, &$productIds, &$pageIds) {
+        $clean = function (array $list, int $depth) use (&$clean, &$count, $collectionIds, &$productIds, &$pageIds, &$lineIds) {
             $out = [];
             foreach ($list as $raw) {
                 if (! is_array($raw) || $count >= self::MAX_ITEMS) {
@@ -78,7 +81,7 @@ class MenuService
 
                 $item = ['id' => $this->safeId($raw['id'] ?? null), 'title' => $title, 'type' => $type];
 
-                if (in_array($type, ['collection', 'product', 'page'], true)) {
+                if (in_array($type, ['collection', 'product', 'page', 'line'], true)) {
                     $id = (int) ($raw['target_id'] ?? 0);
                     if ($type === 'product') {
                         $productIds ??= Product::pluck('id')->all();
@@ -86,8 +89,11 @@ class MenuService
                     if ($type === 'page') {
                         $pageIds ??= Page::pluck('id')->all();
                     }
+                    if ($type === 'line') {
+                        $lineIds ??= \App\Models\ProductLine::pluck('id')->all();
+                    }
                     $allowed = match ($type) {
-                        'collection' => $collectionIds, 'product' => $productIds, 'page' => $pageIds
+                        'collection' => $collectionIds, 'product' => $productIds, 'page' => $pageIds, 'line' => $lineIds
                     };
                     if (! in_array($id, $allowed, true)) {
                         continue;   // unknown or another store's record
@@ -138,7 +144,7 @@ class MenuService
         $menu = Menu::where('handle', $handle)->first();
         $items = $menu?->items ?? $this->defaults($handle);
         $l10n = app(Localization::class);
-        $ids = ['collection' => [], 'product' => [], 'page' => []];
+        $ids = ['collection' => [], 'product' => [], 'page' => [], 'line' => []];
         $walk = function ($list) use (&$walk, &$ids) {
             foreach ($list as $i) {
                 if (isset($i['target_id'], $ids[$i['type']])) {
@@ -152,8 +158,10 @@ class MenuService
         $collections = $ids['collection'] ? Collection::published()->whereIn('id', $ids['collection'])->pluck('handle', 'id') : collect();
         $products = $ids['product'] ? Product::active()->whereIn('id', $ids['product'])->pluck('handle', 'id') : collect();
         $pages = $ids['page'] ? Page::published()->whereIn('id', $ids['page'])->pluck('handle', 'id') : collect();
+        // Lines with something to buy in this market (published, not every product excluded)
+        $lines = $ids['line'] ? app(\App\Catalog\ProductLines::class)->tree(array_map('intval', $ids['line']))->pluck('handle', 'id') : collect();
 
-        $build = function ($list) use (&$build, $collections, $products, $pages, $menu, $l10n) {
+        $build = function ($list) use (&$build, $collections, $products, $pages, $lines, $menu, $l10n) {
             $out = [];
             foreach ($list as $i) {
                 $href = match ($i['type']) {
@@ -161,6 +169,8 @@ class MenuService
                     'all_products' => '/collections/all',
                     'collections' => '/collections',
                     'collection' => isset($collections[$i['target_id'] ?? 0]) ? '/collections/'.$collections[$i['target_id']] : null,
+                    'lines' => '/lines',
+                    'line' => isset($lines[$i['target_id'] ?? 0]) ? '/lines/'.$lines[$i['target_id']] : null,
                     'product' => isset($products[$i['target_id'] ?? 0]) ? '/products/'.$products[$i['target_id']] : null,
                     'page' => isset($pages[$i['target_id'] ?? 0]) ? '/pages/'.$pages[$i['target_id']] : null,
                     'search' => '/search',

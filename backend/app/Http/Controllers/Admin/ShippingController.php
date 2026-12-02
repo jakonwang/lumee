@@ -42,6 +42,10 @@ class ShippingController extends Controller
             'zones.*.rates.*.condition' => ['required', Rule::in(['none', 'subtotal', 'weight'])],
             'zones.*.rates.*.min' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'zones.*.rates.*.max' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            // Delivery promise on the product page (business days in transit, same-day dispatch cutoff)
+            'zones.*.rates.*.transit_min_days' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'zones.*.rates.*.transit_max_days' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'zones.*.rates.*.cutoff_hour' => ['nullable', 'integer', 'min:0', 'max:23'],
         ], [
             'zones.*.name.required' => __('请填写区域名称'),
             'zones.*.rates.*.name.required' => __('请填写运费名称'),
@@ -71,6 +75,9 @@ class ShippingController extends Controller
             foreach ($zone['rates'] as $j => $rate) {
                 if ($rate['condition'] !== 'none' && isset($rate['min'], $rate['max']) && (float) $rate['max'] <= (float) $rate['min']) {
                     throw ValidationException::withMessages(["zones.$i.rates.$j.max" => __('「:p0」的上限必须大于下限', ['p0' => $rate['name']])]);
+                }
+                if (isset($rate['transit_min_days'], $rate['transit_max_days']) && (int) $rate['transit_max_days'] < (int) $rate['transit_min_days']) {
+                    throw ValidationException::withMessages(["zones.$i.rates.$j.transit_max_days" => __('「:p0」的最多运输天数不能少于最少天数', ['p0' => $rate['name']])]);
                 }
             }
         }
@@ -106,6 +113,9 @@ class ShippingController extends Controller
                         'min_weight' => $bound($r['min'] ?? null, $isWeight, false),
                         'max_weight' => $bound($r['max'] ?? null, $isWeight, false),
                         'position' => $ri,
+                        'transit_min_days' => isset($r['transit_min_days']) ? (int) $r['transit_min_days'] : null,
+                        'transit_max_days' => isset($r['transit_max_days']) ? (int) $r['transit_max_days'] : null,
+                        'cutoff_hour' => isset($r['cutoff_hour']) ? (int) $r['cutoff_hour'] : null,
                     ];
                     $rate = ! empty($r['id']) && $existingRates->has($r['id'])
                         ? tap($existingRates[$r['id']])->update($rateAttrs)
@@ -141,6 +151,9 @@ class ShippingController extends Controller
                         : ($r->min_subtotal !== null || $r->max_subtotal !== null ? 'subtotal' : 'none'),
                     'min' => $r->min_weight ?? ($r->min_subtotal !== null ? Money::format($r->min_subtotal) : null),
                     'max' => $r->max_weight ?? ($r->max_subtotal !== null ? Money::format($r->max_subtotal) : null),
+                    'transit_min_days' => $r->transit_min_days,
+                    'transit_max_days' => $r->transit_max_days,
+                    'cutoff_hour' => $r->cutoff_hour,
                 ])->values(),
             ])->values(),
         ];

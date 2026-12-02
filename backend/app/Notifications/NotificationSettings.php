@@ -16,7 +16,7 @@ final class NotificationSettings
         'order_confirmation' => ['customer', '订单确认', '买家下单（银行转账）或付款成功（银行卡）后发送'],
         'payment_received' => ['customer', '收款确认', '银行转账订单被标记为已付款后发送'],
         'shipping_confirmation' => ['customer', '发货通知', '订单发货后发送，包含物流单号'],
-        'pickup_ready' => ['customer', '自提通知', '到店自提订单备好后发送（点「发货」时），包含自提地址和营业时间'],
+        'pickup_ready' => ['customer', '自提通知', '到店自提订单备好后发送（在订单页点「备好待取」时），包含自提地址和营业时间'],
         'payment_reminder' => ['customer', '未付款提醒', '买家去在线付款后没有完成，下单 1 小时后提醒一次，附「完成付款」链接（24 小时后仍未付款的订单会自动取消）'],
         'order_cancelled' => ['customer', '订单取消', '取消订单时可选择发送，包含退款说明'],
         'refund_notification' => ['customer', '退款通知', '退款时可选择发送，告知退款金额'],

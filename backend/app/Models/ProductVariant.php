@@ -6,6 +6,7 @@ use App\Support\Money;
 use App\Tenancy\BelongsToStore;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProductVariant extends Model
 {
@@ -20,10 +21,12 @@ class ProductVariant extends Model
             }
             $qty = (int) $v->inventory_quantity;
             if ($v->wasRecentlyCreated) {
-                $qty !== 0 && \App\Services\Inventory::log($v, $qty, \App\Services\Inventory::currentReason() === 'edit' ? 'created' : \App\Services\Inventory::currentReason());
+                $loc = \App\Services\Inventory::absorbDirectChange($v, 0, $qty, true);   // stock starts at the default location
+                $qty !== 0 && \App\Services\Inventory::log($v, $qty, \App\Services\Inventory::currentReason() === 'edit' ? 'created' : \App\Services\Inventory::currentReason(), null, null, $loc);
             } elseif ($v->wasChanged('inventory_quantity')) {
                 $before = (int) $v->getOriginal('inventory_quantity');
-                \App\Services\Inventory::log($v, $qty - $before, \App\Services\Inventory::currentReason());
+                $loc = \App\Services\Inventory::absorbDirectChange($v, $before, $qty, false);
+                \App\Services\Inventory::log($v, $qty - $before, \App\Services\Inventory::currentReason(), null, null, $loc);
                 rescue(fn () => app(\App\Marketing\StockAlerts::class)->restocked($v->id, $before, $qty));   // back-in-stock emails
             }
         });
@@ -31,7 +34,7 @@ class ProductVariant extends Model
 
     protected $fillable = [
         'product_id', 'image_id', 'title', 'sku', 'price', 'compare_at_price', 'cost',
-        'inventory_quantity', 'weight', 'options', 'position',
+        'inventory_quantity', 'weight', 'options', 'position', 'barcode',
     ];
 
     protected function casts(): array
@@ -49,6 +52,12 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Stock per location (the total is inventory_quantity). */
+    public function levels(): HasMany
+    {
+        return $this->hasMany(InventoryLevel::class, 'variant_id');
     }
 
     public function image(): BelongsTo

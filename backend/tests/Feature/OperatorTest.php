@@ -71,6 +71,8 @@ class OperatorTest extends TestCase
             'limits' => ['publish_per_day' => 5, 'retire_per_day' => 1, 'collect_per_day' => 5, 'seo_pages_per_day' => 3, 'lead_searches_per_day' => 1,
                 'enroll_per_day' => 30, 'campaigns_per_week' => 1, 'designs_per_week' => 1],
             'supplier_sites' => ['https://www.Supplier-Example.com/shop', 'not a domain'],
+            'permissions' => ['schedule_email_campaign' => 'auto'],   // asks for approval by default (OperatorApprovalTest)
+            'schedule' => ['hourly' => false],                        // only the daily run here (OperatorApprovalTest covers the rest)
         ], $over);
     }
 

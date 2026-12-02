@@ -75,7 +75,7 @@ class OrderEditor
                     $this->assertStock($item->variant_id, $delta, $item->title);
                 }
                 if ($item->variant_id) {
-                    Inventory::change($item->variant_id, -$delta, $delta > 0 ? 'order' : 'refund', $o->id, __('编辑订单'));
+                    Inventory::change($item->variant_id, -$delta, $delta > 0 ? 'order' : 'refund', $o->id, __('编辑订单'), $o->location_id ? (int) $o->location_id : null);
                 }
                 $log[] = $qty === 0 ? __('移除 :p0 ×:p1', ['p0' => $item->title, 'p1' => $item->quantity]) : __(':p0 数量 :p1 → :p2', ['p0' => $item->title, 'p1' => $item->quantity, 'p2' => $qty]);
                 if ($qty === 0) {
@@ -104,7 +104,7 @@ class OrderEditor
                         'preorder' => Preorders::isPreorder($v, $qty),
                     ]);
                 }
-                Inventory::change($v->id, -$qty, 'order', $o->id, __('编辑订单'));
+                Inventory::change($v->id, -$qty, 'order', $o->id, __('编辑订单'), $o->location_id ? (int) $o->location_id : null);
                 $log[] = __('添加 :p0 ×:p1', ['p0' => $v->product->title.($v->title !== 'Default' ? ' · '.$v->title : ''), 'p1' => $qty]);
             }
 

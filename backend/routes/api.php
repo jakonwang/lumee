@@ -96,6 +96,21 @@ Route::prefix('admin')->group(function () {
                 Route::put('operator', [$op, 'update'])->middleware('throttle:30,1');
                 Route::post('operator/run', [$op, 'runNow'])->middleware('throttle:6,1');
                 Route::get('operator/runs/{id}', [$op, 'showRun'])->whereNumber('id');
+                Route::get('operator/approvals', [$op, 'approvals']);
+                Route::post('operator/actions/{id}/approve', [$op, 'approve'])->whereNumber('id')->middleware('throttle:60,1');
+                Route::post('operator/actions/{id}/reject', [$op, 'reject'])->whereNumber('id')->middleware('throttle:60,1');
+                Route::post('operator/actions/{id}/undo', [$op, 'undo'])->whereNumber('id')->middleware('throttle:60,1');
+                Route::get('operator/memories', [$op, 'memories']);
+                Route::post('operator/memories', [$op, 'storeMemory'])->middleware('throttle:60,1');
+                Route::put('operator/memories/{id}', [$op, 'updateMemory'])->whereNumber('id')->middleware('throttle:60,1');
+                Route::delete('operator/memories/{id}', [$op, 'destroyMemory'])->whereNumber('id');
+                Route::get('operator/tasks', [$op, 'tasks']);
+                Route::patch('operator/tasks/{id}', [$op, 'updateTask'])->whereNumber('id')->middleware('throttle:60,1');
+                $chat = \App\Http\Controllers\Admin\OperatorChatController::class;
+                Route::get('operator/chats', [$chat, 'index']);
+                Route::post('operator/chats', [$chat, 'store'])->middleware('throttle:20,1');
+                Route::get('operator/chats/{id}', [$chat, 'show'])->whereNumber('id');
+                Route::post('operator/chats/{id}/messages', [$chat, 'message'])->whereNumber('id')->middleware('throttle:20,1');
             });
 
             Route::middleware('billing.open')->group(function () {
@@ -195,9 +210,33 @@ Route::prefix('admin')->group(function () {
                 Route::post('gift-cards/{id}/resend', [$gc, 'resend'])->whereNumber('id')->middleware('throttle:email-resend');
                 Route::get('products/{product}/inventory', [\App\Http\Controllers\Admin\InventoryController::class, 'history']);
                 Route::post('products/{product}/inventory', [\App\Http\Controllers\Admin\InventoryController::class, 'adjust']);
+                Route::get('inventory/{variant}/levels', [\App\Http\Controllers\Admin\InventoryController::class, 'levels'])->whereNumber('variant');
+                Route::patch('inventory/{variant}/levels', [\App\Http\Controllers\Admin\InventoryController::class, 'updateLevels'])->whereNumber('variant');
+                // Locations (门店与仓库) and stock transfers (库存调拨)
+                $lc = \App\Http\Controllers\Admin\LocationController::class;
+                Route::post('locations/reorder', [$lc, 'reorder']);
+                Route::put('locations/locator', [$lc, 'updateLocator']);   // store locator / pickup display settings
+                Route::get('locations/{location}/stock', [$lc, 'stock'])->whereNumber('location');
+                Route::apiResource('locations', $lc);
+                $st = \App\Http\Controllers\Admin\StockTransferController::class;
+                Route::get('transfers', [$st, 'index']);
+                Route::post('transfers', [$st, 'store']);
+                Route::get('transfers/{transfer}', [$st, 'show'])->whereNumber('transfer');
+                Route::post('transfers/{transfer}/ship', [$st, 'ship'])->whereNumber('transfer');
+                Route::post('transfers/{transfer}/receive', [$st, 'receive'])->whereNumber('transfer');
+                Route::post('transfers/{transfer}/cancel', [$st, 'cancel'])->whereNumber('transfer');
                 Route::post('products/{product}/files', [\App\Http\Controllers\Admin\ProductFileController::class, 'store'])->middleware('throttle:30,1');
                 Route::delete('products/{product}/files/{id}', [\App\Http\Controllers\Admin\ProductFileController::class, 'destroy'])->whereNumber('id');
                 Route::apiResource('collections', CollectionController::class);
+                // Product lines / brands / series (产品线 / 品牌)
+                Route::post('product-lines/{product_line}/products', [\App\Http\Controllers\Admin\ProductLineController::class, 'assign'])->whereNumber('product_line');
+                Route::apiResource('product-lines', \App\Http\Controllers\Admin\ProductLineController::class);
+                // Spec attribute library (规格参数) and product videos
+                Route::post('product-attributes/reorder', [\App\Http\Controllers\Admin\ProductAttributeController::class, 'reorder']);
+                Route::apiResource('product-attributes', \App\Http\Controllers\Admin\ProductAttributeController::class);
+                Route::post('uploads/videos', [\App\Http\Controllers\Admin\ProductAttributeController::class, 'video'])->middleware('throttle:uploads');
+                Route::patch('products/{product}/files/{id}', [\App\Http\Controllers\Admin\ProductFileController::class, 'update'])->whereNumber('id');
+                Route::post('products/{product}/specs/extract', [\App\Http\Controllers\Admin\ProductAttributeController::class, 'extract'])->middleware('throttle:20,1');
                 Route::post('uploads/images', ImageUploadController::class)->middleware('throttle:uploads');
                 Route::get('reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index']);
                 Route::post('reviews/bulk', [\App\Http\Controllers\Admin\ReviewController::class, 'bulk']);
@@ -205,10 +244,18 @@ Route::prefix('admin')->group(function () {
                 Route::put('reviews/settings', [\App\Http\Controllers\Admin\ReviewController::class, 'settings']);
                 Route::patch('reviews/{id}', [\App\Http\Controllers\Admin\ReviewController::class, 'update'])->whereNumber('id');
                 Route::delete('reviews/{id}', [\App\Http\Controllers\Admin\ReviewController::class, 'destroy'])->whereNumber('id');
+                // Product Q&A (商品问答)
+                $pq = \App\Http\Controllers\Admin\ProductQuestionController::class;
+                Route::get('product-questions', [$pq, 'index']);
+                Route::post('product-questions/bulk', [$pq, 'bulk']);
+                Route::post('product-questions/{id}/draft', [$pq, 'draft'])->whereNumber('id')->middleware('throttle:20,1');
+                Route::patch('product-questions/{id}', [$pq, 'update'])->whereNumber('id');
+                Route::delete('product-questions/{id}', [$pq, 'destroy'])->whereNumber('id');
             });
             // Collection list is also needed by the theme editor and menu editor
             Route::middleware('perm:products,online_store,marketing')->group(function () {
                 Route::get('collections-list', [CollectionController::class, 'index']);
+                Route::get('product-lines-list', [\App\Http\Controllers\Admin\ProductLineController::class, 'index']);   // theme editor / menus pickers
                 Route::post('uploads/media', MediaUploadController::class)->middleware('throttle:media');
             });
 
@@ -330,6 +377,26 @@ Route::prefix('admin')->group(function () {
                 Route::get('themes/{id}/export', [\App\Http\Controllers\Admin\ThemeLibraryController::class, 'export'])->whereNumber('id');
             });
 
+            Route::middleware('perm:pos')->group(function () {   // 门店 POS: in-store register, shifts, receipts
+                $pos = \App\Http\Controllers\Admin\PosController::class;
+                Route::get('pos/bootstrap', [$pos, 'bootstrap']);
+                Route::get('pos/customers', [$pos, 'customers']);
+                Route::post('pos/quote', [$pos, 'quote'])->middleware('throttle:240,1');
+                Route::get('pos/orders', [$pos, 'orders']);
+                Route::post('pos/orders', [$pos, 'sell'])->middleware('throttle:120,1');
+                Route::post('pos/orders/{order}/refund', [$pos, 'refund'])->middleware('throttle:refunds');
+                Route::get('pos/orders/{order}/receipt', [$pos, 'receipt']);
+                Route::post('pos/orders/{order}/email-receipt', [$pos, 'emailReceipt'])->middleware('throttle:email-resend');
+                Route::post('pos/shifts/open', [$pos, 'openShift']);
+                Route::post('pos/shifts/close', [$pos, 'closeShift']);
+                Route::get('pos/shifts', [$pos, 'shifts']);
+                Route::get('pos/shifts/{shift}', [$pos, 'shift'])->whereNumber('shift');
+                Route::get('pos/registers', [$pos, 'registers']);
+                Route::post('pos/registers', [$pos, 'storeRegister']);
+                Route::patch('pos/registers/{register}', [$pos, 'updateRegister'])->whereNumber('register');
+                Route::delete('pos/registers/{register}', [$pos, 'destroyRegister'])->whereNumber('register');
+            });
+
             Route::middleware('perm:orders')->group(function () {
                 Route::get('orders', [OrderController::class, 'index']);
                 Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:imports');
@@ -345,6 +412,9 @@ Route::prefix('admin')->group(function () {
                 Route::get('orders/{order}', [OrderController::class, 'show']);
                 Route::post('orders/{order}/mark-paid', [OrderController::class, 'markPaid']);
                 Route::post('orders/{order}/fulfill', [OrderController::class, 'fulfill']);
+                Route::patch('orders/{order}/location', [OrderController::class, 'changeLocation']);   // ship-from-store: move the reservation
+                Route::post('orders/{order}/pickup-ready', [OrderController::class, 'pickupReady']);   // 到店自提: ready (emails the customer)
+                Route::post('orders/{order}/pickup-done', [OrderController::class, 'pickupDone']);     // 到店自提: handed over = fulfilled
                 Route::put('orders/{order}/tracking', [OrderController::class, 'updateTracking']);
                 Route::post('orders/{order}/tracking/refresh', [OrderController::class, 'refreshTracking'])->middleware('throttle:30,1');
                 Route::post('orders/{order}/refunds', [OrderController::class, 'refund'])->middleware('throttle:refunds');
@@ -541,6 +611,7 @@ Route::prefix('v1')->middleware(['api.token', 'throttle:api-token'])->group(func
         Route::delete('products/{product}', [ProductController::class, 'destroy']);
     });
     Route::middleware('api.scope:write_inventory')->post('inventory/adjust', [\App\Http\Controllers\Api\InventoryController::class, 'adjust']);
+    Route::middleware('api.scope:read_inventory')->get('locations', [\App\Http\Controllers\Api\InventoryController::class, 'locations']);   // write_inventory implies it
 
     Route::middleware('api.scope:read_orders')->group(function () {
         Route::get('orders', [OrderController::class, 'index']);

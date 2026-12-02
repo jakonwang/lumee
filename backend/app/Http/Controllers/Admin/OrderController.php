@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
-    private const DETAIL = ['items', 'notifications', 'events.user:id,name', 'refunds.user:id,name'];
+    private const DETAIL = ['items', 'location:id,name,code,type', 'notifications', 'events.user:id,name', 'refunds.user:id,name'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -78,6 +78,11 @@ class OrderController extends Controller
             ->when($status === 'cancelled', fn ($q) => $q->whereNotNull('cancelled_at'))
             ->when($status === 'refunded', fn ($q) => $q->whereIn('financial_status', ['partially_refunded', 'refunded']))
             ->when($request->query('customer_id'), fn ($q, $id) => $q->where('customer_id', (int) $id))
+            ->when(in_array($request->query('channel'), Order::CHANNELS, true), fn ($q) => $q->where('channel', $request->query('channel')))
+            ->when($request->query('location_id'), fn ($q, $id) => $q->where('location_id', (int) $id))
+            // Pickup queue: ?pickup_status=ready (or preparing / picked_up; "open" = not yet collected)
+            ->when(in_array($request->query('pickup_status'), Order::PICKUP_STATUSES, true), fn ($q) => $q->whereNull('cancelled_at')->where('pickup_status', $request->query('pickup_status')))
+            ->when($request->query('pickup_status') === 'open', fn ($q) => $q->whereNull('cancelled_at')->whereIn('pickup_status', ['preparing', 'ready']))
             ->when($request->query('from'), fn ($q, $d) => $q->where('created_at', '>=', \Carbon\Carbon::parse($d)->startOfDay()))
             ->when($request->query('to'), fn ($q, $d) => $q->where('created_at', '<=', \Carbon\Carbon::parse($d)->endOfDay()))
             ->when($request->query('q'), function ($q, $term) {
@@ -128,6 +133,7 @@ class OrderController extends Controller
             'tracking_number' => $data['tracking_number'] ?? null,
             'fulfillment_status' => 'fulfilled',
             'fulfilled_at' => now(),
+            ...($order->isPickup() ? ['pickup_status' => 'picked_up', 'picked_up_at' => now(), 'picked_up_by' => $request->user()?->name] : []),
         ]);
         $order->log('fulfilled', __('订单已发货').($order->tracking_number ? __('：').trim($order->tracking_company.' '.$order->tracking_number) : ''));
         app(\App\Shipping\PackageTracking::class)->register($order);
@@ -243,6 +249,105 @@ class OrderController extends Controller
         $editor->balanceReceived($order);
 
         return $this->detail($order);
+    }
+
+    /**
+     * Change where an unshipped order is fulfilled from (ship-from-store): the reserved stock moves from the old
+     * location to the new one (two "transfer" adjustments per line). Pickup orders stay at their pickup shop.
+     */
+    public function changeLocation(Request $request, Order $order): OrderResource
+    {
+        $data = $request->validate([
+            'location_id' => ['required', 'integer', Rule::exists('locations', 'id')->where('store_id', $order->store_id)->where('active', true)],
+            'force' => ['sometimes', 'boolean'],
+        ]);
+        if ($order->isCancelled() || $order->fulfillment_status === 'fulfilled') {
+            throw ValidationException::withMessages(['location_id' => __('已发货或已取消的订单不能更改发货地点')]);
+        }
+        if ($order->isPickup()) {
+            throw ValidationException::withMessages(['location_id' => __('自提订单在自提门店出货，不能更改发货地点')]);
+        }
+        $to = (int) $data['location_id'];
+        $from = (int) ($order->location_id ?: \App\Inventory\Locations::defaultId((int) $order->store_id));
+        if ($to === $from) {
+            return $this->detail($order);
+        }
+        $lines = [];
+        foreach ($order->items()->whereNotNull('variant_id')->get() as $i) {
+            $qty = (int) $i->quantity - (int) $i->refunded_quantity;
+            if ($qty > 0) {
+                $lines[(int) $i->variant_id] = ['qty' => ($lines[(int) $i->variant_id]['qty'] ?? 0) + $qty, 'sku' => $i->sku ?: $i->title];
+            }
+        }
+        $levels = \App\Models\InventoryLevel::where('location_id', $to)->whereIn('variant_id', array_keys($lines))->pluck('available', 'variant_id');
+        $short = collect($lines)->filter(fn ($l, $v) => (int) ($levels[$v] ?? 0) < $l['qty'])->pluck('sku');
+        if ($short->isNotEmpty() && ! ($data['force'] ?? false)) {
+            throw ValidationException::withMessages(['location_id' => __('新地点库存不足：:p0', ['p0' => $short->implode('、')])]);
+        }
+        $toName = \App\Models\Location::whereKey($to)->value('name');
+        $fromName = \App\Models\Location::whereKey($from)->value('name');
+        $note = __('订单改由 :p0 发货', ['p0' => $toName]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($order, $lines, $from, $to, $note) {
+            foreach ($lines as $variantId => $l) {
+                \App\Services\Inventory::change($variantId, $l['qty'], 'transfer', $order->id, $note, $from);
+                \App\Services\Inventory::change($variantId, -$l['qty'], 'transfer', $order->id, $note, $to);
+            }
+            $order->forceFill(['location_id' => $to])->save();
+        });
+        $order->log('location', __('发货地点由 :p0 改为 :p1', ['p0' => $fromName, 'p1' => $toName]));
+
+        return $this->detail($order);
+    }
+
+    /** 到店自提: the order is packed and waiting at the shop; tells the customer (the pickup_ready email). */
+    public function pickupReady(Request $request, Order $order): OrderResource
+    {
+        $data = $request->validate(['notify' => ['sometimes', 'boolean']]);
+        $this->assertPickup($order);
+        if ($order->pickup_status === 'picked_up' || $order->fulfillment_status === 'fulfilled') {
+            throw ValidationException::withMessages(['order' => __('该订单已取货')]);
+        }
+        $order->forceFill(['pickup_status' => 'ready', 'pickup_ready_at' => now()])->save();
+        $order->log('pickup_ready', __('已备好，等待顾客到店取货'));
+        if ($data['notify'] ?? true) {
+            app(OrderNotifier::class)->pickupReady($order);
+        }
+
+        return $this->detail($order);
+    }
+
+    /** 到店自提: handed over at the counter. The order is fulfilled, and who handed it over is kept. */
+    public function pickupDone(Request $request, Order $order): OrderResource
+    {
+        $this->assertPickup($order);
+        if ($order->pickup_status === 'picked_up' || $order->fulfillment_status === 'fulfilled') {
+            throw ValidationException::withMessages(['order' => __('该订单已取货')]);
+        }
+        if ($order->risk_hold) {
+            throw ValidationException::withMessages(['order' => __('这是高风险订单，已暂停发货。请先核实订单，确认没有问题后再发货。')]);
+        }
+        $staff = $request->user()?->name;
+        $order->forceFill([
+            'pickup_status' => 'picked_up', 'picked_up_at' => now(), 'picked_up_by' => $staff ? mb_substr($staff, 0, 80) : null,
+            'fulfillment_status' => 'fulfilled', 'fulfilled_at' => now(),
+        ])->save();
+        $order->log('fulfilled', __('顾客已到店取货').($staff ? __('（经手：:p0）', ['p0' => $staff]) : ''));
+        app(\App\Webhooks\Webhooks::class)->orderEvent($order, 'orders/fulfilled');
+
+        return $this->detail($order);
+    }
+
+    private function assertPickup(Order $order): void
+    {
+        if (! $order->isPickup()) {
+            throw ValidationException::withMessages(['order' => __('这不是到店自提订单')]);
+        }
+        if ($order->isCancelled()) {
+            throw ValidationException::withMessages(['order' => __('订单已取消')]);
+        }
+        if (! $order->isPaid()) {
+            throw ValidationException::withMessages(['order' => __('订单还没有付款')]);
+        }
     }
 
     private function detail(Order $order): OrderResource

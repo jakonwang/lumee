@@ -51,7 +51,26 @@ $grid = [
     'columns' => ['type' => 'select', 'label' => '每行几个（电脑）', 'options' => ['3' => '3 个', '4' => '4 个', '5' => '5 个'], 'default' => '4'],
     'mobile_columns' => ['type' => 'select', 'label' => '每行几个（手机）', 'options' => ['1' => '1 个', '2' => '2 个'], 'default' => '2'],
 ];
-$everywhere = ['home', 'page', 'product', 'collection', 'cart'];
+$everywhere = ['home', 'page', 'product', 'collection', 'line', 'cart'];
+$stats = [];
+foreach ([1, 2, 3, 4] as $n) {
+    $stats += [
+        "stat{$n}_value" => ['type' => 'text', 'label' => "数字 {$n}（例如 120+、50k）", 'max' => 16, 'default' => [1 => '120+', 2 => '50k', 3 => '4.9', 4 => '30'][$n]],
+        "stat{$n}_label" => ['type' => 'text', 'label' => "数字 {$n} · 说明", 'max' => 60, 'default' => [1 => 'Countries shipped to', 2 => 'Happy customers', 3 => 'Average rating', 4 => 'Day returns'][$n]],
+    ];
+}
+$press = [];
+foreach (range(1, 6) as $n) {
+    $press += [
+        "logo{$n}" => ['type' => 'image', 'label' => "媒体 {$n} · Logo"],
+        "name{$n}" => ['type' => 'text', 'label' => "媒体 {$n} · 名称（没有 Logo 时显示文字）", 'max' => 40, 'default' => ''],
+        "link{$n}" => ['type' => 'url', 'label' => "媒体 {$n} · 报道链接（可选）", 'default' => ''],
+    ];
+}
+$showcase = [];
+foreach (range(1, 8) as $n) {
+    $showcase["line_{$n}"] = ['type' => 'line', 'label' => $n === 1 ? '产品线 1（都不选则显示全部产品线 / 品牌）' : "产品线 {$n}"];
+}
 
 return [
     'sections' => [
@@ -150,10 +169,22 @@ return [
                 'show_perks' => ['type' => 'checkbox', 'label' => '显示购买保障', 'default' => true],
             ],
         ],
+        'product_specs' => [
+            'label' => '规格参数（卖点、参数表、材质、认证、资料下载）', 'on' => ['product'], 'max_per_page' => 1,
+            'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Details & specifications'],
+                'show_highlights' => ['type' => 'checkbox', 'label' => '显示卖点', 'default' => true],
+                'show_materials' => ['type' => 'checkbox', 'label' => '显示材质和保养', 'default' => true],
+                'show_certifications' => ['type' => 'checkbox', 'label' => '显示认证标志', 'default' => true],
+                'show_downloads' => ['type' => 'checkbox', 'label' => '显示资料下载', 'default' => true],
+                'show_compare' => ['type' => 'checkbox', 'label' => '显示“加入对比”', 'default' => true],
+            ],
+        ],
         'shipping_eta' => [
             'label' => '预计送达', 'on' => ['product'], 'max_per_page' => 1,
             'fields' => [
-                'processing' => ['type' => 'range', 'label' => '备货天数', 'min' => 0, 'max' => 10, 'step' => 1, 'unit' => '天', 'default' => 1],
+                'per_country' => ['type' => 'checkbox', 'label' => '按买家所在国家计算（用「设置 → 运费」里的运输天数和截单时间）', 'default' => true],
+                'processing' => ['type' => 'range', 'label' => '备货天数（没有国家设置时用）', 'min' => 0, 'max' => 10, 'step' => 1, 'unit' => '天', 'default' => 1],
                 'transit_min' => ['type' => 'range', 'label' => '运输最少天数', 'min' => 1, 'max' => 40, 'step' => 1, 'unit' => '天', 'default' => 5],
                 'transit_max' => ['type' => 'range', 'label' => '运输最多天数', 'min' => 1, 'max' => 60, 'step' => 1, 'unit' => '天', 'default' => 10],
                 'note' => ['type' => 'text', 'label' => '补充说明（可选）', 'max' => 120, 'default' => ''],
@@ -162,6 +193,15 @@ return [
         'product_reviews' => [
             'label' => '商品评价', 'on' => ['product'], 'max_per_page' => 1,
             'fields' => [],
+        ],
+        'product_qa' => [
+            'label' => '商品问答', 'on' => ['product'], 'max_per_page' => 1,
+            'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Questions & answers'],
+                'limit' => ['type' => 'range', 'label' => '先显示几条', 'min' => 2, 'max' => 20, 'step' => 1, 'default' => 5],
+                'show_form' => ['type' => 'checkbox', 'label' => '显示提问表单', 'default' => true],
+                'show_search' => ['type' => 'checkbox', 'label' => '显示搜索框（问答多于 5 条时）', 'default' => true],
+            ],
         ],
         'frequently_bought' => [
             'label' => '搭配购买', 'on' => ['product'], 'max_per_page' => 1,
@@ -185,6 +225,87 @@ return [
             ],
         ],
 
+        // ── Brand story & trust (premium home pages) ──
+        'brand_story' => [
+            'label' => '品牌故事（大图 + 创始人寄语 + 签名）', 'on' => ['home', 'page', 'line'],
+            'fields' => [
+                'image' => ['type' => 'image', 'label' => '大图（工坊、创始人或产品场景）'],
+                'image_position' => ['type' => 'select', 'label' => '图片位置', 'options' => ['left' => '左边', 'right' => '右边', 'full' => '通栏背景'], 'default' => 'left'],
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Our story'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 120, 'default' => 'Made with intention, worn for a lifetime'],
+                'text' => ['type' => 'textarea', 'label' => '品牌故事（空一行分段）', 'max' => 1500, 'default' => "We started in a small studio with one belief: beautiful things should be made honestly and built to last.\n\nEvery piece is designed in-house, made in small batches and checked by hand before it reaches you."],
+                'signature' => ['type' => 'text', 'label' => '签名（例如创始人名字）', 'max' => 60, 'default' => ''],
+                'signature_title' => ['type' => 'text', 'label' => '签名下方的头衔', 'max' => 80, 'default' => 'Founder'],
+                'button_label' => ['type' => 'text', 'label' => '按钮文字（可选）', 'max' => 40, 'default' => ''],
+                'button_link' => ['type' => 'url', 'label' => '按钮链接', 'default' => '/pages/about'],
+                'tone' => ['type' => 'select', 'label' => '背景', 'options' => ['plain' => '页面背景', 'muted' => '浅色底', 'dark' => '深色底'], 'default' => 'muted'],
+            ],
+        ],
+        'stats_band' => [
+            'label' => '数字背书（国家数、客户数、评分…）', 'on' => $everywhere,
+            'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => ''],
+                ...$stats,
+                'auto' => ['type' => 'checkbox', 'label' => '用店铺真实数据替换前三个数字（销往国家数、客户数、平均评分）', 'default' => false],
+                'tone' => ['type' => 'select', 'label' => '背景', 'options' => ['plain' => '页面背景', 'muted' => '浅色底', 'dark' => '深色底'], 'default' => 'plain'],
+            ],
+        ],
+        'certifications_bar' => [
+            'label' => '认证标志条', 'on' => $everywhere,
+            'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => 'Certified quality'],
+                'source' => ['type' => 'select', 'label' => '显示哪些认证', 'options' => ['products' => '在售商品上填写的全部认证', 'manual' => '只显示下面填写的', 'both' => '两者都显示'], 'default' => 'products'],
+                'manual' => ['type' => 'textarea', 'label' => '手动填写的认证（每行一个，例如 ISO 9001、SGS Tested）', 'max' => 400, 'default' => ''],
+                'note' => ['type' => 'text', 'label' => '补充说明（可选）', 'max' => 160, 'default' => ''],
+            ],
+        ],
+        'press_logos' => [
+            'label' => '媒体报道 Logo 墙', 'on' => $everywhere,
+            'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => 'As seen in'],
+                'quote' => ['type' => 'text', 'label' => '引用一句报道（可选）', 'max' => 200, 'default' => ''],
+                'quote_source' => ['type' => 'text', 'label' => '引用出处', 'max' => 60, 'default' => ''],
+                ...$press,
+                'grayscale' => ['type' => 'checkbox', 'label' => 'Logo 显示为灰色（悬停变彩色）', 'default' => true],
+            ],
+        ],
+
+        // ── Product lines / brands ──
+        'line_showcase' => [
+            'label' => '产品线 / 品牌展示', 'on' => ['home', 'page', 'product', 'collection'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Our lines'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Shop by line'],
+                'style' => ['type' => 'select', 'label' => '样式', 'options' => ['cards' => '大图卡片', 'logos' => '品牌 Logo 墙'], 'default' => 'cards'],
+                ...$showcase,
+                'columns' => ['type' => 'select', 'label' => '每行几个（电脑）', 'options' => ['2' => '2 个', '3' => '3 个', '4' => '4 个'], 'default' => '3'],
+                'show_tagline' => ['type' => 'checkbox', 'label' => '显示一句话介绍', 'default' => true],
+                'show_count' => ['type' => 'checkbox', 'label' => '显示商品数量', 'default' => true],
+            ],
+        ],
+        'line_hero' => [
+            'label' => '产品线横幅（图片、Logo、故事、卖点）', 'on' => ['line'], 'max_per_page' => 1,
+            'fields' => [
+                'height' => ['type' => 'select', 'label' => '横幅高度', 'options' => ['small' => '小', 'medium' => '中', 'large' => '大'], 'default' => 'medium'],
+                'overlay' => ['type' => 'range', 'label' => '图片遮罩', 'min' => 0, 'max' => 70, 'step' => 5, 'unit' => '%', 'default' => 35],
+                'show_story' => ['type' => 'checkbox', 'label' => '显示品牌故事', 'default' => true],
+                'show_highlights' => ['type' => 'checkbox', 'label' => '显示卖点', 'default' => true],
+                'show_series' => ['type' => 'checkbox', 'label' => '显示子系列入口', 'default' => true],
+            ],
+        ],
+
+        // ── Physical stores (门店地图) ──
+        'store_locator' => [
+            'label' => '门店地图（营业时间、地址、导航）', 'on' => ['home', 'page', 'product', 'collection', 'line'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Visit us'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Our stores'],
+                'text' => ['type' => 'text', 'label' => '说明（可选）', 'max' => 200, 'default' => ''],
+                'limit' => ['type' => 'select', 'label' => '最多显示几家', 'options' => ['2' => '2 家', '3' => '3 家', '4' => '4 家', '6' => '6 家'], 'default' => '3'],
+                'show_map' => ['type' => 'checkbox', 'label' => '显示地图（OpenStreetMap，无需密钥）', 'default' => true],
+            ],
+        ],
+
         // ── Collection page ──
         'collection_banner' => [
             'label' => '分类标题和介绍', 'on' => ['collection'], 'max_per_page' => 1,
@@ -195,7 +316,7 @@ return [
             ],
         ],
         'collection_grid' => [
-            'label' => '商品列表（筛选、排序、分页）', 'on' => ['collection'], 'max_per_page' => 1,
+            'label' => '商品列表（筛选、排序、分页）', 'on' => ['collection', 'line'], 'max_per_page' => 1,
             'fields' => [
                 ...$grid,
                 'show_sort' => ['type' => 'checkbox', 'label' => '显示排序', 'default' => true],
@@ -219,14 +340,15 @@ return [
 
     // Where each of the theme's own blocks can go (blocks without an entry: home and campaign pages)
     'placement' => [
-        'hero' => ['home', 'page'], 'collection_list' => ['home', 'page', 'collection'], 'featured_products' => $everywhere,
+        'hero' => ['home', 'page'], 'collection_list' => ['home', 'page', 'collection', 'line'], 'featured_products' => $everywhere,
         'image_text' => $everywhere, 'rich_text' => $everywhere, 'newsletter' => $everywhere, 'features' => $everywhere,
         'faq' => $everywhere, 'video' => ['home', 'page', 'product', 'collection'], 'testimonials' => $everywhere,
     ],
 
     'templates' => [
-        'product' => ['label' => '商品页', 'fixed' => 'main_product', 'default' => ['main_product', 'product_reviews', 'frequently_bought', 'related_products', 'recently_viewed']],
+        'product' => ['label' => '商品页', 'fixed' => 'main_product', 'default' => ['main_product', 'shipping_eta', 'product_specs', 'product_reviews', 'product_qa', 'frequently_bought', 'related_products', 'recently_viewed']],
         'collection' => ['label' => '分类页', 'fixed' => 'collection_grid', 'default' => ['collection_banner', 'collection_grid']],
+        'line' => ['label' => '产品线页', 'fixed' => 'collection_grid', 'default' => ['line_hero', 'collection_grid']],
         'cart' => ['label' => '购物车', 'fixed' => 'cart_main', 'default' => ['cart_main', 'cart_upsell']],
         'page' => ['label' => '活动页', 'default' => ['hero', 'featured_products']],
     ],

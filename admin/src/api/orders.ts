@@ -58,6 +58,16 @@ export interface Order {
   po_number?: string | null
   company?: { id: number; name: string } | null
   source?: string
+  channel?: OrderChannel
+  tenders?: { method: 'cash' | 'card' | 'other'; amount: string; reference: string | null; change: string }[] | null
+  location?: { id: number; name: string; code: string; type?: 'store' | 'warehouse' | 'popup' } | null
+  location_id?: number | null
+  is_pickup?: boolean
+  /** 到店自提: null (not pickup) | preparing | ready | picked_up */
+  pickup_status?: PickupStatus | null
+  pickup_ready_at?: string | null
+  picked_up_at?: string | null
+  picked_up_by?: string | null
   taxes_included: boolean
   tax_lines: { name: string; rate: number; amount: number }[]
   total: string
@@ -89,7 +99,7 @@ export interface Order {
   payment_gateway: string
   payment_reference: string | null
   shipping_address: Record<string, string | null>
-  shipping_method: { name: string; type?: 'shipping' | 'pickup' | 'digital'; pickup?: { name: string; address: string; hours?: string | null; instructions?: string | null } } | null
+  shipping_method: { name: string; type?: 'shipping' | 'pickup' | 'digital'; pickup?: { location_id?: number; name: string; address: string; hours?: string | null; instructions?: string | null; phone?: string | null } } | null
   downloads?: { filename: string; url: string; left: number; downloads: number; expires_at: string | null; usable: boolean }[]
   tracking_company: string | null
   tracking_number: string | null
@@ -147,6 +157,12 @@ export const notificationStatus: Record<OrderNotification['status'], { label: st
   skipped: { label: t('已跳过'), type: 'default' },
 }
 
+/** Sales channel (where the sale happened): online shop, in-store POS, B2B, open API, subscription renewals. */
+export type OrderChannel = 'online' | 'pos' | 'b2b' | 'api' | 'subscription'
+export const channelLabel: Record<OrderChannel, string> = {
+  online: t('在线商店'), pos: t('门店 POS'), b2b: t('B2B 批发'), api: t('API'), subscription: t('订阅'),
+}
+
 export const financialLabel: Record<FinancialStatus, { label: string; type: TagType }> = {
   pending: { label: t('待付款'), type: 'warning' },
   paid: { label: t('已付款'), type: 'success' },
@@ -180,6 +196,14 @@ export const gatewayLabel: Record<string, string> = {
   manual: t('银行转账'),
   cod: t('货到付款'),
   test: t('测试支付'),
+}
+
+export type PickupStatus = 'preparing' | 'ready' | 'picked_up'
+
+export const pickupLabel: Record<PickupStatus, { label: string; type: 'default' | 'success' | 'warning' }> = {
+  preparing: { label: t('自提 · 备货中'), type: 'warning' },
+  ready: { label: t('自提 · 待取货'), type: 'success' },
+  picked_up: { label: t('自提 · 已取货'), type: 'default' },
 }
 
 export function formatDate(iso: string | null): string {

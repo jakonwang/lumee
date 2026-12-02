@@ -111,12 +111,15 @@
                                             $order->isCancelled() => [__('Cancelled'), true],
                                             $order->financial_status === 'refunded' => [__('Refunded'), true],
                                             $order->financial_status === 'pending' => [__('Awaiting payment'), false],
+                                            ($order->channel ?? null) === 'pos' => [__('Purchased in store'), false],
+                                            $order->pickup_status === 'picked_up' => [__('Picked up'), false],
+                                            $order->pickup_status === 'ready' => [__('Ready for pickup'), false],
                                             $order->fulfillment_status === 'fulfilled' => [__('Shipped'), false],
                                             default => [__('Processing'), false],
                                         };
                                     @endphp
                                     <tr>
-                                        <td><a href="/orders/{{ $order->token }}">{{ $order->name() }}</a><div class="muted" style="font-size:12px;">{{ trans_choice(':count item|:count items', $order->items->sum('quantity')) }}</div></td>
+                                        <td><a href="/orders/{{ $order->token }}">{{ $order->name() }}</a><div class="muted" style="font-size:12px;">{{ trans_choice(':count item|:count items', $order->items->sum('quantity')) }}@if (($order->channel ?? null) === 'pos') · {{ __('In store') }}@if ($order->location) · {{ $order->location->name }}@endif @elseif ($order->pickup_status) · {{ __('Pickup') }}@endif</div></td>
                                         <td class="hide-sm">{{ $order->created_at->locale(app()->getLocale())->isoFormat('LL') }}</td>
                                         <td><span class="pill {{ $status[1] ? 'muted' : '' }}">{{ $status[0] }}</span></td>
                                         <td style="text-align: end" class="money">{{ \App\Support\Money::display($order->total - $order->refunded_total, $order->currency) }}</td>

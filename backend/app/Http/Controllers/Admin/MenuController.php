@@ -19,6 +19,9 @@ class MenuController extends Controller
         return response()->json([
             'data' => collect(Menu::HANDLES)->keys()->map(fn ($h) => $this->present($this->menus->get($h)))->values(),
             'types' => \App\Support\Tr::map(MenuService::TYPES),
+            'lines' => \App\Models\ProductLine::orderBy('position')->orderBy('title')->get(['id', 'title', 'published'])->map(fn ($l) => [
+                'id' => $l->id, 'title' => $l->title.($l->published ? '' : __('（未发布）')),
+            ]),
             'pages' => \App\Models\Page::orderBy('title')->get(['id', 'title', 'published'])->map(fn ($p) => [
                 'id' => $p->id, 'title' => $p->title.($p->published ? '' : __('（未发布）')),
             ]),
@@ -43,17 +46,19 @@ class MenuController extends Controller
         $collections = Collection::pluck('title', 'id');
         $products = Product::pluck('title', 'id');
         $pages = \App\Models\Page::pluck('title', 'id');
+        $lines = \App\Models\ProductLine::pluck('title', 'id');
 
-        $label = function (array $items) use (&$label, $collections, $products, $pages) {
-            return array_map(function ($i) use (&$label, $collections, $products, $pages) {
+        $label = function (array $items) use (&$label, $collections, $products, $pages, $lines) {
+            return array_map(function ($i) use (&$label, $collections, $products, $pages, $lines) {
                 $i['target_label'] = match ($i['type']) {
                     'collection' => $collections[$i['target_id']] ?? null,
                     'product' => $products[$i['target_id']] ?? null,
                     'page' => $pages[$i['target_id']] ?? null,
+                    'line' => $lines[$i['target_id']] ?? null,
                     default => null,
                 };
                 // Target deleted since the menu was saved — the storefront hides it; the editor flags it
-                $i['broken'] = in_array($i['type'], ['collection', 'product', 'page'], true) && $i['target_label'] === null;
+                $i['broken'] = in_array($i['type'], ['collection', 'product', 'page', 'line'], true) && $i['target_label'] === null;
                 $i['children'] = $label($i['children'] ?? []);
 
                 return $i;

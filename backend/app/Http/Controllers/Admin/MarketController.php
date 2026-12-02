@@ -57,6 +57,7 @@ class MarketController extends Controller
             'installments.months' => ['nullable', 'integer', Rule::in(\App\Payments\Installments::MONTHS)],
             'installments.min' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'installments.interest_free' => ['sometimes', 'boolean'],
+            'delivery.processing_days' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:30'],
         ]);
         $settings = (array) ($market->settings ?? []);
         $settings['duties'] = ['mode' => $data['duties']['mode'], 'rate' => (float) ($data['duties']['rate'] ?? 0), 'threshold' => Money::toMinor($data['duties']['threshold'] ?? 0)];
@@ -67,6 +68,9 @@ class MarketController extends Controller
             $i = $data['installments'];
             $settings['installments'] = ['enabled' => (bool) ($i['enabled'] ?? false), 'months' => (int) ($i['months'] ?? 12),
                 'min' => Money::toMinor($i['min'] ?? 0), 'interest_free' => (bool) ($i['interest_free'] ?? true)];
+        }
+        if (array_key_exists('delivery', $data)) {
+            $settings['delivery'] = ['processing_days' => isset($data['delivery']['processing_days']) ? (int) $data['delivery']['processing_days'] : null];
         }
         $market->forceFill(['settings' => $settings])->save();
 
@@ -341,6 +345,8 @@ class MarketController extends Controller
                     ->map(fn ($def, $key) => ['key' => $key, 'name' => $def[0], 'enabled' => in_array($key, $on, true)])->values();
             })(),
             'fixed_prices' => MarketPrice::where('market_id', $m->id)->count(),
+            // Where its web orders ship from, in routing order (edited under 商品 › 门店与仓库)
+            'fulfils_from' => \App\Inventory\Locations::forMarket($m, $store->id)->map(fn ($l) => ['id' => $l->id, 'name' => $l->name, 'code' => $l->code, 'country' => $l->country])->values(),
         ];
     }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { listCollections } from '@/api/collections'
+import { listProductLines, lineOptions as toLineOptions } from '@/api/productLines'
 import { NInput, NSelect, NSlider, NInputNumber, NSwitch, NColorPicker, NButton, NSpin, NDatePicker, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import type { Field } from '@/api/theme'
@@ -20,6 +21,16 @@ onMounted(async () => {
   if (props.field.type === 'collection') {
     collectionOptions.value = (await listCollections()).map((c) => ({ value: c.id, label: c.title }))
   }
+})
+
+// "line" fields pick one of the store's product lines / brands
+const lineOptions = ref<{ value: number; label: string }[]>([])
+const lineId = computed({
+  get: () => (typeof value.value === 'number' ? value.value : null),
+  set: (v: number | null) => { value.value = v },
+})
+onMounted(async () => {
+  if (props.field.type === 'line') lineOptions.value = toLineOptions(await listProductLines())
 })
 
 // "product" fields: search the store's products by title
@@ -107,6 +118,10 @@ async function onFile(e: Event) {
     <NSelect v-else-if="field.type === 'collection'" v-model:value="collectionId" :options="collectionOptions"
       clearable filterable :placeholder="t('不选')" />
     <p v-if="field.type === 'collection' && !collectionOptions.length" class="hint-empty">{{ t('还没有分类，先在「商品 → 商品分类」中创建') }}</p>
+
+    <NSelect v-else-if="field.type === 'line'" v-model:value="lineId" :options="lineOptions"
+      clearable filterable :placeholder="t('不选')" />
+    <p v-if="field.type === 'line' && !lineOptions.length" class="hint-empty">{{ t('还没有产品线，先在「商品 → 产品线 / 品牌」中创建') }}</p>
 
     <NSelect v-else-if="field.type === 'product'" v-model:value="productId" :options="productOptions" :loading="productLoading"
       clearable filterable remote :placeholder="t('搜索商品')" @search="searchProducts" />

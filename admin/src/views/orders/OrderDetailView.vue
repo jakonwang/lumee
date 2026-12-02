@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  NCard, NTag, NButton, NSpace, NModal, NForm, NFormItem, NInput, NSkeleton, NIcon, NDropdown, NCheckbox, NAlert,
+  NCard, NTag, NButton, NSpace, NModal, NForm, NFormItem, NInput, NSkeleton, NIcon, NDropdown, NCheckbox, NAlert, NSelect,
   useMessage, useDialog,
 } from 'naive-ui'
 import RefundModal from '@/components/orders/RefundModal.vue'
@@ -11,8 +11,9 @@ import EditOrderModal from '@/components/orders/EditOrderModal.vue'
 import { ArrowBackOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import {
-  type Order, financialLabel, fulfillmentLabel, trackingStatus, gatewayLabel, formatDate, notificationLabel, notificationStatus,
+  type Order, financialLabel, fulfillmentLabel, trackingStatus, gatewayLabel, formatDate, notificationLabel, notificationStatus, pickupLabel,
 } from '@/api/orders'
+import { listLocations, type StoreLocation } from '@/api/locations'
 import { t } from '@/i18n'
 import { printOrder } from '@/utils/printOrder'
 import { useAuth } from '@/stores/auth'
@@ -52,6 +53,70 @@ function onMore(key: string) {
 }
 
 const addr = computed(() => order.value?.shipping_address ?? {})
+
+// ---- 到店自提: ready (emails the customer) → picked up (fulfilled) ----
+const isPickup = computed(() => !!order.value && (order.value.is_pickup || order.value.shipping_method?.type === 'pickup'))
+const paid = computed(() => !!order.value && ['paid', 'partially_refunded'].includes(order.value.financial_status))
+function pickupReady() {
+  dialog.info({
+    title: t('订单已备好，等待取货？'),
+    content: t('会给 {0} 发送「可以到店取货」邮件。', [order.value!.email || t('买家')]),
+    positiveText: t('通知买家'),
+    negativeText: t('取消'),
+    onPositiveClick: () => act('pickup-ready', { notify: true }, t('已通知买家到店取货')),
+  })
+}
+function pickupDone() {
+  dialog.success({
+    title: t('确认顾客已取货？'),
+    content: t('订单会标记为已完成，并记录经手人。'),
+    positiveText: t('已取货'),
+    negativeText: t('取消'),
+    onPositiveClick: () => act('pickup-done', {}, t('已标记为已取货')),
+  })
+}
+
+// ---- Ship from store: change where an unshipped order is fulfilled from (moves the reserved stock) ----
+const locations = ref<StoreLocation[]>([])
+const changingLocation = ref(false)
+const locationOptions = computed(() => locations.value.filter((l) => l.active).map((l) => ({
+  label: `${l.name} · ${l.code}`, value: l.id,
+})))
+async function startChangeLocation() {
+  changingLocation.value = true
+  if (!locations.value.length) {
+    try {
+      locations.value = (await listLocations()).data
+    } catch (e) {
+      message.error(errorMessage(e))
+    }
+  }
+}
+async function changeLocation(id: number, force = false) {
+  if (!order.value || id === order.value.location_id) {
+    changingLocation.value = false
+    return
+  }
+  busy.value = true
+  try {
+    const { data } = await http.patch(`/orders/${order.value.id}/location`, { location_id: id, force })
+    order.value = data.data
+    changingLocation.value = false
+    message.success(t('发货地点已更改，预留库存已转移'))
+  } catch (e) {
+    const msg = errorMessage(e)
+    if (!force && msg.startsWith(t('新地点库存不足'))) {
+      dialog.warning({
+        title: t('新地点库存不足'), content: `${msg}。${t('仍然改由这里发货？库存会变成负数。')}`,
+        positiveText: t('仍然更改'), negativeText: t('取消'), onPositiveClick: () => changeLocation(id, true),
+      })
+    } else {
+      message.error(msg)
+    }
+  } finally {
+    busy.value = false
+  }
+}
 
 async function load() {
   const { data } = await http.get(`/orders/${route.params.id}`)
@@ -197,12 +262,19 @@ onMounted(load)
         <NTag :type="financialLabel[order.financial_status].type" :bordered="false">{{ financialLabel[order.financial_status].label }}</NTag>
         <NTag v-if="cancelled" :bordered="false">{{ t('已取消') }}</NTag>
         <NTag v-else :type="fulfillmentLabel[order.fulfillment_status].type" :bordered="false">{{ fulfillmentLabel[order.fulfillment_status].label }}</NTag>
+        <NTag v-if="order.pickup_status && !cancelled" :type="pickupLabel[order.pickup_status].type" :bordered="false">{{ pickupLabel[order.pickup_status].label }}</NTag>
         <span class="date">{{ formatDate(order.created_at) }}</span>
         <NSpace style="margin-left: auto">
           <NButton v-if="canRefund" :disabled="busy" @click="showRefund = true">{{ t('退款') }}</NButton>
           <NButton v-if="order.financial_status === 'pending' && !cancelled" :loading="busy" @click="confirmPaid">{{ t('标记为已付款') }}</NButton>
-          <NButton v-if="order.fulfillment_status === 'unfulfilled' && !cancelled" type="primary"
-            :disabled="!['paid', 'partially_refunded'].includes(order.financial_status)" @click="openFulfill()">{{ t('发货') }}</NButton>
+          <template v-if="isPickup">
+            <NButton v-if="order.fulfillment_status === 'unfulfilled' && !cancelled && order.pickup_status !== 'ready'" type="primary"
+              :disabled="!paid" :loading="busy" @click="pickupReady">{{ t('备好待取') }}</NButton>
+            <NButton v-if="order.fulfillment_status === 'unfulfilled' && !cancelled" :type="order.pickup_status === 'ready' ? 'primary' : 'default'"
+              :disabled="!paid" :loading="busy" @click="pickupDone">{{ t('顾客已取货') }}</NButton>
+          </template>
+          <NButton v-else-if="order.fulfillment_status === 'unfulfilled' && !cancelled" type="primary"
+            :disabled="!paid" @click="openFulfill()">{{ t('发货') }}</NButton>
           <NDropdown trigger="click" :options="moreOptions" @select="onMore">
             <NButton>{{ t('更多') }}</NButton>
           </NDropdown>
@@ -355,11 +427,33 @@ onMounted(load)
               <NButton v-if="order.client_ip" size="tiny" quaternary @click="blockBuyer('ip', order.client_ip)">{{ t('拉黑 IP') }}</NButton>
             </div>
           </NCard>
+          <NCard v-if="order.location && !isPickup" :title="t('发货地点')" size="small">
+            <template v-if="!changingLocation">
+              <div class="loc-row">
+                <div class="strong">{{ order.location.name }} <span class="muted">· {{ order.location.code }}</span></div>
+                <NButton v-if="order.fulfillment_status === 'unfulfilled' && !cancelled" size="tiny" quaternary @click="startChangeLocation">{{ t('更改') }}</NButton>
+              </div>
+              <p class="muted" style="margin: 6px 0 0">{{ order.location.type === 'store' ? t('门店发货：库存从这家门店扣减。') : t('按市场和库存自动分配，库存从这里扣减，退款和取消时退回这里。') }}</p>
+            </template>
+            <template v-else>
+              <NSelect :value="order.location.id" :options="locationOptions" :loading="!locations.length" size="small" filterable
+                @update:value="(v: number) => changeLocation(v)" />
+              <p class="muted" style="margin: 6px 0 0">{{ t('改由其他仓库或门店发货，预留的库存会一起转移。') }}</p>
+              <NButton size="tiny" quaternary style="margin-top: 4px" @click="changingLocation = false">{{ t('取消') }}</NButton>
+            </template>
+          </NCard>
           <NCard v-if="order.shipping_method?.pickup" :title="t('到店自提')" size="small">
             <div class="strong">{{ order.shipping_method.pickup.name }}</div>
             <div class="muted">{{ order.shipping_method.pickup.address }}</div>
             <div v-if="order.shipping_method.pickup.hours" class="muted">{{ order.shipping_method.pickup.hours }}</div>
-            <p class="muted" style="margin: 6px 0 0">{{ t('买家来取货后，点「发货」标记为已完成（不需要填物流单号）。') }}</p>
+            <div v-if="order.shipping_method.pickup.phone" class="muted">{{ order.shipping_method.pickup.phone }}</div>
+            <ol class="pk-steps">
+              <li :class="{ done: true }">{{ t('已下单') }}<span class="muted"> · {{ formatDate(order.created_at) }}</span></li>
+              <li :class="{ done: !!order.pickup_status }">{{ t('备货中') }}</li>
+              <li :class="{ done: order.pickup_status === 'ready' || order.pickup_status === 'picked_up' }">{{ t('待取货') }}<span v-if="order.pickup_ready_at" class="muted"> · {{ formatDate(order.pickup_ready_at) }}</span></li>
+              <li :class="{ done: order.pickup_status === 'picked_up' }">{{ t('已取货') }}<span v-if="order.picked_up_at" class="muted"> · {{ formatDate(order.picked_up_at) }}{{ order.picked_up_by ? ` · ${order.picked_up_by}` : '' }}</span></li>
+            </ol>
+            <p class="muted" style="margin: 6px 0 0">{{ t('备好后点「备好待取」通知买家；买家来取货后点「顾客已取货」，订单即完成（不需要物流单号）。') }}</p>
           </NCard>
           <NCard v-if="order.downloads?.length" :title="t('数字商品下载')" size="small">
             <div v-for="d in order.downloads" :key="d.url" class="dl">
@@ -423,6 +517,12 @@ onMounted(load)
 </template>
 
 <style scoped>
+.loc-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pk-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.pk-steps li { position: relative; padding-left: 18px; color: var(--ink-muted, #888); }
+.pk-steps li::before { content: ''; position: absolute; left: 0; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #cfd8d3; background: #fff; }
+.pk-steps li.done { color: inherit; }
+.pk-steps li.done::before { background: var(--primary, #16A34A); border-color: var(--primary, #16A34A); }
 .back { margin-bottom: 12px; color: var(--ink-muted); }
 .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
 .head .page-title { margin: 0 6px 0 0; }
