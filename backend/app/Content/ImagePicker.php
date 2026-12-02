@@ -30,9 +30,22 @@ class ImagePicker
     public function pick(Store $store, array $urls, string $title): array
     {
         $urls = array_values(array_slice($urls, 0, self::MAX_LOOK));
-        $n = count($urls);
+        if (count($urls) < 2) {
+            return ['order' => range(0, max(0, count($urls) - 1)), 'drop' => [], 'main_why' => ''];
+        }
+        // Supplier CDNs (alicdn…) refuse Claude's servers: we download and shrink each photo and send its pixels.
+        // A photo that won't download is left where it is, after the ones Claude saw.
+        $shown = [];   // position Claude sees => index in $urls
+        $pictures = [];
+        foreach ($urls as $i => $url) {
+            if ($p = $this->picture($url)) {
+                $shown[] = $i;
+                $pictures[] = $p;
+            }
+        }
+        $n = count($pictures);
         if ($n < 2) {
-            return ['order' => range(0, max(0, $n - 1)), 'drop' => [], 'main_why' => ''];
+            throw new RuntimeException('图片下载不下来，没法看图');
         }
 
         $prompt = <<<TXT
@@ -64,9 +77,52 @@ class ImagePicker
             ],
         ];
 
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000, array_map([self::class, 'thumb'], $urls));
+        $r = self::normalize(app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000, $pictures), $n);
 
-        return self::normalize($r, $n);
+        // Back to indexes into $urls; photos Claude didn't see stay, after the kept ones
+        $order = array_map(fn ($i) => $shown[$i], $r['order']);
+        foreach (array_keys($urls) as $i) {
+            if (! in_array($i, $shown, true)) {
+                $order[] = $i;
+            }
+        }
+
+        return ['order' => $order, 'drop' => array_map(fn ($d) => ['index' => $shown[$d['index']], 'why' => $d['why']], $r['drop']), 'main_why' => $r['main_why']];
+    }
+
+    /** A photo as a small JPEG (longest side 768 px) for Claude; null when it can't be downloaded or read */
+    private function picture(string $url): ?array
+    {
+        try {
+            $bytes = null;
+            foreach (array_unique([self::thumb($url), $url]) as $try) {
+                try {
+                    $bytes = app(\App\Services\ImageFetcher::class)->download($try)[0];
+                    break;
+                } catch (RuntimeException) {
+                    // the CDN has no smaller copy: the original
+                }
+            }
+            $src = $bytes !== null ? @imagecreatefromstring($bytes) : false;
+            if (! $src) {
+                return null;
+            }
+            $w = imagesx($src);
+            $h = imagesy($src);
+            $scale = min(1, 768 / max($w, $h));
+            $dst = imagecreatetruecolor(max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale)));
+            imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
+            ob_start();
+            imagejpeg($dst, null, 82);
+            $jpeg = (string) ob_get_clean();
+            imagedestroy($src);
+            imagedestroy($dst);
+
+            return ['media_type' => 'image/jpeg', 'data' => base64_encode($jpeg)];
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** The AI answer → valid 0-based indexes: main first, every photo either kept or dropped, never fewer than 1 kept */

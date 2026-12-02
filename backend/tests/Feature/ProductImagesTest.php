@@ -58,6 +58,37 @@ class ProductImagesTest extends TestCase
         $this->assertSame('https://cbu01.alicdn.com/img/a.jpg_400x400.jpg', ImagePicker::thumb('https://cbu01.alicdn.com/img/a.jpg'));
     }
 
+    public function test_photos_are_downloaded_and_sent_as_pixels_and_unreadable_ones_stay(): void
+    {
+        $im = imagecreatetruecolor(1200, 900);
+        ob_start();
+        imagepng($im);
+        $png = (string) ob_get_clean();
+        $this->mock(\App\Services\ImageFetcher::class, fn ($m) => $m->shouldReceive('download')->andReturnUsing(function (string $url) use ($png) {
+            if (str_contains($url, 'broken')) {
+                throw new \RuntimeException('HTTP 404');
+            }
+
+            return [$png, [1200, 900, 'mime' => 'image/png'], 'png'];
+        }));
+        $sent = null;
+        $this->mock(\App\LeadFinder\LeadAi::class, function ($m) use (&$sent) {
+            $m->shouldReceive('json')->once()->andReturnUsing(function ($s, $p, $schema, $e, $t, array $images) use (&$sent) {
+                $sent = $images;
+
+                // Claude saw 3 photos (a, c, d): main = d, drop c
+                return ['main' => 3, 'order' => [3, 1], 'drop' => [['image' => 2, 'why' => '有水印']], 'main_why' => '白底'];
+            });
+        });
+
+        $r = app(ImagePicker::class)->pick($this->store(), ['https://img.test/a.jpg', 'https://img.test/broken.jpg', 'https://img.test/c.jpg', 'https://img.test/d.jpg'], 'Hoops');
+        $this->assertCount(3, $sent);
+        $this->assertSame('image/jpeg', $sent[0]['media_type']);
+        $this->assertLessThanOrEqual(768, getimagesizefromstring(base64_decode($sent[0]['data']))[0]);   // shrunk
+        $this->assertSame([3, 0, 1], $r['order']);   // d, a, then the photo Claude couldn't see
+        $this->assertSame([2], array_column($r['drop'], 'index'));
+    }
+
     public function test_collected_photos_are_picked_but_colour_photos_are_kept(): void
     {
         $store = $this->store();

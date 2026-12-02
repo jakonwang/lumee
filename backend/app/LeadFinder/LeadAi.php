@@ -169,7 +169,8 @@ class LeadAi
 
     /**
      * Structured (JSON schema) answer from Claude with the store's key; also used by product collection.
-     * $images: public image URLs Claude looks at, shown before the prompt as "Image 1", "Image 2"…
+     * $images: pictures Claude looks at, shown before the prompt as "Image 1", "Image 2"…: a public URL, or
+     * ['media_type' => 'image/jpeg', 'data' => base64] for pictures Claude's servers can't download themselves.
      */
     public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = []): array
     {
@@ -184,7 +185,9 @@ class LeadAi
             $content = [];
             foreach (array_values($images) as $i => $url) {
                 $content[] = ['type' => 'text', 'text' => 'Image '.($i + 1).':'];
-                $content[] = ['type' => 'image', 'source' => ['type' => 'url', 'url' => $url]];
+                $content[] = ['type' => 'image', 'source' => is_array($url)
+                    ? ['type' => 'base64', 'media_type' => $url['media_type'], 'data' => $url['data']]
+                    : ['type' => 'url', 'url' => $url]];
             }
             $content[] = ['type' => 'text', 'text' => $prompt];
         }

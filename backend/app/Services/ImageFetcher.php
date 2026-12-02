@@ -31,6 +31,27 @@ class ImageFetcher
     /** @throws RuntimeException with a merchant-readable message */
     public function fetch(string $url): ProductImage
     {
+        [$bytes, $info, $ext] = $this->download($url);
+
+        $disk = config('lumee.media_disk');
+        $store = app(\App\Tenancy\CurrentStore::class)->getOrFail();
+        $path = "stores/{$store->id}/products/".Str::uuid().".{$ext}";
+        Storage::disk($disk)->put($path, $bytes, ['visibility' => 'public']);
+
+        return ProductImage::create([
+            'disk' => $disk, 'path' => $path, 'width' => $info[0], 'height' => $info[1], 'size' => strlen($bytes),
+        ]);
+    }
+
+    /**
+     * The image's bytes, with the same checks (public hosts only, no redirects, ≤ 10 MB, a real image).
+     *
+     * @return array{0: string, 1: array, 2: string} bytes, getimagesize() info, file extension
+     *
+     * @throws RuntimeException
+     */
+    public function download(string $url): array
+    {
         $parts = parse_url($url);
         $scheme = strtolower($parts['scheme'] ?? '');
         $host = strtolower($parts['host'] ?? '');
@@ -77,13 +98,6 @@ class ImageFetcher
             default => throw new RuntimeException(__('链接内容不是 JPG/PNG/WebP/GIF 图片')),
         };
 
-        $disk = config('lumee.media_disk');
-        $store = app(\App\Tenancy\CurrentStore::class)->getOrFail();
-        $path = "stores/{$store->id}/products/".Str::uuid().".{$ext}";
-        Storage::disk($disk)->put($path, $bytes, ['visibility' => 'public']);
-
-        return ProductImage::create([
-            'disk' => $disk, 'path' => $path, 'width' => $info[0], 'height' => $info[1], 'size' => strlen($bytes),
-        ]);
+        return [$bytes, $info, $ext];
     }
 }
