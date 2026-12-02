@@ -4075,5 +4075,16 @@
   "从基础版式添加": "Add a base layout",
   "行业模板库": "Industry templates",
   "珠宝、服装、美妆、家居、数码、食品、宠物等 {0} 个行业的现成设计，用你的商品先预览再使用": "Ready-made designs for {0} industries — jewelry, fashion, beauty, home, electronics, food, pets and more. Preview with your products before using one.",
-  "去挑选": "Browse"
+  "去挑选": "Browse",
+  "上线自检": "Launch check",
+  "可以接单，还有 {0} 项建议": "Ready to take orders · {0} suggestion(s)",
+  "有 {0} 项必须处理，否则无法自动接单和发货": "{0} issue(s) must be fixed before the store can take and ship orders on its own",
+  "必须处理": "Must fix",
+  "去处理 ›": "Fix ›",
+  "AI 档位": "AI level",
+  "品质优先": "Best quality",
+  "省钱": "Economy",
+  "每小时巡检、对话、线索打分和前台导购用更便宜的模型（约省一半）；每日计划、每周复盘和对外文案仍用最强模型。": "Hourly checks, chat, lead scoring and the shopping assistant use a cheaper model (about half the cost); daily plans, weekly reviews and customer-facing copy keep the strongest model.",
+  "所有 AI 工作都用最强模型。": "All AI work uses the strongest model.",
+  "没有异常的小时不会调用 AI。": "Hours with nothing unusual never call the AI."
 }

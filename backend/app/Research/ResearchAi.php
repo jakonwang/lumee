@@ -57,7 +57,7 @@ class ResearchAi
                 'risks' => ['type' => 'array', 'items' => ['type' => 'string']], 'season' => ['type' => 'string'],
                 'source_keywords_zh' => ['type' => 'string'], 'source_keywords_en' => ['type' => 'string'],
             ]];
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 3000);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 3000, [], null, 'research');
         $r['fit_score'] = max(0, min(100, (int) $r['fit_score']));
         $r['currency'] = $m['currency'];
 

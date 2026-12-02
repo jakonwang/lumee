@@ -317,7 +317,7 @@ class MarketFit
                     'tags' => ['type' => 'array', 'items' => ['type' => 'string']]],
             ]]],
         ];
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000, [], \App\Ai\AiModels::for($store, 'routine'), 'market_fit');
 
         return self::parseJudgement($r, $markets);
     }

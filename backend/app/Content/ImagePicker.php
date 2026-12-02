@@ -78,7 +78,7 @@ class ImagePicker
             ],
         ];
 
-        $r = self::normalize(app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000, $pictures), $n);
+        $r = self::normalize(app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000, $pictures, null, 'image_picker'), $n);
 
         // Back to indexes into $urls; photos Claude didn't see stay, after the kept ones
         $order = array_map(fn ($i) => $shown[$i], $r['order']);

@@ -60,7 +60,7 @@ class ContentAi
         $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['title', 'description_html', 'seo_title', 'seo_description', 'notes'],
             'properties' => ['title' => ['type' => 'string'], 'description_html' => ['type' => 'string'], 'seo_title' => ['type' => 'string'],
                 'seo_description' => ['type' => 'string'], 'notes' => ['type' => 'array', 'items' => ['type' => 'string']]]];
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 5000);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 5000, [], null, 'content');
 
         return [
             'title' => trim((string) $r['title']),
@@ -116,7 +116,7 @@ class ContentAi
                 'materials' => ['type' => 'string'], 'care' => ['type' => 'string'],
                 'certifications' => ['type' => 'array', 'items' => ['type' => 'string']],
             ]];
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000, [], null, 'content');
 
         // Keep only values that fit their attribute (unknown ids, wrong types and options are dropped)
         $byId = $attrs->keyBy('id');
@@ -167,7 +167,7 @@ class ContentAi
         TXT;
         $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['answer', 'confident', 'notes'],
             'properties' => ['answer' => ['type' => 'string'], 'confident' => ['type' => 'boolean'], 'notes' => ['type' => 'array', 'items' => ['type' => 'string']]]];
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 1500);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 1500, [], null, 'content');
 
         return [
             'answer' => mb_substr(trim(strip_tags((string) ($r['answer'] ?? ''))), 0, 3000),

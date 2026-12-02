@@ -9,7 +9,7 @@ export type Mode = 'auto' | 'approve' | 'off'
 export type Kind = 'hourly' | 'daily' | 'weekly' | 'chat'
 export interface Settings {
   enabled: boolean; run_hour: number; goals: string; areas: Record<string, boolean>; limits: Record<string, number>
-  supplier_sites: string[]; web_research: boolean; max_usd_per_run: number; max_usd_per_month: number
+  supplier_sites: string[]; web_research: boolean; max_usd_per_run: number; max_usd_per_month: number; ai_model: 'quality' | 'economy'
   permissions: Record<string, Mode>; approval_expires_hours: number
   schedule: { hourly: boolean; daily_hour: number; weekly_day: number; weekly_hour: number }
 }

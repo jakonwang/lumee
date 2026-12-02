@@ -57,7 +57,8 @@ class OperatorSettings
         'supplier_sites' => [],          // domains it may collect products from (wholesale suppliers you work with)
         'web_research' => true,          // may search the web for trends
         'max_usd_per_run' => 2.0,        // the manager's own AI spend per run; it stops when reached
-        'max_usd_per_month' => 40.0,     // all runs this month together
+        'max_usd_per_month' => 40.0,     // all AI this month together: the manager's runs and every other AI feature
+        'ai_model' => 'quality',         // quality = Claude Opus for everything; economy = routine work on Claude Sonnet (App\Ai\AiModels)
         'approval_expires_hours' => 48,  // requests nobody approved are dropped after this
     ];
 
@@ -106,6 +107,7 @@ class OperatorSettings
         $next['run_hour'] = $next['schedule']['daily_hour'];
         $next['max_usd_per_month'] = round(max(0, (float) $next['max_usd_per_month']), 2);
         $next['approval_expires_hours'] = max(1, (int) $next['approval_expires_hours']);
+        $next['ai_model'] = in_array($next['ai_model'], \App\Ai\AiModels::LEVELS, true) ? $next['ai_model'] : 'quality';
 
         $settings = $store->settings ?? [];
         $settings['operator'] = $next;

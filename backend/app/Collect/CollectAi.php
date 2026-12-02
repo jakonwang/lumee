@@ -77,7 +77,7 @@ class CollectAi
             ],
         ];
 
-        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 4000);
+        $r = app(LeadAi::class)->json($store, $prompt, $schema, 'medium', 4000, [], null, 'collect');
 
         return $this->apply($d, $r);
     }

@@ -191,7 +191,7 @@ class Creators
             $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['subject', 'message', 'message_zh'],
                 'properties' => ['subject' => ['type' => 'string'], 'message' => ['type' => 'string'], 'message_zh' => ['type' => 'string']]];
             try {
-                $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000);
+                $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 2000, [], \App\Ai\AiModels::for($store, 'routine'), 'creators');
 
                 return ['subject' => (string) $r['subject'], 'message' => (string) $r['message'], 'message_zh' => (string) $r['message_zh'], 'code' => $code, 'ai' => true];
             } catch (RuntimeException $e) {

@@ -43,8 +43,6 @@ class Operator
     /** kind => [max turns, share of max_usd_per_run] */
     public const MODES = ['hourly' => [8, 0.25], 'daily' => [self::MAX_TURNS, 1.0], 'weekly' => [20, 1.0], 'chat' => [12, 0.5]];
 
-    /** USD per million tokens (Claude Opus 5.5) and per web search */
-    private const PRICE = ['input' => 4.0, 'output' => 20.0, 'cache_read' => 0.20, 'cache_write' => 5.0, 'search' => 0.01];
 
     /** @var Closure(Store, array): array|null  test seam: replaces the API call, returns the normalized response */
     private ?Closure $sender = null;
@@ -64,6 +62,13 @@ class Operator
         $kind = isset(self::MODES[$run->kind ?? '']) ? $run->kind : 'daily';
         [$maxTurns, $share] = self::MODES[$kind];
         $run->forceFill(['status' => 'running', 'started_at' => now(), 'error' => null])->save();
+
+        // A quiet hour costs nothing: the hourly check only asks the AI when there is an exception it hasn't seen yet
+        if ($kind === 'hourly' && ($quiet = $this->quietHour($store, $settings, $run))) {
+            $run->forceFill(['status' => 'done', 'finished_at' => now(), 'summary' => $quiet])->save();
+
+            return $run;
+        }
         $tools = new Tools($store, $run, $settings);
 
         $definitions = $tools->definitions();
@@ -87,6 +92,11 @@ class Operator
         } catch (Throwable $e) {
             $e instanceof RuntimeException || report($e);
             $run->forceFill(['status' => 'failed', 'finished_at' => now(), 'error' => Str::limit($e->getMessage(), 480)])->save();
+            // Only a person can fix these: tell the owner (once a day) instead of failing silently every hour
+            if (preg_match('/Key 无效|余额不足|消费上限|无权使用模型|Workspace|预算已用完/u', $e->getMessage())) {
+                \App\Ops\OpsAlerts::send($store, 'operator:'.md5($e->getMessage()),
+                    \App\Ops\OpsAlerts::inOwnerLocale($store, fn () => __('AI 店长停止工作了')), [$e->getMessage()]);
+            }
         }
 
         return $run;
@@ -107,6 +117,7 @@ class Operator
         $tools ??= new Tools($store, $run, $settings);
         $system ??= $this->system($store);
         $monthBudget = (float) $settings['max_usd_per_month'];
+        $model = \App\Ai\AiModels::forRun($store, $run->kind);
         $startCost = (float) $run->cost_usd;
         $startTurns = (int) $run->turns;
         $text = null;
@@ -121,8 +132,8 @@ class Operator
                 $note = '本月 AI 预算已用完，提前结束';
                 break;
             }
-            $r = $this->send($store, ['system' => $system, 'tools' => $definitions, 'messages' => $messages]);
-            $this->count($run, $r['usage']);
+            $r = $this->send($store, ['model' => $model, 'system' => $system, 'tools' => $definitions, 'messages' => $messages]);
+            $this->count($run, $r['usage'], $model);
             $run->forceFill(['turns' => $startTurns + $turn])->save();
             $messages[] = ['role' => 'assistant', 'content' => $r['content']];
             $said = trim(implode("\n\n", array_column(array_filter($r['blocks'], fn ($b) => $b['type'] === 'text'), 'text')));
@@ -163,12 +174,37 @@ class Operator
         return ['text' => $text, 'messages' => $messages, 'note' => $note];
     }
 
-    /** The manager's own AI spend this month (store time zone), all runs */
+    /** The store's AI spend this month (store time zone): every manager run plus every other AI feature */
     public static function monthSpent(Store $store): float
     {
         $from = CarbonImmutable::now($store->timezone ?: 'UTC')->startOfMonth()->utc();
 
-        return (float) OperatorRun::withoutGlobalScope('store')->where('store_id', $store->id)->where('created_at', '>=', $from)->sum('cost_usd');
+        return (float) OperatorRun::withoutGlobalScope('store')->where('store_id', $store->id)->where('created_at', '>=', $from)->sum('cost_usd')
+            + \App\Ai\AiModels::spentSince($store, $from);
+    }
+
+    /**
+     * Hourly check: null when there are exceptions the AI hasn't been shown yet (it should look), else the run's summary.
+     * Exceptions are orders that are risky or shipping late and in-store pickups left waiting; the same set it already
+     * reported on in the last 24 hours is not sent again.
+     */
+    private function quietHour(Store $store, array $settings, OperatorRun $run): ?string
+    {
+        $orders = rescue(fn () => Toolkit\Orders::buckets($store, (int) ($settings['limits']['ship_sla_days'] ?? 3), 200), null, false);
+        $signals = array_filter([
+            'risky' => $orders ? array_column($orders['risky'], 'order_id') : [],
+            'delayed' => $orders ? array_column($orders['delayed'], 'order_id') : [],
+            'stale_pickups' => (int) rescue(fn () => (new Tools($store, $run, $settings))->pickupQueue(24)['stale_total'], 0, false),
+        ]);
+        if (! $signals) {
+            return '没有发现异常，本次没有调用 AI。';
+        }
+        $fingerprint = md5(json_encode($signals));
+        $run->forceFill(['signals' => $fingerprint])->save();
+        $seen = OperatorRun::where('id', '<', $run->id)->where('kind', 'hourly')->where('status', 'done')->where('signals', $fingerprint)
+            ->where('created_at', '>=', now()->subDay())->exists();
+
+        return $seen ? '异常和之前检查时一样，已经处理或报告过，本次没有调用 AI。' : null;
     }
 
     // ---- the API call ----
@@ -182,7 +218,7 @@ class Operator
         $key = LeadSettings::anthropicKey($store) ?? throw new RuntimeException('还没有配置 AI（Claude API Key）');
         $workspace = LeadSettings::anthropicWorkspace($store);
         $client = new Client(apiKey: $key, requestOptions: $workspace ? ['extraHeaders' => ['anthropic-workspace-id' => $workspace]] : null);
-        $args = ['model' => LeadAi::MODEL, 'maxTokens' => 16000, 'system' => $p['system'], 'tools' => $p['tools'], 'messages' => $p['messages'],
+        $args = ['model' => $p['model'] ?? \App\Ai\AiModels::OPUS, 'maxTokens' => 16000, 'system' => $p['system'], 'tools' => $p['tools'], 'messages' => $p['messages'],
             'outputConfig' => ['effort' => 'medium'], 'cacheControl' => ['type' => 'ephemeral']];
 
         try {
@@ -227,11 +263,9 @@ class Operator
         ]];
     }
 
-    private function count(OperatorRun $run, array $u): void
+    private function count(OperatorRun $run, array $u, string $model): void
     {
-        $cost = (($u['input'] ?? 0) * self::PRICE['input'] + ($u['output'] ?? 0) * self::PRICE['output']
-            + ($u['cache_read'] ?? 0) * self::PRICE['cache_read'] + ($u['cache_write'] ?? 0) * self::PRICE['cache_write']) / 1_000_000
-            + ($u['search'] ?? 0) * self::PRICE['search'];
+        $cost = \App\Ai\AiModels::cost($model, $u);
         $run->forceFill([
             'input_tokens' => $run->input_tokens + ($u['input'] ?? 0) + ($u['cache_read'] ?? 0) + ($u['cache_write'] ?? 0),
             'output_tokens' => $run->output_tokens + ($u['output'] ?? 0),

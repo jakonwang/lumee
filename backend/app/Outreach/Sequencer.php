@@ -294,7 +294,7 @@ class Sequencer
             'type' => 'object', 'additionalProperties' => false, 'required' => ['subject', 'body'], 'properties' => ['subject' => ['type' => 'string'], 'body' => ['type' => 'string']],
         ]]]];
         try {
-            $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000);
+            $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000, [], null, 'outreach');
         } catch (Throwable $ex) {
             report($ex);
 

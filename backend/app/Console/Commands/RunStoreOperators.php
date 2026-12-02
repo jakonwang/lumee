@@ -50,17 +50,24 @@ class RunStoreOperators extends Command
         return self::SUCCESS;
     }
 
+    /** A failed daily plan or weekly review (AI busy, network, a crash) is tried again the next hour, this many times in all */
+    public const ATTEMPTS = 3;
+
     /** weekly, then daily, then hourly; null when nothing is due */
     public function due(Store $store, array $schedule, CarbonImmutable $now): ?string
     {
         $isWeeklyDay = $now->dayOfWeekIso === (int) $schedule['weekly_day'];
-        $scheduled = fn (string $kind) => $this->runs($store)->where('trigger', 'schedule')->where('kind', $kind);
+        // Still to do in this period: no run that worked (or is under way), and attempts left
+        $owed = function (string $kind, CarbonImmutable $since) use ($store) {
+            $runs = $this->runs($store)->where('trigger', 'schedule')->where('kind', $kind)->where('created_at', '>=', $since->utc());
 
-        if ($isWeeklyDay && $now->hour >= (int) $schedule['weekly_hour']
-            && ! $scheduled('weekly')->where('created_at', '>=', $now->startOfWeek()->utc())->exists()) {
+            return ! (clone $runs)->where('status', '!=', 'failed')->exists() && (clone $runs)->count() < self::ATTEMPTS;
+        };
+
+        if ($isWeeklyDay && $now->hour >= (int) $schedule['weekly_hour'] && $owed('weekly', $now->startOfWeek())) {
             return 'weekly';
         }
-        if ($now->hour >= (int) $schedule['daily_hour'] && ! $scheduled('daily')->where('created_at', '>=', $now->startOfDay()->utc())->exists()) {
+        if ($now->hour >= (int) $schedule['daily_hour'] && $owed('daily', $now->startOfDay())) {
             return 'daily';
         }
         $runHour = $now->hour === (int) $schedule['daily_hour'] || ($isWeeklyDay && $now->hour === (int) $schedule['weekly_hour']);

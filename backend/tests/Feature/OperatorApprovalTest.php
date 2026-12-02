@@ -266,15 +266,39 @@ class OperatorApprovalTest extends TestCase
         $store = $this->store();
         OperatorSettings::save($store, ['max_usd_per_run' => 2, 'max_usd_per_month' => 5]);
         $calls = [];
-        $run = OperatorRun::create(['trigger' => 'schedule', 'kind' => 'hourly', 'status' => 'queued']);
-        app(Operator::class)->fake(function (Store $s, array $p) use (&$calls) {
-            $calls[] = $p;
+        $hourly = function () use ($store, &$calls) {
+            $run = OperatorRun::create(['trigger' => 'schedule', 'kind' => 'hourly', 'status' => 'queued']);
+            app(Operator::class)->fake(function (Store $s, array $p) use (&$calls) {
+                $calls[] = $p;
 
-            return self::reply('end_turn', [['type' => 'text', 'text' => '没有发现问题']]);
-        })->run($store, $run);
-        $this->assertSame('done', $run->fresh()->status);
+                return self::reply('end_turn', [['type' => 'text', 'text' => '没有发现问题']]);
+            })->run($store, $run);
+
+            return $run->fresh();
+        };
+
+        // A quiet hour: done without asking the AI (no cost)
+        $quiet = $hourly();
+        $this->assertSame([], $calls);
+        $this->assertSame('done', $quiet->status);
+        $this->assertSame(0.0, (float) $quiet->cost_usd);
+
+        // A paid order shipping late: the AI looks at it, with the short hourly brief
+        \App\Models\Order::withoutGlobalScope('store')->forceCreate(['store_id' => $store->id, 'number' => 1001, 'token' => bin2hex(random_bytes(16)),
+            'email' => 'b@x.test', 'shipping_address' => ['name' => 'B', 'country' => 'US'], 'payment_gateway' => 'stripe', 'currency' => 'USD',
+            'subtotal' => 2500, 'total' => 2500, 'financial_status' => 'paid', 'fulfillment_status' => 'unfulfilled', 'created_at' => now()->subDays(5)]);
+        $run = $hourly();
+        $this->assertSame('done', $run->status);
+        $this->assertCount(1, $calls);
+        $this->assertSame(\App\Ai\AiModels::OPUS, $calls[0]['model']);
         $this->assertStringContainsString('HOURLY', $calls[0]['messages'][0]['content']);
         $this->assertStringContainsString('hourly: a short check', $calls[0]['system']);
+
+        // The same late order an hour later: already reported, no second AI call; on the economy level routine runs use Sonnet
+        $this->assertSame('done', $hourly()->status);
+        $this->assertCount(1, $calls);
+        $this->assertSame(\App\Ai\AiModels::SONNET, \App\Ai\AiModels::forRun(OperatorSettings::save($store, ['ai_model' => 'economy']) ? $store->fresh() : $store, 'hourly'));
+        $this->assertSame(\App\Ai\AiModels::OPUS, \App\Ai\AiModels::forRun($store->fresh(), 'daily'));
 
         // $5 already spent this month: the next run stops before asking the AI
         OperatorRun::whereKey($run->id)->update(['cost_usd' => 5]);

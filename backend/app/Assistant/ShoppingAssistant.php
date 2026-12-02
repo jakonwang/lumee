@@ -71,7 +71,7 @@ class ShoppingAssistant
             throw new RuntimeException(__('The shopping assistant is not available right now.'));
         }
         $candidates = $this->candidates($question, $viewing);
-        $data = $this->ai->json($store, $this->prompt($store, $question, $history, $candidates, $viewing), self::SCHEMA, 'low', 8000);
+        $data = $this->ai->json($store, $this->prompt($store, $question, $history, $candidates, $viewing), self::SCHEMA, 'low', 8000, [], \App\Ai\AiModels::for($store, 'routine'), 'shopping_assistant');
         $this->charge($store);   // only answers count toward the monthly allowance
 
         $byId = $candidates->keyBy('id');

@@ -72,6 +72,10 @@ class DashboardController extends Controller
             // Campaign designs prepared from the shopping calendar, waiting for the merchant's OK
             $data['todos'][] = ['key' => 'campaign_designs', 'count' => \App\Models\ThemeSchedule::where('status', 'review')->count(), 'route' => 'online-store'];
         }
+        if ($current->can('settings')) {
+            // Self-check (上线自检): what stops this store from taking and fulfilling orders on its own
+            $data['readiness'] = rescue(fn () => app(\App\Ops\Doctor::class)->latest($current->getOrFail()), null, true);
+        }
         if ($current->can('customers')) {
             $data['customers'] = Customer::count();
             $data['todos'][] = ['key' => 'quote_requests', 'count' => \App\Models\Quote::where('status', 'requested')->count(), 'route' => 'quotes'];

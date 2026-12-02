@@ -151,7 +151,7 @@ class SeoPages
                 'properties' => ['q' => ['type' => 'string'], 'a' => ['type' => 'string']]]],
         ]];
         try {
-            $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000);
+            $r = app(LeadAi::class)->json($store, $prompt, $schema, 'low', 3000, [], null, 'seo_pages');
         } catch (\RuntimeException $e) {
             report($e);
 

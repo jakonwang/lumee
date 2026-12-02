@@ -235,7 +235,7 @@ class OutreachTest extends TestCase
                 return ['language' => 'es', 'subject' => 'Micas para Tienda Sol', 'body' => 'Hola, somos fabricantes de micas.', 'subject_zh' => '', 'body_zh' => ''];
             }
 
-            public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = []): array
+            public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = [], ?string $model = null, string $feature = 'other'): array
             {
                 $this->calls++;
 

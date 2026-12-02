@@ -33,7 +33,21 @@ curl -s http://127.0.0.1:8080/internal/health
 
 外部监控（如 UptimeRobot，免费）请访问 `https://<平台域名>/internal/health?token=<LUMEE_TLS_ASK_TOKEN>`。需要先把 Caddyfile 中 `respond /internal/* 404` 改成只拦截 `/internal/tls/*`。
 
-## 4. 上线自检
+## 4. 自检和告警（自动运行）
+
+`lumee:doctor` 每小时检查每家店，后台首页的「上线自检」卡片显示最新一次的结果。检查内容：
+- 能不能收款，邮件是否真的发出；
+- 在售商品数量、售罄商品、低于毛利底线的商品；
+- 定时任务和队列是否在运行，有没有失败的后台任务；
+- AI Key 和 AI 预算；
+- 浏览器采集插件是否在线。
+
+卡住超过 45 分钟的 AI 店长运行会被自动清理。每日计划或每周复盘失败后，下一小时会自动重试，最多 3 次。
+"必须处理"类的问题会发邮件给店主，同一个问题每天最多发一封。
+
+也可以手动运行：`php artisan lumee:doctor --store=<店铺ID>`
+
+## 5. 上线自检清单
 
 - [ ] `supervisorctl status` 全部 RUNNING，`/internal/health` 返回 ok
 - [ ] 支付网关后台已配置 webhook，并用真实小额订单走通“下单 → 已付款 → 邮件 → 退款”

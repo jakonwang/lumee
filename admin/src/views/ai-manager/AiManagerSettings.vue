@@ -244,6 +244,16 @@ const usedOf = (tool: Tool) => (tool.limit ? data.value?.usage[tool.limit] : und
                   <NInputNumber v-model:value="settings.max_usd_per_month" :min="1" :max="2000" :step="5" :precision="2" size="small" :show-button="false" class="num" />
                 </label>
                 <label class="row-field">
+                  <span>{{ t('AI 档位') }}</span>
+                  <NRadioGroup v-model:value="settings.ai_model" size="small">
+                    <NRadioButton value="quality">{{ t('品质优先') }}</NRadioButton>
+                    <NRadioButton value="economy">{{ t('省钱') }}</NRadioButton>
+                  </NRadioGroup>
+                </label>
+                <div class="muted level-note">{{ settings.ai_model === 'economy'
+                  ? t('每小时巡检、对话、线索打分和前台导购用更便宜的模型（约省一半）；每日计划、每周复盘和对外文案仍用最强模型。')
+                  : t('所有 AI 工作都用最强模型。') }} {{ t('没有异常的小时不会调用 AI。') }}</div>
+                <label class="row-field">
                   <span>{{ t('审批有效期（小时）') }}</span>
                   <NInputNumber v-model:value="settings.approval_expires_hours" :min="1" :max="336" size="small" :show-button="false" class="num" />
                 </label>
@@ -396,6 +406,7 @@ const usedOf = (tool: Tool) => (tool.limit ? data.value?.usage[tool.limit] : und
 .pair { display: flex; gap: 6px; }
 .spend { display: grid; gap: 6px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
 .fine { margin: 24px 0 0; }
+.level-note { font-size: 12px; line-height: 1.5; }
 .empty { margin: 40px 0; }
 .area-head { justify-content: space-between !important; flex-wrap: nowrap !important; padding: 14px 20px; }
 .area-title { display: grid; gap: 2px; min-width: 0; }

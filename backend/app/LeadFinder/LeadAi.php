@@ -54,7 +54,7 @@ class LeadAi
             ],
             'required' => ['fit', 'segment', 'summary', 'reasons'],
             'additionalProperties' => false,
-        ], 'low', 4000);
+        ], 'low', 4000, [], \App\Ai\AiModels::for($store, 'routine'), 'lead_scoring');
 
         return [
             'fit' => max(0, min(100, (int) $data['fit'])),
@@ -172,8 +172,9 @@ class LeadAi
      * $images: pictures Claude looks at, shown before the prompt as "Image 1", "Image 2"…: a public URL, or
      * ['media_type' => 'image/jpeg', 'data' => base64] for pictures Claude's servers can't download themselves.
      */
-    public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = []): array
+    public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = [], ?string $model = null, string $feature = 'other'): array
     {
+        $model ??= self::MODEL;
         $key = LeadSettings::anthropicKey($store);
         if (! $key) {
             throw new RuntimeException('还没有配置 AI（Claude API Key）');
@@ -196,18 +197,18 @@ class LeadAi
         try {
             try {
                 // Server-side fallback rescues a declined request on another model; it is a beta not every account has
-                $message = $client->beta->messages->create(model: self::MODEL, maxTokens: $maxTokens, messages: $messages,
+                $message = $client->beta->messages->create(model: $model, maxTokens: $maxTokens, messages: $messages,
                     outputConfig: $outputConfig, fallbacks: 'default', betas: ['server-side-fallback-2026-07-01']);
             } catch (BadRequestException $e) {
                 report($e);
                 // Rejected (e.g. the account isn't enrolled in that beta): the same request on the standard endpoint
-                $message = $client->messages->create(model: self::MODEL, maxTokens: $maxTokens, messages: $messages, outputConfig: $outputConfig);
+                $message = $client->messages->create(model: $model, maxTokens: $maxTokens, messages: $messages, outputConfig: $outputConfig);
             }
         } catch (AuthenticationException) {
             throw new RuntimeException('Claude API Key 无效，请在获客设置里检查');
         } catch (PermissionDeniedException|NotFoundException $e) {
             report($e);
-            throw new RuntimeException('这个 Claude 账号无权使用模型 '.self::MODEL.'：'.self::reason($e));
+            throw new RuntimeException('这个 Claude 账号无权使用模型 '.$model.'：'.self::reason($e));
         } catch (RateLimitException) {
             throw new RuntimeException('AI 请求太频繁，请稍后再试');
         } catch (APIStatusException $e) {
@@ -217,6 +218,9 @@ class LeadAi
             throw new RuntimeException('连接不上 AI 服务，请检查服务器网络');
         }
 
+        $u = $message->usage;
+        \App\Ai\AiModels::record($store, $feature, $model, ['input' => (int) $u->inputTokens, 'output' => (int) $u->outputTokens,
+            'cache_read' => (int) $u->cacheReadInputTokens, 'cache_write' => (int) $u->cacheCreationInputTokens]);
         $stop = $message->stopReason instanceof \BackedEnum ? $message->stopReason->value : $message->stopReason;
         if ($stop === 'refusal') {
             throw new RuntimeException('AI 拒绝处理这条线索');

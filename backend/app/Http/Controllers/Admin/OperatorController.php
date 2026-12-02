@@ -128,6 +128,7 @@ class OperatorController extends Controller
             'web_research' => ['required', 'boolean'],
             'max_usd_per_run' => ['required', 'numeric', 'min:0.2', 'max:50'],
             'max_usd_per_month' => ['sometimes', 'numeric', 'min:1', 'max:2000'],
+            'ai_model' => ['sometimes', 'in:quality,economy'],
             'approval_expires_hours' => ['sometimes', 'integer', 'between:1,336'],
         ]);
         $unknown = array_diff(array_keys($data['permissions'] ?? []), ToolRegistry::names());

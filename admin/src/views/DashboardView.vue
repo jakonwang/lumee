@@ -30,7 +30,10 @@ interface Stats {
   awaiting_payment?: number
   todos: Todo[]
   recent_orders?: RecentOrder[]
+  readiness?: Readiness | null
 }
+interface Issue { code: string; level: 'critical' | 'warning'; message: string; route: string | null }
+interface Readiness { checked_at: string; ok: boolean; issues: Issue[]; fixed: string[] }
 interface Stat { value: string | number; change: number | null }
 interface Row { key: string | null; sessions: number; purchases: number; revenue: string; conversion: number }
 interface Analytics {
@@ -132,6 +135,10 @@ const todoText: Record<string, string> = {
 }
 const todos = computed(() => (stats.value?.todos ?? []).filter((x) => x.count > 0))
 
+// ---- Self-check (上线自检): what stops the store from taking and fulfilling orders on its own ----
+const readiness = computed(() => stats.value?.readiness ?? null)
+const issues = computed(() => [...(readiness.value?.issues ?? [])].sort((a, b) => Number(b.level === 'critical') - Number(a.level === 'critical')))
+
 // ---- Fallback tiles for members without analytics access ----
 const countDefs = [
   { key: 'orders', label: t('订单'), perm: 'orders' },
@@ -172,6 +179,19 @@ const steps = computed(() => [
     <NAlert v-if="route.query.denied" type="warning" :bordered="false" closable>
       {{ t('你没有访问那个页面的权限。如需开通，请联系店铺所有者。') }}
     </NAlert>
+
+    <!-- Self-check -->
+    <NCard v-if="readiness && issues.length" size="small" class="readiness" content-style="padding: 4px 0">
+      <template #header>
+        <span>{{ t('上线自检') }}</span>
+        <span class="readiness-sub">{{ readiness.ok ? t('可以接单，还有 {0} 项建议', [issues.length]) : t('有 {0} 项必须处理，否则无法自动接单和发货', [issues.filter((x) => x.level === 'critical').length]) }}</span>
+      </template>
+      <div v-for="x in issues" :key="x.code + x.message" class="issue">
+        <NTag size="small" :type="x.level === 'critical' ? 'primary' : 'default'" :bordered="false">{{ x.level === 'critical' ? t('必须处理') : t('建议') }}</NTag>
+        <span class="issue-text">{{ x.message }}</span>
+        <NButton v-if="x.route" size="tiny" quaternary type="primary" @click="router.push({ name: x.route })">{{ t('去处理 ›') }}</NButton>
+      </div>
+    </NCard>
 
     <!-- KPIs -->
     <div v-if="canAnalytics" class="tiles">
@@ -295,6 +315,10 @@ const steps = computed(() => [
 
 <style scoped>
 .home { display: grid; gap: 16px; container-type: inline-size; }
+.readiness-sub { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--n-text-color-3, #6b7280); }
+.issue { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--n-border-color, #eef0f2); }
+.issue:first-child { border-top: 0; }
+.issue-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.5; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .head .page-sub { margin-bottom: 0; }
 .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
