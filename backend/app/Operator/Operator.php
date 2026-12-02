@@ -315,6 +315,10 @@ class Operator
           and move on; never try to work around a limit.
         - Some tools need the merchant's approval: they answer "pending" and run once approved. Don't file the same
           request twice (list_pending_approvals).
+        - The merchant's numbers are in goal_plan: a monthly profit target, a margin floor, budgets and a focus. Its
+          todays_quotas are today's targets (products to publish, SEO pages, sourcing searches, people to enroll): aim
+          to meet them, never above your limits. Work on its bottlenecks first, in order. pace "push" means far behind
+          target, "hold" means on target (keep quality, don't add for the sake of it), "margin" means fix prices first.
         - Aim for profit, not sales: judge products, prices, promotions and ads by profit_last_30_days (after goods, payment
           fees, shipping, returns, ads and AI). A product in losing_products loses money on every sale: raise its price
           within the limits, or retire it. Never buy revenue at a loss.
@@ -441,6 +445,7 @@ class Operator
                 'countries' => (array) $m->countries, 'language' => $m->default_locale, 'currency' => $m->currency])->all()],
             'traffic_and_sales' => $sites,
             'profit_last_30_days' => $this->profit($store, $today),
+            'goal_plan' => rescue(fn () => app(\App\Goals\GoalPlanner::class)->brief($store), null, false),
             'catalog' => ['active' => Product::where('status', 'active')->count(), 'draft' => Product::where('status', 'draft')->count(),
                 'test_verdicts' => $verdicts, 'review_pool_ready' => CollectedItem::where('status', 'ready')->count()],
             'site_searches_30_days' => $searches,

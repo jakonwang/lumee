@@ -34,6 +34,7 @@ export const sections: NavSection[] = [
   { key: 'home', label: t('首页'), icon: HomeOutline, pages: [
     { name: 'dashboard', label: t('首页') },
     { name: 'ai-manager', label: t('AI 店长'), keywords: '自动运营 自动上架 托管 AI operator autopilot store manager' },
+    { name: 'ai-manager-goals', label: t('经营目标'), keywords: 'AI 店长 目标拆解 利润目标 广告预算 每日配额 goals targets profit plan quotas' },
     { name: 'ai-manager-chat', label: t('对话'), keywords: 'AI 店长 聊天 问答 布置任务 chat ask store manager' },
     { name: 'ai-manager-approvals', label: t('审批'), keywords: 'AI 店长 审批队列 批准 approvals approve queue' },
     { name: 'ai-manager-log', label: t('工作日志'), keywords: 'AI 店长 日报 运行记录 撤销 log runs undo' },

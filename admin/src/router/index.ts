@@ -15,6 +15,7 @@ export const router = createRouter({
       children: [
         { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: t('首页') } },
         { path: 'ai-manager', name: 'ai-manager', component: () => import('@/views/ai-manager/AiManagerOverview.vue'), meta: { perm: 'staff', title: t('AI 店长') } },
+        { path: 'ai-manager/goals', name: 'ai-manager-goals', component: () => import('@/views/ai-manager/AiManagerGoals.vue'), meta: { perm: 'staff', title: t('AI 店长 · 经营目标') } },
         { path: 'ai-manager/chat', name: 'ai-manager-chat', component: () => import('@/views/ai-manager/AiManagerChat.vue'), meta: { perm: 'staff', title: t('AI 店长 · 对话') } },
         { path: 'ai-manager/approvals', name: 'ai-manager-approvals', component: () => import('@/views/ai-manager/AiManagerApprovals.vue'), meta: { perm: 'staff', title: t('AI 店长 · 审批') } },
         { path: 'ai-manager/log', name: 'ai-manager-log', component: () => import('@/views/ai-manager/AiManagerLog.vue'), meta: { perm: 'staff', title: t('AI 店长 · 工作日志') } },

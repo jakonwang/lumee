@@ -97,6 +97,9 @@ Route::prefix('admin')->group(function () {
                 $op = \App\Http\Controllers\Admin\OperatorController::class;
                 Route::get('operator', [$op, 'show']);
                 Route::put('operator', [$op, 'update'])->middleware('throttle:30,1');
+                // Business goals: a profit target worked back into orders, visitors and today's quotas
+                Route::get('operator/goals', [\App\Http\Controllers\Admin\GoalController::class, 'show']);
+                Route::put('operator/goals', [\App\Http\Controllers\Admin\GoalController::class, 'update'])->middleware('throttle:30,1');
                 Route::post('operator/run', [$op, 'runNow'])->middleware('throttle:6,1');
                 Route::get('operator/runs/{id}', [$op, 'showRun'])->whereNumber('id');
                 Route::get('operator/approvals', [$op, 'approvals']);

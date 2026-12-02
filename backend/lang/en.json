@@ -1252,5 +1252,12 @@
   "这个订单不需要向供应商采购": "This order has nothing to buy from a supplier",
   "已向供应商下单": "Ordered from the supplier",
   "撤销了“已向供应商下单”": "Undid \"ordered from the supplier\"",
-  ":n 个已付款订单超过 :h 小时还没向供应商下单，买家在等发货": ":n paid orders are not ordered from the supplier :h hours after payment; buyers are waiting"
+  ":n 个已付款订单超过 :h 小时还没向供应商下单，买家在等发货": ":n paid orders are not ordered from the supplier :h hours after payment; buyers are waiting",
+  "本月净利润（目标拆解）": "Net profit this month (goals)",
+  "贡献利润率（目标拆解）": "Contribution margin (goals)",
+  "贡献利润率 :m% 低于目标 :f%：先给亏钱和薄利的商品调价或下架，少上新品": "Contribution margin :m% is under the :f% goal: reprice or retire money-losing and thin-margin products first, publish fewer new ones",
+  "在售商品只有 :n 件：先补到 20 件以上，再谈流量": "Only :n products on sale: get to 20 or more before chasing traffic",
+  "访客不够：近 30 天 :v 人，目标每月约 :t 人。多写 SEO 页、上 Google 免费商品展示，并把广告预算集中在卖得好的商品上": "Not enough visitors: :v in the last 30 days against about :t a month. Write more SEO pages, use free Google listings, and put the ad budget on products that sell",
+  "访客不够：近 30 天 :v 人，目标每月约 :t 人。没有广告预算时只能靠 SEO、Google 免费商品展示、社媒和开发信，见效通常要 2–4 个月": "Not enough visitors: :v in the last 30 days against about :t a month. Without an ad budget it's SEO, free Google listings, social and outreach, which usually take 2–4 months",
+  "转化率 :c% 偏低：优化主推商品的图片、价格、评价和运费说明": "Conversion of :c% is low: improve photos, prices, reviews and shipping details of the main products"
 }
