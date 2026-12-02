@@ -8,11 +8,13 @@ use App\Collect\Parsers;
 use App\Collect\Pipeline;
 use App\Collect\PublishCollected;
 use App\Collect\RunCollection;
+use App\Collect\Sourcing;
 use App\Http\Controllers\Controller;
 use App\Models\CollectedItem;
 use App\Models\Collection;
 use App\Models\Market;
 use App\Models\PricingRule;
+use App\Models\SourcingTask;
 use App\Models\Store;
 use App\Support\Money;
 use App\Tenancy\CurrentStore;
@@ -366,6 +368,7 @@ class CollectController extends Controller
             'edits.images.*' => ['string', 'max:2000'],
             'edits.tags' => ['nullable', 'array', 'max:30'],
             'edits.tags.*' => ['string', 'max:60'],
+            'task_id' => ['nullable', 'integer'],
         ]);
         $url = Item::url($data['url']) ?? abort(422, __('网址无效'));
         $current->set($store);
@@ -395,11 +398,80 @@ class CollectController extends Controller
             $parsed['tags'] = array_values(array_unique([...$parsed['tags'] ?? [], ...$edits['tags']]));
         }
         $platform = preg_match('/^[a-z0-9]{2,30}$/', (string) ($data['platform'] ?? '')) ? $data['platform'] : 'extension';
+        $isNew = ! CollectedItem::where('url_hash', Item::hash($url))->exists();
         $item = $pipeline->receive($store, $url, $platform, Item::normalize($parsed));
+        if ($isNew && ! empty($data['task_id'])) {
+            SourcingTask::whereKey((int) $data['task_id'])->increment('collected');   // an autopilot search
+        }
 
         return response()->json(['id' => $item->id, 'title' => $item->data['title'] ?? '', 'status' => $item->status,
             'variants' => count($item->data['variants'] ?? []), 'images' => count($item->data['images'] ?? []),
             'duplicate' => $item->checks['duplicate'] ?? null], 201);
+    }
+
+    /** The extension's autopilot asks for the next product search (null = nothing to do). */
+    public function nextTask(Request $request, CurrentStore $current, Sourcing $sourcing): JsonResponse
+    {
+        $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));
+        $current->set($store);
+        $task = $sourcing->claim($store);
+
+        return response()->json(['task' => $task ? $sourcing->payload($task) : null]);
+    }
+
+    public function reportTask(Request $request, CurrentStore $current, Sourcing $sourcing, int $task): JsonResponse
+    {
+        $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));
+        $current->set($store);
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['done', 'failed', 'queued'])],
+            'found' => ['nullable', 'integer', 'min:0', 'max:5000'],
+            'error' => ['nullable', 'string', 'max:500'],
+        ]);
+        $t = SourcingTask::findOrFail($task);
+
+        return response()->json(['task' => $sourcing->payload($sourcing->report($t, $data)) + ['status' => $t->status]]);
+    }
+
+    /** Products › Collect › 自动选品: the searches, and whether the extension's autopilot is online */
+    public function sourcing(CurrentStore $current): JsonResponse
+    {
+        $store = $current->getOrFail();
+
+        return response()->json([
+            'online' => Sourcing::online($store), 'last_seen' => Sourcing::lastSeen($store),
+            'sites' => collect(Sourcing::SITES)->map(fn ($s, $k) => ['value' => (string) $k, 'label' => $s['name']])->values(),
+            'tasks' => SourcingTask::latest('id')->limit(50)->get()->map(fn (SourcingTask $t) => [
+                ...$t->only('id', 'site', 'keyword', 'max_items', 'note', 'status', 'found', 'collected', 'error', 'created_at', 'finished_at'),
+                'by_ai' => $t->run_id !== null, 'url' => in_array($t->site, Sourcing::TYPED, true) ? null : Sourcing::searchUrl($t->site, $t->keyword),
+            ]),
+        ]);
+    }
+
+    public function queueSourcing(Request $request, Sourcing $sourcing): JsonResponse
+    {
+        $data = $request->validate([
+            'site' => ['required', Rule::in(array_map('strval', array_keys(Sourcing::SITES)))],
+            'keyword' => ['required', 'string', 'max:120'],
+            'max_items' => ['nullable', 'integer', 'min:1', 'max:'.Sourcing::MAX_ITEMS],
+        ]);
+        try {
+            $t = $sourcing->queue($data);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['keyword' => $e->getMessage()]);
+        }
+
+        return response()->json(['id' => $t->id], 201);
+    }
+
+    public function cancelSourcing(int $task): JsonResponse
+    {
+        $t = SourcingTask::findOrFail($task);
+        if (in_array($t->status, ['queued', 'running'], true)) {
+            $t->forceFill(['status' => 'cancelled'])->save();
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     private function collectorStore(Request $request): ?Store

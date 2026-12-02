@@ -3346,6 +3346,7 @@
   "每天获客搜索": "Lead searches per day",
   "每天运行时间（{0}）": "Daily run time ({0})",
   "每天采集供应商商品": "Supplier products collected per day",
+  "每天自动选品搜索（1688 / Temu / SHEIN）": "Auto-sourcing searches per day (1688 / Temu / SHEIN)",
   "没做成": "Didn't work",
   "没有操作": "No actions",
   "用一句话告诉它方向，例如：这个月主推美国市场的珍珠耳环，客单价 30–60 美元，风格简约轻奢": "Give it a direction, e.g. this month push pearl earrings in the US, $30–60, minimal and refined",
@@ -3835,6 +3836,8 @@
   "开始标题测试": "Start title test",
   "结束 A/B 测试": "Finish A/B test",
   "给商家建待办": "Create merchant to-do",
+  "安排选品搜索": "Queue sourcing search",
+  "选品搜索": "Sourcing searches",
   "查看采购单": "View purchase order",
   "查看活动": "View promotion",
   "查看折扣码": "View discount codes",
@@ -4037,5 +4040,13 @@
   "添加目标或 KPI": "Add a goal or KPI",
   "实际 / 目标": "Actual / target",
   "进度": "Progress",
-  "时区：{0}": "Time zone: {0}"
+  "时区：{0}": "Time zone: {0}",
+  "自动选品": "Auto-sourcing",
+  "插件在线": "Extension online",
+  "插件未在线": "Extension offline",
+  "AI 店长会自己安排 1688 / Temu / SHEIN / 速卖通搜索，浏览器插件在你已登录的浏览器里自动搜索、采集到审核池，AI 店长再挑选上架。需要在插件「设置」里开启「自动选品」。": "The AI manager queues searches on 1688 / Temu / SHEIN / AliExpress; the browser extension runs them in your logged-in browser and collects into the review pool, then the AI manager picks and publishes. Turn on \"Auto-sourcing\" in the extension settings.",
+  "搜索词，例如 316L钛钢 耳环 金色": "Search words, e.g. gold huggie hoop earrings",
+  "采集数量": "Products to collect",
+  "加入搜索": "Add search",
+  "找到 {0} · 采集 {1} / {2}": "Found {0} · collected {1} / {2}"
 }

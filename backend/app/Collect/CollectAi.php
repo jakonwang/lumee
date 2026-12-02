@@ -16,6 +16,9 @@ use RuntimeException;
  */
 class CollectAi
 {
+    /** Bumped when the rules change: items checked under older rules are checked again before the AI manager gives up on them */
+    public const VERSION = 2;
+
     public static function ready(Store $store): bool
     {
         return LeadSettings::anthropicKey($store) !== null;
@@ -50,7 +53,9 @@ class CollectAi
         - product_type: a short category in {$language}, e.g. "Necklace".
         - tags: 3–8 lowercase search keywords in {$language}.
         - options: the same options in the same order with the same number of values, translated to {$language} (keep sizes like "S", "XL", "16in" as they are).
-        - risks: anything a person must check before selling: brand or character names (possible counterfeit), medical or safety claims, missing information. Empty list if none.
+        - When the source doesn't say what it is made of (metal, plating, stones, pearls), don't guess and don't stop: describe it only by what it looks like, with neutral words such as "gold-tone", "silver-tone", "alloy" or "fashion jewelry", "imitation pearl", "rhinestone", "cubic zirconia look". Never write solid gold, 14k/18k, 925 / sterling silver, real or freshwater pearl, diamond or gemstone unless the source states it. Leave out sizes the source doesn't give.
+        - missing: the facts a buyer would want that the source doesn't give (e.g. "材质", "尺寸"), in Chinese, so the merchant can add them later. Empty list if none. Missing facts are NOT risks.
+        - risks: only what makes it unsafe or unlawful to sell as written: brand, logo or character names (possible counterfeit), medical or safety claims, a claim in the source that looks false (e.g. "real gold" at a price that can't be). Empty list if none.
 
         Source product (JSON):
         {$source}
@@ -59,7 +64,7 @@ class CollectAi
         $schema = [
             'type' => 'object',
             'additionalProperties' => false,
-            'required' => ['title', 'description_html', 'product_type', 'tags', 'options', 'risks'],
+            'required' => ['title', 'description_html', 'product_type', 'tags', 'options', 'missing', 'risks'],
             'properties' => [
                 'title' => ['type' => 'string'],
                 'description_html' => ['type' => 'string'],
@@ -67,6 +72,7 @@ class CollectAi
                 'tags' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'options' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'values'],
                     'properties' => ['name' => ['type' => 'string'], 'values' => ['type' => 'array', 'items' => ['type' => 'string']]]]],
+                'missing' => ['type' => 'array', 'items' => ['type' => 'string']],
                 'risks' => ['type' => 'array', 'items' => ['type' => 'string']],
             ],
         ];
@@ -102,6 +108,7 @@ class CollectAi
             $d['options'] = array_map(fn ($o) => ['name' => trim($o['name']), 'values' => array_map('trim', $o['values'])], $new);
         }
 
-        return Item::normalize($d) + ['ai_risks' => array_values(array_filter((array) ($r['risks'] ?? [])))];
+        return Item::normalize($d) + ['ai_risks' => array_values(array_filter((array) ($r['risks'] ?? []))),
+            'ai_missing' => array_values(array_filter((array) ($r['missing'] ?? [])))];
     }
 }

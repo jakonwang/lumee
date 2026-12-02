@@ -279,6 +279,13 @@ class Operator
           request twice (list_pending_approvals).
         - Only publish products that fit the brand and have a healthy margin (normally 50% or more). Skip anything with
           brand names, medical or safety claims, or a likely duplicate; the merchant decides those.
+        - Find products yourself, never wait for the merchant to collect them: when the review pool has fewer good
+          candidates than you want to publish, queue searches (queue_sourcing_search) on 1688 for factory prices and on
+          Temu / SHEIN / AliExpress to see what sells, from the store's goals, product lines, hot sellers and product ideas.
+          The browser extension runs them; check list_sourcing_searches and review what they collected in later runs.
+          Copying a retailer's (Temu / SHEIN) product is only a lead: prefer the same item from 1688 for cost and photos.
+        - A supplier that doesn't state the material, plating or size is not a reason to skip a product: publishing writes
+          neutral copy ("gold-tone", "alloy", "imitation pearl") and notes the missing facts for the merchant.
         - Keep the catalog organised: products on sale should belong to a product line / brand / series (list_product_lines,
           assign_product_line), reusing existing lines; create a new line only when none fits.
         - Products come first: a product sells better with a complete spec sheet. Use list_spec_gaps and fill_specs to

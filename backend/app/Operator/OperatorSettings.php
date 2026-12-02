@@ -25,6 +25,7 @@ class OperatorSettings
             'publish_per_day' => 5,      // new products put on sale
             'retire_per_day' => 3,       // products moved back to draft (never deleted)
             'collect_per_day' => 15,     // supplier pages read into the review pool
+            'sourcing_searches_per_day' => 3,   // product searches handed to the browser extension's autopilot (1688, Temu, SHEIN…)
             'seo_pages_per_day' => 3,
             'lead_searches_per_day' => 1,
             'enroll_per_day' => 30,      // people added to outreach sequences

@@ -186,6 +186,29 @@
     return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  // 1688 商品属性 as [name, value] pairs: the embedded data (featureAttributes / productAttributes…), else the table on the page
+  function attributes1688(init) {
+    const pairs = new Map();
+    const add = (k, v) => {
+      k = clean(k).replace(/[:：]$/, ''); v = clean(Array.isArray(v) ? v.join('、') : v);
+      if (k && v && k.length <= 30 && v.length <= 200 && !pairs.has(k)) pairs.set(k, v);
+    };
+    const isList = (o) => Array.isArray(o) && o.length > 1 && o.every((a) => a && typeof a === 'object' && (a.name || a.attributeName || a.attrName) && (a.value !== undefined || a.values || a.attrValue || a.attributeValue));
+    const list = find(init, (o) => ['featureAttributes', 'productFeatureList', 'productAttributes', 'attributes', 'props'].some((k) => isList(o[k])));
+    if (list) {
+      const key = ['featureAttributes', 'productFeatureList', 'productAttributes', 'attributes', 'props'].find((k) => isList(list[k]));
+      list[key].forEach((a) => add(a.name || a.attributeName || a.attrName, a.values || a.value || a.attrValue || a.attributeValue));
+    }
+    if (!pairs.size) {
+      document.querySelectorAll('.offer-attr-item, .od-pc-attribute-item, [class*="attribute"] .ant-descriptions-item, #productAttributes tr, .obj-content td').forEach((row) => {
+        const k = row.querySelector('.offer-attr-item-name, [class*="name"], .ant-descriptions-item-label, th, .de-feature');
+        const v = row.querySelector('.offer-attr-item-value, [class*="value"], .ant-descriptions-item-content, td:not(:first-child), .de-value');
+        if (k && v && k !== v) add(k.textContent, v.textContent);
+      });
+    }
+    return [...pairs].slice(0, 40);
+  }
+
   const READERS = {
     async aliexpress() {
       const fresh = await aliexpressNew();
@@ -251,6 +274,9 @@
         out.price = num(base ?? model.priceRangeOriginal?.[0]?.[1]);
       }
       out.price = out.price || num(priceText(['.price-now', '.price-text', '[class*="price-value"]', '.price', '[class*="Price"]']));
+      // 商品属性 (材质、电镀、尺寸…): without it nobody can say what the product is made of
+      const attrs = attributes1688(init);
+      if (attrs.length) out.description = '<table>' + attrs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + '</table>';
       return out;
     },
 
@@ -416,7 +442,52 @@
   };
 
   // Product links on a listing / search / store page, for batch collecting
+  // 1688 跨境找货 (air.1688.com find-products): results are React rows without links; each row's props carry the
+  // offer (id, link, title, price, sales, repurchase rate). Only readable from the page's own JS world (MAIN).
+  function air1688Offers() {
+    // The page has several React roots (popups have their own): walk each from its top
+    const roots = new Set();
+    for (const e of document.querySelectorAll('body *')) {
+      const k = Object.keys(e).find((x) => x.startsWith('__reactFiber'));
+      if (!k) continue;
+      let f = e[k];
+      while (f.return) f = f.return;
+      roots.add(f);
+    }
+    const out = new Map();
+    const stack = [...roots];
+    let steps = 0;
+    while (stack.length && steps++ < 200000) {
+      const f = stack.pop();
+      const d = f.memoizedProps?.data;
+      if (d && typeof d === 'object' && /^\d{6,}$/.test(String(d.offerId || '')) && !out.has(d.offerId)) {
+        out.set(d.offerId, { url: `https://detail.1688.com/offer/${d.offerId}.html`, title: clean(d.title).slice(0, 140), image: bigImage(d.imageUrl || ''),
+          price: String(d.price || ''), sold: soldCount(d.soldText), repurchase: parseFloat(d.repurchaseRate) || 0 });
+      }
+      if (f.sibling) stack.push(f.sibling);
+      if (f.child) stack.push(f.child);
+    }
+    return [...out.values()];
+  }
+  const soldCount = (t) => { const m = String(t || '').match(/([\d.]+)\s*([KkWw万]?)/); return m ? parseFloat(m[1]) * ({ k: 1e3, K: 1e3, w: 1e4, W: 1e4, 万: 1e4 }[m[2]] || 1) : 0; };
+
+  // Run a search on a page whose address can't carry the keyword (1688 跨境找货): type it in and press Search
+  window.__lumeeSearch = function (keyword) {
+    const box = document.querySelector('textarea, input[type="search"], input[placeholder*="Search" i], input[placeholder*="搜索"]');
+    if (!box) return false;
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set;
+    box.focus();
+    setter.call(box, keyword);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    const btn = [...document.querySelectorAll('button, [role="button"], div, span')].find((el) => el.childElementCount === 0 && /^(Search|搜索)$/.test(el.textContent.trim()) && el.getBoundingClientRect().width > 20);
+    if (btn) (btn.closest('button, [role="button"]') || btn).click();
+    else box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+    return true;
+  };
+
   window.__lumeeLinks = function () {
+    if (location.hostname === 'air.1688.com') return air1688Offers();
     const host = location.hostname.replace(/^www\./, '');
     const p = PLATFORMS.find((x) => x.host.test(host));
     const isProduct = (u) => (p ? p.product.test(u) : /\/products?\/|\/item\/|\/dp\/|\/p\/|-p-\d+|\/offer\/\d+/i.test(u));
@@ -427,6 +498,9 @@
       try {
         const url = new URL(u);
         url.hash = '';
+        // 1688 search results go through click-tracking links (dj.1688.com/ci_bb?…offerId=…): the offer page itself
+        const offer = /1688\.com$/.test(url.hostname) && (url.searchParams.get('offerId') || url.searchParams.get('offerid') || a.closest('[data-offerid], [data-offer-id]')?.getAttribute('data-offerid'));
+        if (offer && /^\d+$/.test(offer) && !/\/offer\/\d+/.test(url.pathname)) { u = `https://detail.1688.com/offer/${offer}.html`; if (!seen.has(u)) seen.set(u, { url: u, title: clean(a.getAttribute('title') || a.textContent).slice(0, 140), image: '' }); continue; }
         // Keep the query only where it carries the product id
         if (!/[?&](id|goods_id|item_id)=/.test(url.search)) url.search = '';
         if (/aliexpress\./.test(url.hostname)) url.hostname = 'www.aliexpress.com';

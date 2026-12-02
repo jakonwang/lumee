@@ -11,6 +11,8 @@ const DEFAULTS = {
   dailyLimit: 150,   // products per day in batch mode
   restEvery: 25,     // take a break after this many products…
   restMinutes: 3,    // …for this long
+  autopilot: false,  // run the AI manager's product searches (自动选品)
+  autopilotEvery: 10, // minutes between asking the store for a new search
 };
 const HISTORY_MAX = 200;
 
@@ -58,7 +60,7 @@ async function blockedIn(tabId) {
   return run(tabId, () => window.__lumeeBlocked());
 }
 
-async function send(page, edits = {}, currency) {
+async function send(page, edits = {}, currency, taskId) {
   const s = await settings();
   if (currency) page.extracted.currency = currency;   // the merchant chose it in the popup
   const tags = [...(edits.tags || []), ...s.tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean)];
@@ -66,6 +68,7 @@ async function send(page, edits = {}, currency) {
     url: page.url, html: page.html, platform: page.platform, extracted: page.extracted,
     currency: currency || s.currency,
     edits: { ...edits, tags: [...new Set(tags)].slice(0, 30) },
+    ...(taskId ? { task_id: taskId } : {}),
   });
   await remember({ ok: true, url: page.url, title: res.title, image: (edits.images || page.extracted.images || [])[0] || '', platform: page.platformName,
     variants: res.variants, images: res.images, duplicate: !!res.duplicate, id: res.id });
@@ -126,18 +129,19 @@ function waitLoaded(tabId, timeout = 45000) {
 
 // ---------- Scanning listing pages ----------
 // Scrolls each page so lazy lists load, collects product links, then turns the page.
-async function scan(tabId, pages = 1, scroll = true) {
+// world MAIN: pages whose results live only in the page's own JS (1688 跨境找货)
+async function scan(tabId, pages = 1, scroll = true, world = 'ISOLATED') {
   const found = new Map();
   for (let i = 0; i < pages; i++) {
     await chrome.storage.local.set({ scanProgress: { tabId, page: i + 1, pages, found: found.size } });
-    await inject(tabId);
-    if ((await run(tabId, () => window.__lumeeBlocked())) && i > 0) break;
-    if (scroll) await run(tabId, (n) => window.__lumeeScroll(n), [pages > 1 ? 10 : 8]);
+    await inject(tabId, world);
+    if ((await run(tabId, () => window.__lumeeBlocked(), [], world)) && i > 0) break;
+    if (scroll) await run(tabId, (n) => window.__lumeeScroll(n), [pages > 1 ? 10 : 8], world);
     const had = found.size;
-    for (const l of (await run(tabId, () => window.__lumeeLinks())) || []) if (!found.has(l.url)) found.set(l.url, l);
+    for (const l of (await run(tabId, () => window.__lumeeLinks(), [], world)) || []) if (!found.has(l.url)) found.set(l.url, l);
     if (i === pages - 1 || (i > 0 && found.size === had)) break;   // last page, or the page didn't change
     const before = (await chrome.tabs.get(tabId)).url;
-    const how = await run(tabId, () => window.__lumeeNext());
+    const how = await run(tabId, () => window.__lumeeNext(), [], world);
     if (!how) break;
     await sleep(1500);
     if ((await chrome.tabs.get(tabId)).url !== before || how !== 'button') await waitLoaded(tabId);
@@ -183,7 +187,7 @@ async function runQueue() {
     for (;;) {
       const { queue, pause, today } = await queueState();
       const next = queue.find((q) => q.status === 'waiting' || q.status === 'working');
-      if (!next) break;
+      if (!next) { await finishTask(); break; }
       if (pause) {
         // A rest or the daily limit ends by itself; captcha/login/user pauses wait for the merchant
         if ((pause.reason === 'rest' || pause.reason === 'limit') && Date.now() >= pause.until) { await setPause(null); continue; }
@@ -219,7 +223,7 @@ async function runQueue() {
         await run(tab.id, () => window.__lumeeScroll(3)).catch(() => {});   // like a reader: load the gallery and SKU images
         const page = await read(tab.id);
         if (!page.extracted.title) throw new Error('没有找到商品');
-        const res = await send(page, {}, undefined);
+        const res = await send(page, next.tags ? { tags: next.tags } : {}, next.currency, next.task);
         await setItem(next.url, { status: 'done', title: res.title, variants: res.variants, image: next.image || page.extracted.images[0] || '' });
         const st = await queueState();
         await chrome.storage.local.set({ today: { day: dayKey(), n: st.today.n + 1 } });
@@ -264,10 +268,91 @@ async function updateBadge() {
 async function enqueue(items) {
   const { queue } = await queueState();
   const have = new Set(queue.map((q) => q.url));
-  const added = items.filter((i) => i.url && !have.has(i.url)).map((i) => ({ url: i.url, title: i.title || '', image: i.image || '', status: 'waiting' }));
+  const added = items.filter((i) => i.url && !have.has(i.url)).map((i) => ({ url: i.url, title: i.title || '', image: i.image || '', status: 'waiting',
+    ...(i.task ? { task: i.task, currency: i.currency, tags: i.tags } : {}) }));
   await chrome.storage.local.set({ queue: [...queue, ...added] });
   runQueue();
   return added.length;
+}
+
+// ---------- Autopilot (自动选品) ----------
+// The AI manager queues searches in the store; when the batch queue is idle we take one, open the search page in
+// a background tab, scan it like the merchant's 扫描 button, and queue the products not collected yet. The queue
+// then collects them with all its protections; when it has run dry the search is reported back as done.
+let piloting = false;
+
+async function reportTask(id, body) {
+  return api('/api/collector/tasks/' + id, body).catch(() => null);
+}
+
+async function finishTask() {
+  const { autopilotTask: t, queue = [] } = await chrome.storage.local.get(['autopilotTask', 'queue']);
+  if (!t || queue.some((q) => q.task === t.id && (q.status === 'waiting' || q.status === 'working'))) return;
+  await chrome.storage.local.set({ autopilotTask: null });
+  await reportTask(t.id, { status: 'done', found: t.found || 0 });
+}
+
+async function autopilot() {
+  const s = await settings();
+  if (!s.autopilot || !s.api || !s.key || piloting || running) return;
+  const { queue, pause, today } = await queueState();
+  const { autopilotTask, autopilotLast = 0 } = await chrome.storage.local.get(['autopilotTask', 'autopilotLast']);
+  if (autopilotTask || pause || today.n >= s.dailyLimit || queue.some((q) => q.status === 'waiting' || q.status === 'working')) return;
+  if (Date.now() - autopilotLast < Math.max(5, s.autopilotEvery) * 60000) return;
+  piloting = true;
+  let tab;
+  let task;
+  let keepTab = false;
+  try {
+    await chrome.storage.local.set({ autopilotLast: Date.now() });
+    task = (await api('/api/collector/tasks/next')).task;
+    if (!task) return;
+    tab = await chrome.tabs.create({ url: task.url, active: false });
+    await waitLoaded(tab.id);
+    await sleep(Math.max(2, s.delay) * 1000 + Math.random() * 2000);
+    const blocked = await blockedIn(tab.id).catch(() => '');
+    if (blocked) {
+      // Hand the search back and wait for the merchant, exactly like the batch queue does
+      keepTab = true;
+      await reportTask(task.id, { status: 'queued', error: BLOCK_TEXT[blocked] });
+      await setPause({ reason: blocked, tabId: tab.id, url: task.url });
+      chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+      chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+      chrome.tabs.sendMessage(tab.id, { type: 'toast', ok: false, error: BLOCK_TEXT[blocked] + '。自动选品已暂停：完成后会自动继续。' }).catch(() => {});
+      await chrome.storage.local.set({ autopilotLast: 0 });
+      return;
+    }
+    if (task.search) {
+      // The search page can't take the keyword in its address: type it in
+      await inject(tab.id, 'MAIN');
+      if (!(await run(tab.id, (k) => window.__lumeeSearch(k), [task.keyword], 'MAIN'))) throw new Error('搜索页上找不到搜索框');
+      await sleep(4000 + Math.random() * 2000);
+    }
+    const pages = Math.min(5, Math.max(1, Math.ceil(task.max_items / 20) + 1));
+    const links = await scan(tab.id, pages, true, task.search ? 'MAIN' : 'ISOLATED');
+    // Best sellers first when the site tells us (1688 跨境找货: sales and repurchase rate)
+    links.sort((a, b) => (b.sold || 0) - (a.sold || 0) || (b.repurchase || 0) - (a.repurchase || 0));
+    // Skip what the store already has
+    const fresh = [];
+    for (let i = 0; i < links.length && fresh.length < task.max_items; i += 100) {
+      const chunk = links.slice(i, i + 100);
+      const st = await api('/api/collector/status', { urls: chunk.map((l) => l.url) });
+      chunk.forEach((l) => { if (!st.collected?.[l.url] && fresh.length < task.max_items) fresh.push(l); });
+    }
+    if (!fresh.length) {
+      await reportTask(task.id, { status: links.length ? 'done' : 'failed', found: links.length, error: links.length ? '' : '搜索结果页上没有找到商品（可能要先登录这个网站）' });
+      return;
+    }
+    await chrome.storage.local.set({ autopilotTask: { id: task.id, site: task.site, keyword: task.keyword, found: links.length } });
+    await enqueue(fresh.map((l) => ({ ...l, task: task.id, currency: task.currency, tags: [task.tag].filter(Boolean) })));
+  } catch (e) {
+    await remember({ ok: false, url: tab?.url || '', title: '自动选品', error: e.message });
+    const { autopilotTask } = await chrome.storage.local.get('autopilotTask');
+    if (task && autopilotTask?.id !== task.id) await reportTask(task.id, { status: 'failed', error: e.message });
+  } finally {
+    piloting = false;
+    if (tab && !keepTab) chrome.tabs.remove(tab.id).catch(() => {});
+  }
 }
 
 // ---------- Messages from the popup and the page button ----------
@@ -337,4 +422,4 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
 // Keep the queue going after rests, the daily limit, or if the worker was stopped in the middle
 chrome.alarms.create('tick', { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => runQueue());
+chrome.alarms.onAlarm.addListener(() => { runQueue(); autopilot(); });

@@ -55,7 +55,8 @@ class Pipeline
     {
         $d = app(CollectAi::class)->rewrite($store, $item->data);
         $risks = $d['ai_risks'] ?? [];
-        unset($d['ai_risks']);
+        $missing = $d['ai_missing'] ?? [];
+        unset($d['ai_risks'], $d['ai_missing']);
         [$d, $notes] = $this->cleaner->clean($store, $d);
         $d['variants'] = array_map(fn ($v, $old) => [...$v, 'price' => $old['price'] ?? $v['price'], 'compare_at_price' => $old['compare_at_price'] ?? $v['compare_at_price']],
             $d['variants'], array_pad($item->data['variants'] ?? [], count($d['variants']), []));
@@ -63,7 +64,11 @@ class Pipeline
         foreach ($risks as $r) {
             $notes[] = ['type' => 'ai', 'message' => $r];
         }
-        $item->forceFill(['data' => Item::normalize($d), 'checks' => [...($item->checks ?? []), 'notes' => $notes, 'ai' => now()->toIso8601String()]])->save();
+        if ($missing) {
+            // Not a reason to hold it back: the copy is written around it; the merchant can add it later
+            $notes[] = ['type' => 'missing', 'message' => '供应商没写：'.implode('、', array_slice($missing, 0, 8)).'（文案已用中性描述，不影响上架）'];
+        }
+        $item->forceFill(['data' => Item::normalize($d), 'checks' => [...($item->checks ?? []), 'notes' => $notes, 'ai' => now()->toIso8601String(), 'ai_v' => CollectAi::VERSION]])->save();
 
         return $this->fit($store, $item, true);
     }

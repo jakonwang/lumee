@@ -167,6 +167,12 @@
         <p class="hint" id="hiddenSitesInfo" hidden></p>
       </div>
       <div class="card">
+        <strong>自动选品（AI 店长）</strong>
+        <label class="check"><input type="checkbox" id="autopilot"> 开启：AI 店长安排的 1688 / Temu / SHEIN / 速卖通搜索，由插件自动搜索、扫描并采集</label>
+        <p class="hint">需要浏览器开着并已登录这些网站。插件每隔一段时间问后台有没有新的搜索任务，在后台标签页里打开搜索结果，只采集还没采集过的商品，同样遵守下面的防封保护。遇到验证码会暂停，你完成验证后自动继续。<span id="autopilotInfo"></span></p>
+        <label class="field"><span>每隔几分钟查一次新任务</span><input id="autopilotEvery" type="number" min="5" max="240"></label>
+      </div>
+      <div class="card">
         <strong>防封保护（批量采集）</strong>
         <p class="hint">像真人一样慢慢浏览：每个商品之间随机间隔、定时休息、每天限量。遇到验证码或登录页会立即暂停并打开那个页面，你完成验证后自动继续。默认值适合大多数情况，越慢越安全。</p>
         <div class="grid2">

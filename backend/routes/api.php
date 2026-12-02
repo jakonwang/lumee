@@ -35,6 +35,9 @@ use Illuminate\Support\Facades\Route;
 // Browser extension (采集插件): sends the product page the merchant has open. Its own key, not a login.
 Route::post('collector/pages', [\App\Http\Controllers\Admin\CollectController::class, 'fromExtension'])->middleware('throttle:60,1');
 Route::post('collector/status', [\App\Http\Controllers\Admin\CollectController::class, 'extensionStatus'])->middleware('throttle:120,1');
+// …and its autopilot (自动选品): takes the AI manager's queued product searches and reports how they went
+Route::post('collector/tasks/next', [\App\Http\Controllers\Admin\CollectController::class, 'nextTask'])->middleware('throttle:30,1');
+Route::post('collector/tasks/{task}', [\App\Http\Controllers\Admin\CollectController::class, 'reportTask'])->whereNumber('task')->middleware('throttle:60,1');
 
 Route::prefix('admin')->group(function () {
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -191,6 +194,9 @@ Route::prefix('admin')->group(function () {
                 Route::get('collect/pricing-rules', [$cl, 'rules']);
                 Route::put('collect/pricing-rules', [$cl, 'saveRules']);
                 Route::post('collect/extension-key', [$cl, 'extensionKey'])->middleware('throttle:10,1');
+                Route::get('collect/sourcing', [$cl, 'sourcing']);
+                Route::post('collect/sourcing', [$cl, 'queueSourcing'])->middleware('throttle:30,1');
+                Route::delete('collect/sourcing/{task}', [$cl, 'cancelSourcing'])->whereNumber('task');
                 Route::get('products/{product}/markets', [\App\Http\Controllers\Admin\MarketController::class, 'product']);
                 Route::put('products/{product}/markets', [\App\Http\Controllers\Admin\MarketController::class, 'updateProduct']);
                 Route::post('products/{product}/market-fit', [\App\Http\Controllers\Admin\MarketController::class, 'productFit'])->middleware('throttle:30,1');

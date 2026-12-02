@@ -624,7 +624,9 @@ class Tools
     {
         $item = CollectedItem::where('status', 'ready')->find($itemId) ?? throw new RuntimeException('审核池里没有这个待上架的商品');
         $pipeline = app(Pipeline::class);
-        if (empty($item->checks['ai']) && LeadAi::ready($this->store)) {
+        $held = collect($item->checks['notes'] ?? [])->where('type', 'ai')->isNotEmpty();
+        $stale = $held && (int) ($item->checks['ai_v'] ?? 1) < \App\Collect\CollectAi::VERSION;   // held back under older, stricter rules
+        if ((empty($item->checks['ai']) || $stale) && LeadAi::ready($this->store)) {
             $item = $pipeline->rewrite($this->store, $item);
         }
         if (! empty($item->checks['duplicate'])) {

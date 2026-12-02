@@ -163,6 +163,8 @@ pref('restMinutes', 'restMinutes', int(1, 120, 3));
 pref('dailyLimit', 'dailyLimit', int(1, 2000, 150));
 pref('floatButton', 'floatButton', (el) => el.checked);
 pref('closeTabs', 'closeTabs', (el) => el.checked);
+pref('autopilot', 'autopilot', (el) => el.checked);
+pref('autopilotEvery', 'autopilotEvery', int(5, 240, 10));
 
 // ---------- Current page ----------
 async function loadPage() {
@@ -438,7 +440,7 @@ chrome.storage.onChanged.addListener((c) => {
 
 // ---------- Start ----------
 (async () => {
-  conf = await chrome.storage.local.get(['api', 'key', 'currency', 'tags', 'delay', 'floatButton', 'closeTabs', 'hiddenSites', 'gapMin', 'gapMax', 'restEvery', 'restMinutes', 'dailyLimit']);
+  conf = await chrome.storage.local.get(['api', 'key', 'currency', 'tags', 'delay', 'floatButton', 'closeTabs', 'hiddenSites', 'gapMin', 'gapMax', 'restEvery', 'restMinutes', 'dailyLimit', 'autopilot', 'autopilotEvery', 'autopilotTask', 'autopilotLast']);
   fillCurrencies($('currency'), conf.currency);
   fillCurrencies($('defCurrency'), conf.currency || 'CNY');
   $('api').value = conf.api || '';
@@ -452,6 +454,10 @@ chrome.storage.onChanged.addListener((c) => {
   $('dailyLimit').value = conf.dailyLimit || 150;
   $('floatButton').checked = conf.floatButton !== false;
   $('closeTabs').checked = conf.closeTabs !== false;
+  $('autopilot').checked = conf.autopilot === true;
+  $('autopilotEvery').value = conf.autopilotEvery || 10;
+  const ap = conf.autopilotTask ? `正在执行：${conf.autopilotTask.site} 搜索「${conf.autopilotTask.keyword}」` : conf.autopilotLast ? `上次检查：${new Date(conf.autopilotLast).toLocaleTimeString()}` : '';
+  $('autopilotInfo').textContent = ap ? ' ' + ap : '';
   if (conf.hiddenSites?.length) {
     $('hiddenSitesInfo').hidden = false;
     $('hiddenSitesInfo').innerHTML = `这些网站上隐藏了按钮：${esc(conf.hiddenSites.join('、'))} <a href="#" id="unhide">恢复</a>`;

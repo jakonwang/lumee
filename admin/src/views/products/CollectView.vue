@@ -13,6 +13,7 @@ import {
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 import MarketFitChips, { type Fit } from '@/components/MarketFitChips.vue'
+import SourcingCard from './SourcingCard.vue'
 
 type Status = 'ready' | 'pending' | 'failed' | 'published' | 'rejected'
 interface Note { type: string; message: string }
@@ -255,6 +256,8 @@ async function copy(text: string) {
       </div>
       <p class="muted small">{{ t('只读取页面公开的商品数据。开启了访问防护或需要登录的网站（如 1688、速卖通）请用浏览器插件采集。采集在后台进行，需要运行队列。') }}</p>
     </NCard>
+
+    <SourcingCard @collected="load(true)" />
 
     <NCard size="small" class="list-card">
       <div class="tabs" role="tablist">
