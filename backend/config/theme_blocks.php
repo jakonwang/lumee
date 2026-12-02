@@ -401,5 +401,11 @@ return [
                 'typography.heading_font' => ['Playfair Display', 'Cinzel'], 'typography.body_font' => ['Lato', 'Inter'],
                 'style.radius' => '0', 'style.buttons' => 'square', 'style.cards' => 'plain', 'style.image_ratio' => '3/4', 'style.density' => 'airy'],
         ],
+        'jewelry_luxe' => [
+            'name' => '高端饰品 · 金调极简', 'description' => '象牙白底、墨黑文字、金色细线点缀、高对比衬线标题，4:5 竖图大留白，适合金饰、耳环、项链（推荐配合 Luxe 主题）',
+            'settings' => ['colors.background' => '#FAF8F4', 'colors.text' => '#1A1A1A', 'colors.accent' => '#C2A36B',
+                'typography.heading_font' => ['Bodoni Moda', 'Cormorant Garamond', 'Playfair Display'], 'typography.body_font' => ['Jost', 'Inter'],
+                'style.radius' => '0', 'style.buttons' => 'square', 'style.cards' => 'plain', 'style.image_ratio' => '4/5', 'style.density' => 'airy'],
+        ],
     ],
 ];

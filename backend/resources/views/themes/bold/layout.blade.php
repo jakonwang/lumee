@@ -34,6 +34,7 @@
 
     /* Hero: big type on black when there's no image */
     .hero:not(.has-img) { background: #111; color: #fff; }
+    .hero:not(.has-img) p { color: rgba(255, 255, 255, .78); }
     .hero:not(.has-img)::before { display: none; }
     .hero h1 { font-size: clamp(40px, 8vw, 88px); text-transform: uppercase; }
     .hero:not(.has-img) .btn, .hero.has-img .btn { background: #fff; color: #111; }
@@ -53,6 +54,7 @@
     .feature h3 { text-transform: uppercase; font-weight: 700; }
     .drawer > ul > li > a { text-transform: uppercase; font-weight: 700; }
     footer.site { background: #111; color: #bbb; }
-    footer .tagline, .footer-links { color: #fff; }
+    footer .tagline, .footer-links, .footer-name { color: #fff; }
+    footer.site .footer-bottom { border-color: #333; }
 </style>
 @endpush

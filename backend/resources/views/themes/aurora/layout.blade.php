@@ -47,11 +47,13 @@
     <style>:root { {!! $theme->cssVariables() !!} }</style>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
-        body { margin: 0; background: var(--ivory); color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; }
+        body { margin: 0; background: var(--ivory); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+        h1, h2, h3 { text-wrap: balance; }
+        :focus-visible { outline: 2px solid var(--rose-gold-500); outline-offset: 3px; }
         /* Blocks (any page): spacing and headings */
         .section { padding-block: 72px; }
-        .section-head { text-align: center; margin-bottom: 40px; }
-        .section-head h2 { font-size: clamp(28px, 4vw, 38px); margin: 8px 0 0; }
+        .section-head { text-align: center; margin-bottom: 44px; }
+        .section-head h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; margin: 10px 0 0; }
         .prose { color: var(--ink-muted); line-height: 1.8; white-space: pre-line; }
         @media (max-width: 720px) { .section { padding-block: 48px; } }
         /* Blocks shown only on computers / only on phones (block setting "visibility") */
@@ -70,17 +72,30 @@
         .logo { font-family: var(--font-display); font-size: 28px; letter-spacing: .25em; text-transform: uppercase; color: var(--rose-gold-700); line-height: 1.1; }
         .logo img { display: block; width: auto; max-width: 220px; object-fit: contain; }
         nav.main { display: flex; gap: 28px; font-size: 13px; letter-spacing: .15em; text-transform: uppercase; }
+        nav.main { align-items: center; }
+        nav.main > a, nav.main .has-sub > a { position: relative; display: inline-block; padding-block: 6px; }
+        nav.main > a::after, nav.main .has-sub > a::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .3s ease; }
+        nav.main > a:hover::after, nav.main .has-sub:hover > a::after { transform: scaleX(1); }
         nav.main a:hover { color: var(--rose-gold-500); }
         .eyebrow { font-size: 11px; letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--rose-gold-500); }
         .display { font-family: var(--font-display); font-weight: 600; }
-        .btn { display: inline-block; padding: 14px 36px; border-radius: var(--radius-pill); background: var(--gradient-metal); color: var(--on-primary); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; border: none; cursor: pointer; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; transition: background-color .25s, color .25s, border-color .25s, filter .25s; padding: 14px 36px; border-radius: var(--radius-pill); background: var(--gradient-metal); color: var(--on-primary); font-size: 13px; letter-spacing: .2em; text-transform: uppercase; border: none; cursor: pointer; }
         .btn:hover { filter: brightness(1.05); }
-        footer.site { margin-top: 96px; border-top: 1px solid var(--border); padding: 48px 0; text-align: center; color: var(--ink-muted); font-size: 13px; }
+        footer.site { margin-top: 96px; border-top: 1px solid var(--border); padding: 56px 0 28px; text-align: center; color: var(--ink-muted); font-size: 13px; }
+        .footer-top { display: grid; justify-items: center; gap: 24px; padding-bottom: 36px; }
+        .footer-name { font-family: var(--font-display); font-size: 26px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink); }
+        .footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+        .footer-prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+        .footer-prefs .lang-switch, .footer-prefs .currency-form { margin: 0; }
+        @media (max-width: 720px) { .footer-bottom, .footer-prefs { justify-content: center; flex-direction: column; } }
         footer .rule { color: var(--rose-gold-300); letter-spacing: .3em; margin-bottom: 12px; }
-        footer .tagline { font-family: var(--font-display); font-size: 20px; color: var(--ink); margin-bottom: 14px; }
+        footer .tagline { font-size: 14px; color: var(--ink-muted); max-width: 460px; margin: 8px auto 0; line-height: 1.6; }
         .btn-block { display: block; width: 100%; text-align: center; }
+        /* Product page buy button: one line, even with long labels ("Añadir a la cesta") */
+        .buy-row .btn { padding-inline: 18px; letter-spacing: .12em; line-height: 1.25; text-align: center; }
         .btn-ghost { background: none; color: var(--rose-gold-700); border: 1px solid var(--rose-gold-300); }
-        .header-right { display: flex; align-items: center; gap: 28px; }
+        .header-right { display: flex; align-items: center; gap: 32px; }
+        .header-icons { display: flex; align-items: center; gap: 22px; }
         .bag { position: relative; display: flex; color: var(--ink); padding: 6px; margin: -6px; }   /* 34×34 tap area */
         .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
         .footer-links a { display: inline-block; padding-block: 6px; }
@@ -96,6 +111,7 @@
         .currency-form { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 13px; }
         .currency-form select { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
         input, select, textarea { font: inherit; color: inherit; }
+        button { font-family: inherit; }
         .field { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
         .field:focus { outline: none; border-color: var(--rose-gold-500); box-shadow: 0 0 0 3px var(--rose-gold-100); }
         /* Desktop dropdowns: open on hover and on keyboard focus */
@@ -120,7 +136,7 @@
         .drawer > ul > li > a { font-family: var(--font-display); font-size: 22px; }
         .drawer li ul { margin-top: 8px; padding-inline-start: 14px; }
         .drawer li ul a { display: block; padding: 6px 0; color: var(--ink-muted); }
-        .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; margin-bottom: 28px; color: var(--ink); }
+        .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 32px; color: var(--ink); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
         .footer-links a:hover { color: var(--rose-gold-500); }
         @media (max-width: 720px) {
             nav.main { display: none; }
@@ -128,13 +144,13 @@
             header.site .wrap { position: relative; }
             .logo { font-size: 20px; letter-spacing: .18em; position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100% - 300px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .logo img { max-width: 100%; max-height: 40px; }
-            .header-right { gap: 18px; }
+            .header-right, .header-icons { gap: 18px; }
         }
         /* Phones: four icons leave no room for a centered name, so the logo sits beside the menu button and shrinks */
         @media (max-width: 520px) {
             header.site .wrap { gap: 12px; min-height: 60px; }
             .logo { position: static; transform: none; flex: 1; min-width: 0; max-width: none; font-size: 17px; letter-spacing: .1em; }
-            .header-right { gap: 14px; }
+            .header-right, .header-icons { gap: 14px; }
         }
     </style>
     @stack('head')
@@ -184,6 +200,7 @@
                         @endif
                     @endforeach
                 </nav>
+                <div class="header-icons">
                 <a class="bag" href="/search" aria-label="{{ __('Search') }}" title="{{ __('Search') }}">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 </a>
@@ -198,6 +215,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
                     @if ($cartCount > 0)<span class="bag-count">{{ $cartCount }}</span>@endif
                 </a>
+                </div>
             </div>
         </div>
     </header>
@@ -255,58 +273,66 @@
 
     <footer class="site">
         <div class="wrap">
-            @if ($theme->setting('footer.tagline'))
-                <div class="tagline">{{ $theme->setting('footer.tagline') }}</div>
-            @endif
-            @php($storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu))
-            @if ($footerMenu || $storesLink)
-                <nav class="footer-links" aria-label="{{ __('Footer') }}">
-                    @foreach ($footerMenu as $item)
-                        <a href="{{ $item['href'] }}">{{ $item['title'] }}</a>
-                        @foreach ($item['children'] as $child)
-                            <a href="{{ $child['href'] }}">{{ $child['title'] }}</a>
-                        @endforeach
-                    @endforeach
-                    @if ($storesLink)<a href="/stores">{{ __('Find a store') }}</a>@endif
-                </nav>
-            @endif
-            @if (count($seoLanguages) > 1)
-                {{-- Language picker: absolute links so they are not re-prefixed --}}
-                <nav class="lang-switch" aria-label="{{ __('Language') }}">
-                    @foreach ($seoLanguages as $code)
-                        <a href="{{ $store->storefrontUrl().$l10n->url($seoPath, $code) }}" hreflang="{{ $code }}" lang="{{ $code }}"
-                           @if ($code === app()->getLocale()) aria-current="true" @endif>{{ \App\I18n\Localization::languages()[$code] }}</a>
-                    @endforeach
-                </nav>
-            @endif
-            @php($regions = \App\Markets\Storefront::regions($store, $seoPath))
-            @if ($regions)
-                {{-- Country/region: each market has its own prices and currency. Absolute URLs (not re-prefixed). --}}
-                <div class="currency-form region-form">
-                    <label for="region-select">{{ __('Country/region') }}</label>
-                    {{-- The pick is remembered, so the automatic country site never overrides it --}}
-                    <select id="region-select" onchange="document.cookie = 'lumee_market_choice=' + this.selectedOptions[0].dataset.choice + '; path=/; max-age=31536000; samesite=lax'; location.href = this.value">
-                        @foreach ($regions as $r)
-                            <option value="{{ $r['href'] }}" data-choice="{{ $r['choice'] }}" @selected($r['current'])>{{ $r['label'] }}</option>
-                        @endforeach
-                    </select>
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <div class="footer-name">{{ $store->name }}</div>
+                    @if ($theme->setting('footer.tagline'))
+                        <div class="tagline">{{ $theme->setting('footer.tagline') }}</div>
+                    @endif
                 </div>
-            @endif
-            @php($offered = \App\Currency\CurrencySettings::for($store)->offered())
-            @if (count($offered) > 1)
-                <form method="post" action="/currency" class="currency-form">
-                    @csrf
-                    <label for="currency-select">{{ __('Currency') }}</label>
-                    <select id="currency-select" name="currency" onchange="this.form.submit()">
-                        @foreach ($offered as $code)
-                            <option value="{{ $code }}" @selected($px->currency() === $code)>{{ $code }}</option>
+                @php($storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu))
+                @if ($footerMenu || $storesLink)
+                    <nav class="footer-links" aria-label="{{ __('Footer') }}">
+                        @foreach ($footerMenu as $item)
+                            <a href="{{ $item['href'] }}">{{ $item['title'] }}</a>
+                            @foreach ($item['children'] as $child)
+                                <a href="{{ $child['href'] }}">{{ $child['title'] }}</a>
+                            @endforeach
                         @endforeach
-                    </select>
-                    <noscript><button type="submit">{{ __('Change') }}</button></noscript>
-                </form>
-            @endif
-            <div class="rule" aria-hidden="true">— {{ mb_strtoupper($store->name) }} —</div>
-            <div>&copy; {{ date('Y') }} {{ $store->name }}@if ($theme->setting('footer.show_powered_by')) · {{ __('Powered by Lumée') }} @endif</div>
+                        @if ($storesLink)<a href="/stores">{{ __('Find a store') }}</a>@endif
+                    </nav>
+                @endif
+            </div>
+            <div class="footer-bottom">
+            <div class="footer-prefs">
+                @if (count($seoLanguages) > 1)
+                    {{-- Language picker: absolute links so they are not re-prefixed --}}
+                    <nav class="lang-switch" aria-label="{{ __('Language') }}">
+                        @foreach ($seoLanguages as $code)
+                            <a href="{{ $store->storefrontUrl().$l10n->url($seoPath, $code) }}" hreflang="{{ $code }}" lang="{{ $code }}"
+                               @if ($code === app()->getLocale()) aria-current="true" @endif>{{ \App\I18n\Localization::languages()[$code] }}</a>
+                        @endforeach
+                    </nav>
+                @endif
+                @php($regions = \App\Markets\Storefront::regions($store, $seoPath))
+                @if ($regions)
+                    {{-- Country/region: each market has its own prices and currency. Absolute URLs (not re-prefixed). --}}
+                    <div class="currency-form region-form">
+                        <label for="region-select">{{ __('Country/region') }}</label>
+                        {{-- The pick is remembered, so the automatic country site never overrides it --}}
+                        <select id="region-select" onchange="document.cookie = 'lumee_market_choice=' + this.selectedOptions[0].dataset.choice + '; path=/; max-age=31536000; samesite=lax'; location.href = this.value">
+                            @foreach ($regions as $r)
+                                <option value="{{ $r['href'] }}" data-choice="{{ $r['choice'] }}" @selected($r['current'])>{{ $r['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                @php($offered = \App\Currency\CurrencySettings::for($store)->offered())
+                @if (count($offered) > 1)
+                    <form method="post" action="/currency" class="currency-form">
+                        @csrf
+                        <label for="currency-select">{{ __('Currency') }}</label>
+                        <select id="currency-select" name="currency" onchange="this.form.submit()">
+                            @foreach ($offered as $code)
+                                <option value="{{ $code }}" @selected($px->currency() === $code)>{{ $code }}</option>
+                            @endforeach
+                        </select>
+                        <noscript><button type="submit">{{ __('Change') }}</button></noscript>
+                    </form>
+                @endif
+            </div>
+            <div class="footer-legal">&copy; {{ date('Y') }} {{ $store->name }}@if ($theme->setting('footer.show_powered_by')) · {{ __('Powered by Lumée') }} @endif</div>
+            </div>
         </div>
     </footer>
 
