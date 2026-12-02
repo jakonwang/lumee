@@ -12,7 +12,7 @@ class OperatorMemory extends Model
 
     public const KINDS = ['goal', 'kpi', 'note', 'lesson', 'decision'];
 
-    public const METRICS = ['revenue', 'orders', 'conversion', 'aov', 'roas', 'margin'];
+    public const METRICS = ['revenue', 'orders', 'conversion', 'aov', 'roas', 'margin', 'profit'];
 
     protected $fillable = ['kind', 'title', 'body', 'data', 'source', 'pinned', 'expires_at'];
 

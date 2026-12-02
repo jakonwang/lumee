@@ -311,6 +311,9 @@ class Operator
           and move on; never try to work around a limit.
         - Some tools need the merchant's approval: they answer "pending" and run once approved. Don't file the same
           request twice (list_pending_approvals).
+        - Aim for profit, not sales: judge products, prices, promotions and ads by profit_last_30_days (after goods, payment
+          fees, shipping, returns, ads and AI). A product in losing_products loses money on every sale: raise its price
+          within the limits, or retire it. Never buy revenue at a loss.
         - Only publish products that fit the brand and have a healthy margin (normally 50% or more). Skip anything with
           brand names, medical or safety claims, or a likely duplicate; the merchant decides those.
         - Find products yourself, never wait for the merchant to collect them: when the review pool has fewer good
@@ -433,6 +436,7 @@ class Operator
             'store' => ['name' => $store->name, 'currency' => $store->baseCurrency(), 'markets' => $markets->map(fn ($m) => ['id' => $m->id, 'name' => $m->name,
                 'countries' => (array) $m->countries, 'language' => $m->default_locale, 'currency' => $m->currency])->all()],
             'traffic_and_sales' => $sites,
+            'profit_last_30_days' => $this->profit($store, $today),
             'catalog' => ['active' => Product::where('status', 'active')->count(), 'draft' => Product::where('status', 'draft')->count(),
                 'test_verdicts' => $verdicts, 'review_pool_ready' => CollectedItem::where('status', 'ready')->count()],
             'site_searches_30_days' => $searches,
@@ -458,6 +462,29 @@ class Operator
         return "Today's store facts (JSON):\n".json_encode($facts, JSON_UNESCAPED_UNICODE | ($kind === 'chat' ? 0 : JSON_PRETTY_PRINT))
             ."\n\nThe merchant's goals: ".($goals !== '' ? $goals : '(none given — grow sales sensibly)')
             ."\n\n".$ask;
+    }
+
+    /**
+     * The profit ledger, so the manager optimises for profit, not sales: totals in the store currency (major units),
+     * the products that lose money on each sale, and what makes the numbers unreliable (missing costs).
+     */
+    private function profit(Store $store, CarbonImmutable $today): ?array
+    {
+        $r = rescue(fn () => app(\App\Profit\ProfitReport::class)->build($store, $today->subDays(29), $today->endOfDay()), null, false);
+        if (! $r || ! $r['totals']['orders']) {
+            return null;
+        }
+        $major = fn (int $v) => round($v / 100, 2);
+        $t = $r['totals'];
+
+        return [
+            'net_sales' => $major($t['revenue']), 'goods' => $major($t['goods']), 'payment_fees' => $major($t['fees']), 'shipping' => $major($t['shipping']),
+            'return_reserve' => $major($t['reserve']), 'contribution' => $major($t['contribution']), 'contribution_margin_pct' => $t['contribution_margin'],
+            'ad_spend' => $major($t['ads']), 'ai_spend' => $major($t['ai']), 'profit' => $major($t['profit']), 'profit_margin_pct' => $t['profit_margin'],
+            'losing_products' => collect($r['products'])->where('contribution', '<', 0)->take(5)
+                ->map(fn ($p) => ['product_id' => $p['product_id'], 'title' => $p['label'], 'units' => $p['units'], 'contribution' => $major($p['contribution'])])->values()->all(),
+            'notes' => $r['notes'],
+        ];
     }
 
     /** Counts from the store-wide toolkit, so the run knows where to look first */

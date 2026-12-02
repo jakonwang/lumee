@@ -122,6 +122,10 @@ Route::prefix('admin')->group(function () {
 
             Route::middleware('perm:analytics')->get('analytics', AnalyticsController::class);
             Route::middleware('perm:analytics')->get('analytics/retention', \App\Http\Controllers\Admin\RetentionController::class);
+            Route::middleware('perm:analytics')->group(function () {   // profit ledger: sales after goods, fees, shipping, returns, ads and AI
+                Route::get('profit', [\App\Http\Controllers\Admin\ProfitController::class, 'report']);
+                Route::put('profit/settings', [\App\Http\Controllers\Admin\ProfitController::class, 'settings']);
+            });
             Route::middleware('perm:analytics')->group(function () {   // ad performance: spend vs orders per platform, market, campaign
                 $ads = \App\Http\Controllers\Admin\AdPerformanceController::class;
                 Route::get('ads/report', [$ads, 'report']);

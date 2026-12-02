@@ -120,7 +120,7 @@ export const hours = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h)
 export const weekdays = [t('周一'), t('周二'), t('周三'), t('周四'), t('周五'), t('周六'), t('周日')].map((label, i) => ({ label, value: i + 1 }))
 export const metrics = [
   { label: t('销售额'), value: 'revenue' }, { label: t('订单数'), value: 'orders' }, { label: t('转化率（%）'), value: 'conversion' },
-  { label: t('客单价'), value: 'aov' }, { label: t('广告 ROAS'), value: 'roas' }, { label: t('毛利率（%）'), value: 'margin' },
+  { label: t('客单价'), value: 'aov' }, { label: t('广告 ROAS'), value: 'roas' }, { label: t('毛利率（%）'), value: 'margin' }, { label: t('净利润'), value: 'profit' },
 ]
 export const metricLabel = (k: string) => metrics.find((m) => m.value === k)?.label ?? k
 export const periods = [{ label: t('每周'), value: 'week' }, { label: t('每月'), value: 'month' }]

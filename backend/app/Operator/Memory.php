@@ -55,17 +55,24 @@ class Memory
         $elapsed = max(0.01, min(1, $from->diffInSeconds($now) / max(1, $from->diffInSeconds($end))));
         $actual = rescue(fn () => self::actual($store, $metric, $marketId, $from, $now), null, false);
         // Totals (revenue, orders) are compared with the pro-rated target; rates (conversion, AOV, ROAS) with the target itself
-        $expected = in_array($metric, ['revenue', 'orders'], true) ? $target * $elapsed : $target;
+        $expected = in_array($metric, ['revenue', 'orders', 'profit'], true) ? $target * $elapsed : $target;
 
         return ['metric' => $metric, 'market_id' => $marketId, 'period' => $period, 'target' => $target, 'actual' => $actual,
             'period_elapsed_pct' => (int) round($elapsed * 100), 'on_track' => $actual === null || $target <= 0 ? null : $actual >= $expected];
     }
 
-    /** revenue in the store currency (major units), conversion in %, AOV in the store currency, ROAS = revenue / ad spend; margin is not tracked yet (null). */
+    /** revenue in the store currency (major units), conversion in %, AOV in the store currency, ROAS = revenue / ad spend; margin = contribution margin % and profit (store currency) from the profit ledger. */
     public static function actual(Store $store, string $metric, ?int $marketId, CarbonImmutable $from, CarbonImmutable $to): ?float
     {
-        if ($metric === 'margin') {
-            return null;
+        if ($metric === 'margin' || $metric === 'profit') {
+            // From the profit ledger: margin = contribution margin % (after goods, fees, shipping, returns); profit = after ads and AI too
+            $r = app(\App\Profit\ProfitReport::class)->build($store, $from, $to);
+            $row = $marketId ? collect($r['markets'])->firstWhere('key', $marketId) : $r['totals'];
+            if (! $row) {
+                return $metric === 'profit' ? 0.0 : null;
+            }
+
+            return $metric === 'margin' ? $row['contribution_margin'] : round(($marketId ? $row['after_ads'] : $row['profit']) / 100, 2);
         }
         $insights = app(DesignInsights::class);
         $market = $marketId ? Market::find($marketId) : null;

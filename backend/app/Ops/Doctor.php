@@ -64,6 +64,9 @@ class Doctor
         if ($thin) {
             $add('low_margin', 'warning', __(':n 件在售商品毛利低于 :floor%，请调高售价', ['n' => $thin, 'floor' => $floor]), 'products');
         }
+        if (\App\Profit\ProfitSettings::get($store)['shipping_cost_per_order'] <= 0) {
+            $add('shipping_cost', 'warning', __('还没有填每单运费成本：利润台账会算高利润'), 'profit');
+        }
         if (! PricingRule::exists()) {
             $add('pricing_rule', 'warning', __('没有定价规则：采集的商品会用默认加价（成本 × 3 + 2）'), 'collect');
         }
