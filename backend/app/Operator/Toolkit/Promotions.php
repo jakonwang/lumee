@@ -31,6 +31,8 @@ class Promotions extends ToolkitGroup
             'list_promotions' => ['area' => 'promotions', 'risk' => 'read', 'label' => '查看促销'],
             'create_sale' => ['area' => 'promotions', 'limit' => 'promotions_per_week', 'period' => 'week', 'risk' => 'high', 'default' => 'auto', 'undo' => true, 'label' => '创建限时折扣'],
             'create_discount_code' => ['area' => 'promotions', 'limit' => 'promotions_per_week', 'period' => 'week', 'risk' => 'high', 'default' => 'approve', 'undo' => true, 'label' => '创建折扣码'],
+            'suggest_bundles' => ['area' => 'promotions', 'risk' => 'read', 'label' => '查看组合套装建议'],
+            'create_bundle' => ['area' => 'promotions', 'limit' => 'promotions_per_week', 'period' => 'week', 'risk' => 'high', 'default' => 'approve', 'undo' => true, 'label' => '创建组合套装'],
         ];
     }
 
@@ -59,6 +61,13 @@ class Promotions extends ToolkitGroup
                 'ends_at' => ['type' => 'string', 'description' => 'ISO 8601 in the store time zone, within 30 days'],
                 'reason' => self::reason(),
             ], ['code', 'type', 'value', 'usage_limit', 'ends_at']),
+            self::def($ctx, 'suggest_bundles', 'Pairs of products to sell together as a set at a small discount (a bundle raises the order value): different kinds worn together (earrings + necklace), similar prices, same product line or collection first, with the largest discount (15/10/5%) that keeps the margin floor. Only products with a cost price.', []),
+            self::def($ctx, 'create_bundle', "Create a bundle: 2–3 products bought together get percent off the set (the cart applies it; the product pages show it). At most {$max}% off, every variant must keep a margin of {$floor}% or more, ends within ".\App\Promotions\Bundles::MAX_DAYS.' days. Use suggest_bundles first.', [
+                'product_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => '2–3 products'],
+                'percent' => ['type' => 'integer', 'description' => "1–{$max}"],
+                'title' => ['type' => 'string', 'description' => 'Shopper-facing set name in the store language, e.g. "The Everyday Gold Set"'],
+                'reason' => self::reason(),
+            ], ['product_ids', 'percent']),
         ];
     }
 
@@ -68,12 +77,18 @@ class Promotions extends ToolkitGroup
             'list_promotions' => [$this->list()],
             'create_sale' => $this->sale($in),
             'create_discount_code' => $this->code($in),
+            'suggest_bundles' => [['bundles' => app(\App\Promotions\Bundles::class)->suggest($this->store())]],
+            'create_bundle' => $this->bundle($in),
         };
     }
 
     public function propose(string $name, array $in): array
     {
-        $name === 'create_sale' ? $this->checkSale($in) : $this->checkCode($in);
+        match ($name) {
+            'create_sale' => $this->checkSale($in),
+            'create_bundle' => app(\App\Promotions\Bundles::class)->check($this->store(), (array) ($in['product_ids'] ?? []), (int) ($in['percent'] ?? 0)),
+            default => $this->checkCode($in),
+        };
 
         return $in;
     }
@@ -178,6 +193,22 @@ class Promotions extends ToolkitGroup
 
         return [['promotion_id' => $p->id, 'title' => $p->title, 'percent' => $percent, 'starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String(),
             'status' => $p->status()], ['promotion', $p->id], ['type' => 'promotion', 'id' => $p->id]];
+    }
+
+    private function bundle(array $in): array
+    {
+        $percent = (int) ($in['percent'] ?? 0);
+        $products = app(\App\Promotions\Bundles::class)->check($this->store(), (array) ($in['product_ids'] ?? []), $percent);
+        $p = Promotion::create([
+            'title' => Str::limit(trim((string) ($in['title'] ?? '')), 110, '') ?: Str::limit($products->pluck('title')->implode(' + '), 110, ''),
+            'type' => 'bundle', 'value_type' => 'percentage', 'combines_with_codes' => false, 'enabled' => true,
+            'config' => ['value' => $percent, 'product_ids' => $products->pluck('id')->values()->all()],
+            'starts_at' => now(), 'ends_at' => now()->addDays(\App\Promotions\Bundles::MAX_DAYS),
+        ]);
+        PageCache::bump($this->store()->id);
+
+        return [['promotion_id' => $p->id, 'title' => $p->title, 'percent' => $percent, 'product_ids' => $p->config['product_ids'],
+            'ends_at' => $p->ends_at?->toIso8601String()], ['promotion', $p->id], ['type' => 'promotion', 'id' => $p->id]];
     }
 
     private function checkCode(array $in): array

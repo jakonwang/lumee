@@ -9,8 +9,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "Frequently bought together" and cart suggestions. A product's companions are the ones the merchant
- * picked (products.upsell_ids), else the products most often bought in the same orders (last 180 days,
+ * "Frequently bought together" and cart suggestions. A product's companions are its running bundle's other products
+ * first (they come with a discount), then the ones the merchant picked (products.upsell_ids), else the products most
+ * often bought in the same orders (last 180 days,
  * cached for 6 hours). Only active, buyable products with a single variant are offered for one-click
  * add; others link to their page.
  */
@@ -36,7 +37,10 @@ class Upsells
 
     public function forProduct(Product $p, int $limit = 3): Collection
     {
-        return $this->load($this->companionIds($p, 10), [$p->id], $limit);
+        $bundle = app(\App\Promotions\Bundles::class)->forProduct($p);
+        $ids = array_values(array_unique([...array_map('intval', (array) ($bundle?->config['product_ids'] ?? [])), ...$this->companionIds($p, 10)]));
+
+        return $this->load($ids, [$p->id], $limit);
     }
 
     public function forCart(?Cart $cart, int $limit = 4): Collection

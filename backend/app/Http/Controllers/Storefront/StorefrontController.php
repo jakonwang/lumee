@@ -58,9 +58,10 @@ class StorefrontController extends Controller
         }
 
         $together = app(\App\Catalog\Upsells::class)->forProduct($product);
+        $bundle = app(\App\Promotions\Bundles::class)->forProduct($product);   // shown with "frequently bought together"
         $related = $related->whereNotIn('id', $together->pluck('id'))->values();
 
-        return view($current->themeView('product'), compact('product', 'reviews', 'reviewSettings', 'ratingBreakdown', 'related', 'together'));
+        return view($current->themeView('product'), compact('product', 'reviews', 'reviewSettings', 'ratingBreakdown', 'related', 'together', 'bundle'));
     }
 
     /** "Email me when it's back" on a sold-out variant. */

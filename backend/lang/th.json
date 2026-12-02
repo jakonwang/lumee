@@ -816,5 +816,9 @@
     "Purchased in store": "ซื้อที่ร้าน",
     "In store": "ที่ร้าน",
     "Find a store": "ค้นหาสาขา",
-    "You have asked a lot today. Please contact the store for more help.": "วันนี้คุณถามคำถามไปหลายข้อแล้ว หากต้องการความช่วยเหลือเพิ่มเติม โปรดติดต่อร้านค้า"
+    "You have asked a lot today. Please contact the store for more help.": "วันนี้คุณถามคำถามไปหลายข้อแล้ว หากต้องการความช่วยเหลือเพิ่มเติม โปรดติดต่อร้านค้า",
+    "Complete the set": "ซื้อให้ครบเซ็ต",
+    "Buy them together and save :percent% on the set.": "ซื้อพร้อมกันประหยัด :percent% สำหรับทั้งเซ็ต",
+    "In the set": "อยู่ในเซ็ต",
+    "Add the set to bag": "ใส่ทั้งเซ็ตลงถุง"
 }

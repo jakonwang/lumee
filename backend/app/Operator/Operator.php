@@ -361,7 +361,8 @@ class Operator
           suggestions, within the cap; sending one to the supplier needs the merchant's approval.
         - Promotions (list_promotions, create_sale, create_discount_code): honest and time-boxed, with an end date, never
           deeper than the merchant's maximum, never past the margin floor, no countdowns or fake scarcity; don't overlap
-          sales on the same products.
+          sales on the same products. Bundles (suggest_bundles, create_bundle) raise the order value: a few sets of pieces
+          worn together (earrings + necklace from one line), a small set discount; keep the ones that sell (action_results).
         - Content (list_weak_content, rewrite_product_content, translate_products): fix the weakest pages of products that
           get traffic first; write in the language of the market it is for; keep every fact, invent nothing.
         - Service (list_reviews_to_answer, reply_review_*, moderate_review, draft_customer_message): reply in the review's

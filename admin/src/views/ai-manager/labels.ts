@@ -48,7 +48,7 @@ export const toolLabels: Record<string, string> = {
   schedule_campaign_design: t('安排活动装修'), assign_product_line: t('整理产品线'),
   create_stock_transfer: t('起草库存调拨'), fill_specs: t('补全规格参数'),
   set_market_price: t('调整市场价格'), draft_purchase_order: t('起草采购单'), send_purchase_order: t('发出采购单'),
-  create_sale: t('创建限时折扣'), create_discount_code: t('创建折扣码'), rewrite_product_content: t('改写商品文案'),
+  create_sale: t('创建限时折扣'), create_discount_code: t('创建折扣码'), suggest_bundles: t('查看组合套装建议'), create_bundle: t('创建组合套装'), rewrite_product_content: t('改写商品文案'),
   translate_products: t('翻译商品到市场语言'), reply_review_positive: t('回复好评'), reply_review_negative: t('回复差评'),
   moderate_review: t('审核评论'), answer_questions: t('回答商品问答'), draft_customer_message: t('给客户发消息'), hold_order: t('暂停订单发货'),
   release_order_hold: t('解除发货暂停'), send_payment_reminder: t('发送付款提醒'), flag_for_merchant: t('订单交给商家处理'),

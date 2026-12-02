@@ -803,5 +803,9 @@
     "Purchased in store": "店舗で購入",
     "In store": "店舗",
     "Find a store": "店舗を探す",
-    "You have asked a lot today. Please contact the store for more help.": "本日はたくさんのご質問をいただきました。さらにお手伝いが必要な場合は、ストアまでお問い合わせください。"
+    "You have asked a lot today. Please contact the store for more help.": "本日はたくさんのご質問をいただきました。さらにお手伝いが必要な場合は、ストアまでお問い合わせください。",
+    "Complete the set": "セットでそろえる",
+    "Buy them together and save :percent% on the set.": "まとめて買うとセットが:percent%オフ。",
+    "In the set": "セット対象",
+    "Add the set to bag": "セットをカートに入れる"
 }

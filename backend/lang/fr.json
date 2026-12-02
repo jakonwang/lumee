@@ -803,5 +803,9 @@
     "Purchased in store": "Acheté en boutique",
     "In store": "En boutique",
     "Find a store": "Trouver une boutique",
-    "You have asked a lot today. Please contact the store for more help.": "Vous avez posé beaucoup de questions aujourd’hui. Pour plus d’aide, contactez la boutique."
+    "You have asked a lot today. Please contact the store for more help.": "Vous avez posé beaucoup de questions aujourd’hui. Pour plus d’aide, contactez la boutique.",
+    "Complete the set": "Complétez l’ensemble",
+    "Buy them together and save :percent% on the set.": "Achetez-les ensemble et économisez :percent % sur l’ensemble.",
+    "In the set": "Dans l’ensemble",
+    "Add the set to bag": "Ajouter l’ensemble au panier"
 }
