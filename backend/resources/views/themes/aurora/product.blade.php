@@ -151,7 +151,18 @@
     .lowest { margin: 4px 0 0; font-size: 12.5px; color: var(--ink-muted); }
     .save { display: inline-block; margin-inline-start: 10px; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--gem-blush); color: var(--on-accent); vertical-align: middle; }
     .save:empty { display: none; }
-    .desc { color: var(--ink-muted); line-height: 1.8; margin: 24px 0; white-space: pre-line; }
+    .desc { color: var(--ink-muted); line-height: 1.75; margin: 24px 0; font-size: 15px; }
+    .desc > :first-child { margin-top: 0; }
+    .desc p { margin: 0 0 12px; }
+    .desc h2, .desc h3, .desc h4 { color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin: 22px 0 8px; }
+    .desc ul, .desc ol { margin: 0 0 14px; padding-inline-start: 20px; }
+    .desc li { margin: 4px 0; }
+    .desc li::marker { color: var(--ink); }
+    .desc strong, .desc b { color: var(--ink); font-weight: 600; }
+    .desc table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 14px; }
+    .desc th, .desc td { text-align: start; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .desc th { color: var(--ink); font-weight: 500; width: 38%; }
+    .desc a { color: var(--ink); text-decoration: underline; }
     .opt { margin-bottom: 18px; border: 0; padding: 0; }
     .opt legend { font-size: 13px; margin-bottom: 10px; padding: 0; }
     .opt legend span { color: var(--ink-muted); margin-inline-start: 6px; }

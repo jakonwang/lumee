@@ -120,7 +120,7 @@
         @endif
 
         @if ($product->description)
-            <div class="desc">{{ $product->description }}</div>
+            <div class="desc">{!! \App\Support\RichText::html($product->description) !!}</div>
         @endif
 
         <form method="post" action="/cart/add" class="buy" id="buy">

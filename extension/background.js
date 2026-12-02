@@ -422,4 +422,9 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 
 // Keep the queue going after rests, the daily limit, or if the worker was stopped in the middle
 chrome.alarms.create('tick', { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => { runQueue(); autopilot(); });
+// The autopilot waits for the queue's own check: started together, it would see the queue "running" and skip every tick
+chrome.alarms.onAlarm.addListener(() => { runQueue().finally(autopilot); });
+// Turning it on (or changing how often it asks) takes effect right away
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.autopilot?.newValue === true || changes.autopilotEvery) runQueue().finally(autopilot);
+});
