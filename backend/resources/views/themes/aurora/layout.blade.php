@@ -97,6 +97,7 @@
         /* Buy box first: the (often long) description moves below the options, buy button and perks */
         .pdp > div:not(.gallery) { display: flex; flex-direction: column; }
         .pdp > div:not(.gallery) > .desc { order: 1; margin-top: 28px; }
+        .pdp > div:not(.gallery) > .price { margin-bottom: 22px; }
         .pdp > div:not(.gallery) > a, .pdp .sale-banner, .pdp .pdp-rating { align-self: flex-start; }
         .thumbs { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
         .buy-row .btn { padding-inline: 18px; letter-spacing: .12em; line-height: 1.25; text-align: center; }
