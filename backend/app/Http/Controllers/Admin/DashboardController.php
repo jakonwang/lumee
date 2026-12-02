@@ -43,6 +43,7 @@ class DashboardController extends Controller
             $data['todos'] = [
                 ['key' => 'to_fulfill', 'count' => $data['to_fulfill'], 'route' => 'orders'],
                 ['key' => 'awaiting_payment', 'count' => $data['awaiting_payment'], 'route' => 'orders'],
+                ['key' => 'dropship', 'count' => app(\App\Orders\Dropship::class)->query('to_buy')->count(), 'route' => 'dropship'],
                 ['key' => 'disputes', 'count' => $disputes, 'route' => 'orders'],
                 ['key' => 'abandoned', 'count' => $abandoned, 'route' => 'abandoned-checkouts'],
                 ['key' => 'overdue_invoices', 'count' => Order::where('payment_gateway', 'terms')->where('financial_status', 'pending')

@@ -124,6 +124,7 @@ const topProducts = computed(() => (data.value?.products ?? []).filter((p) => p.
 const todoText: Record<string, string> = {
   to_fulfill: t('个订单待发货'),
   awaiting_payment: t('个订单待付款'),
+  dropship: t('个订单待向供应商采购'),
   disputes: t('笔拒付待处理'),
   abandoned: t('个弃单可挽回（近 7 天）'),
   low_stock: t('个商品库存不足'),

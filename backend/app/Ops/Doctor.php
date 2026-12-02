@@ -64,6 +64,11 @@ class Doctor
         if ($thin) {
             $add('low_margin', 'warning', __(':n 件在售商品毛利低于 :floor%，请调高售价', ['n' => $thin, 'floor' => $floor]), 'products');
         }
+        // Paid orders the supplier hasn't been asked to ship yet
+        $late = app(\App\Orders\Dropship::class)->late()->count();
+        if ($late) {
+            $add('dropship_late', 'critical', __(':n 个已付款订单超过 :h 小时还没向供应商下单，买家在等发货', ['n' => $late, 'h' => \App\Orders\Dropship::BUY_WITHIN_HOURS]), 'dropship');
+        }
         if (\App\Profit\ProfitSettings::get($store)['shipping_cost_per_order'] <= 0) {
             $add('shipping_cost', 'warning', __('还没有填每单运费成本：利润台账会算高利润'), 'profit');
         }

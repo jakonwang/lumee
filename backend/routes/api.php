@@ -411,6 +411,10 @@ Route::prefix('admin')->group(function () {
             Route::middleware('perm:orders')->group(function () {
                 Route::get('orders', [OrderController::class, 'index']);
                 Route::get('orders/export', [OrderController::class, 'export'])->middleware('throttle:imports');
+                // Dropship purchasing: what to buy from suppliers for paid orders
+                Route::get('dropship', [\App\Http\Controllers\Admin\DropshipController::class, 'index']);
+                Route::post('dropship/{order}/ordered', [\App\Http\Controllers\Admin\DropshipController::class, 'ordered'])->whereNumber('order');
+                Route::delete('dropship/{order}/ordered', [\App\Http\Controllers\Admin\DropshipController::class, 'undo'])->whereNumber('order');
                 Route::get('returns', [\App\Http\Controllers\Admin\ReturnController::class, 'index']);
                 Route::get('subscriptions', [\App\Http\Controllers\Admin\SubscriptionController::class, 'index']);
                 Route::get('subscriptions/{id}', [\App\Http\Controllers\Admin\SubscriptionController::class, 'show'])->whereNumber('id');

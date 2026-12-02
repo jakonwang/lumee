@@ -1248,5 +1248,9 @@
   ":n 条订单明细没有成本价，按 0 计算，利润会偏高：给这些商品填上成本价": ":n order lines have no cost and count as free, so profit reads too high: add a cost to those products",
   "这段时间整体亏损：先停掉亏钱的商品和广告，或者调高售价": "The store lost money in this period: stop the products and ads that lose money, or raise prices",
   ":n 个商品卖一单亏一单（扣掉成本、手续费和运费后为负）：调价或下架": ":n products lose money on every sale (negative after goods, fees and shipping): reprice or retire them",
-  "还没有填每单运费成本：利润台账会算高利润": "No shipping cost per order yet: the profit ledger will read too high"
+  "还没有填每单运费成本：利润台账会算高利润": "No shipping cost per order yet: the profit ledger will read too high",
+  "这个订单不需要向供应商采购": "This order has nothing to buy from a supplier",
+  "已向供应商下单": "Ordered from the supplier",
+  "撤销了“已向供应商下单”": "Undid \"ordered from the supplier\"",
+  ":n 个已付款订单超过 :h 小时还没向供应商下单，买家在等发货": ":n paid orders are not ordered from the supplier :h hours after payment; buyers are waiting"
 }

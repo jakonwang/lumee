@@ -43,6 +43,7 @@ export const sections: NavSection[] = [
     key: 'orders', label: t('订单'), icon: ReceiptOutline,
     pages: [
       { name: 'orders', label: t('全部订单') },
+      { name: 'dropship', label: t('代发采购'), keywords: '一件代发 采购 供应商下单 1688 发货 dropship supplier purchase fulfil' },
       { name: 'abandoned-checkouts', label: t('弃单'), keywords: '未完成结账 挽回 abandoned checkout recovery' },
       { name: 'returns', label: t('退货'), keywords: '退款 售后 refund return' },
       { name: 'subscriptions', label: t('订阅订单'), keywords: '订阅 续订 subscriptions recurring' },

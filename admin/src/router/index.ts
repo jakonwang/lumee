@@ -27,6 +27,7 @@ export const router = createRouter({
         { path: 'orders/subscriptions', name: 'subscriptions', component: () => import('@/views/orders/SubscriptionsView.vue'), meta: { perm: 'orders', title: t('订阅') } },
         { path: 'orders/returns', name: 'returns', component: () => import('@/views/orders/ReturnsView.vue'), meta: { perm: 'orders', title: t('退货') } },
         { path: 'orders/new', name: 'order-new', component: () => import('@/views/orders/ManualOrderView.vue'), meta: { perm: 'orders', title: t('创建订单'), menu: 'orders' } },
+        { path: 'orders/dropship', name: 'dropship', component: () => import('@/views/orders/DropshipView.vue'), meta: { perm: 'orders', title: t('代发采购') } },
         { path: 'orders/:id', name: 'order', component: () => import('@/views/orders/OrderDetailView.vue'), meta: { perm: 'orders', title: t('订单详情'), menu: 'orders' } },
         { path: 'customers', name: 'customers', component: () => import('@/views/CustomerListView.vue'), meta: { perm: 'customers', title: t('客户') } },
         { path: 'customers/companies', name: 'companies', component: () => import('@/views/customers/CompaniesView.vue'), meta: { perm: 'customers', title: t('公司') } },

@@ -195,6 +195,7 @@ class Operator
             'risky' => $orders ? array_column($orders['risky'], 'order_id') : [],
             'delayed' => $orders ? array_column($orders['delayed'], 'order_id') : [],
             'stale_pickups' => (int) rescue(fn () => (new Tools($store, $run, $settings))->pickupQueue(24)['stale_total'], 0, false),
+            'dropship_late' => (array) rescue(fn () => app(\App\Orders\Dropship::class)->late()->pluck('id')->all(), [], false),
         ]);
         if (! $signals) {
             return '没有发现异常，本次没有调用 AI。';
@@ -296,6 +297,9 @@ class Operator
         - hourly: a short check. Only look for exceptions (orders that are stuck or failed, products selling out,
           pages or tools that fail) and fix what you can. Don't plan the day and don't start new projects. End with
           a 1–2 line note, or "没有发现问题" when all is well.
+          Paid orders still to be bought from the supplier (needs_attention.dropship_to_buy.late) are the most urgent:
+          the buyer is waiting. You can't buy from suppliers yourself: leave one high-priority to-do naming the orders
+          (create_merchant_task, area orders), unless an open one already covers them.
         - daily: plan the day and do the work (below).
         - weekly: a review. Compare the week with the merchant's goals and KPIs, look at what worked and what did not
           (list_recent_actions), write 1–3 lessons or decisions with remember, and propose next week's focus.
@@ -502,6 +506,8 @@ class Operator
             'running_experiments' => $count(fn () => \App\Models\ContentExperiment::where('status', 'running')->count()),
             'open_merchant_tasks' => $count(fn () => \App\Models\OperatorTask::where('status', 'open')->count()),
             'stale_pickups_24h' => $count(fn () => (new Tools($store, new OperatorRun, $settings))->pickupQueue(24)['stale_total']),
+            // Paid orders whose goods are still to be bought from the supplier (Orders › 代发采购); late = paid over 24 hours ago
+            'dropship_to_buy' => $count(fn () => app(\App\Orders\Dropship::class)->counts()),
             'ad_roas_7_days' => $ads ? ['spend' => round($ads['spend'] / 100, 2), 'revenue' => round($ads['revenue'] / 100, 2), 'roas' => $ads['roas']] : null,
         ];
     }
