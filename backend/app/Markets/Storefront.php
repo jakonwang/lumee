@@ -15,7 +15,7 @@ use App\Support\Countries;
 class Storefront
 {
     /** Live markets of the store, once per request. */
-    private static function markets(Store $store): \Illuminate\Support\Collection
+    public static function markets(Store $store): \Illuminate\Support\Collection
     {
         $key = 'lumee_markets_'.$store->id;
         if (! request()->attributes->has($key)) {

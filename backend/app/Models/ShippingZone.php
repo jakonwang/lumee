@@ -17,6 +17,17 @@ class ShippingZone extends Model
         return ['countries' => 'array'];
     }
 
+    /** The current store's zones with their rates, loaded once per request (product pages read them twice) */
+    public static function forRequest(): \Illuminate\Support\Collection
+    {
+        $key = 'lumee_zones_'.app(\App\Tenancy\CurrentStore::class)->get()?->id;
+        if (! request()->attributes->has($key)) {
+            request()->attributes->set($key, self::with('rates')->orderBy('position')->get());
+        }
+
+        return request()->attributes->get($key);
+    }
+
     public function rates(): HasMany
     {
         return $this->hasMany(ShippingRate::class, 'zone_id')->orderBy('position');

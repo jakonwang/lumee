@@ -18,7 +18,8 @@ class StorefrontQueryBudgetTest extends TestCase
     private const HOST = 'http://shop-a.lumee.localhost';
 
     /** path => most queries allowed with the page cache off (first visit, nothing cached) */
-    private const BUDGET = ['/' => 20, '/collections/rings' => 26, '/collections/all' => 24, '/products/ring-3' => 32, '/search?q=ring' => 25, '/cart' => 16];
+    // Product page: +2 for the shipping zones and rates behind the Offer's shipping details (Google free listings), a fixed cost
+    private const BUDGET = ['/' => 20, '/collections/rings' => 26, '/collections/all' => 24, '/products/ring-3' => 34, '/search?q=ring' => 25, '/cart' => 16];
 
     private array $h;
 

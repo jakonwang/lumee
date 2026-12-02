@@ -108,7 +108,7 @@ class DeliveryEstimate
     /** The zone that lists the country, else the rest-of-world zone (no countries). */
     public static function zoneFor(string $country): ?ShippingZone
     {
-        $zones = ShippingZone::orderBy('position')->get();
+        $zones = ShippingZone::forRequest();
 
         return $zones->first(fn ($z) => in_array($country, array_map('strtoupper', (array) $z->countries), true))
             ?? $zones->first(fn ($z) => $z->isRestOfWorld());

@@ -35,6 +35,24 @@ class PriceHistory
             ->whereRaw('compare_at_price > (SELECT COALESCE(MAX(h.price), 0) FROM variant_price_history h WHERE h.product_variant_id = product_variants.id AND h.market_id IS NULL AND h.created_at >= ?)', [$since]));
     }
 
+    /**
+     * The highest store price each variant really had in the last REFERENCE_DAYS days (minor units): a crossed-out price
+     * above it was never charged and must not be shown as a "was" price to ad platforms.
+     *
+     * @param  int[]  $variantIds
+     * @return array<int, int>
+     */
+    public static function highestRecent(array $variantIds): array
+    {
+        if (! $variantIds) {
+            return [];
+        }
+
+        return DB::table('variant_price_history')->whereIn('product_variant_id', $variantIds)->whereNull('market_id')
+            ->where('created_at', '>=', now()->subDays(self::REFERENCE_DAYS))->groupBy('product_variant_id')
+            ->selectRaw('product_variant_id, MAX(price) as top')->pluck('top', 'product_variant_id')->map(fn ($v) => (int) $v)->all();
+    }
+
     /** A variant's price was set or changed. */
     public static function record(ProductVariant $v): void
     {

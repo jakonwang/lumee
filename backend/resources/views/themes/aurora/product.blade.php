@@ -62,6 +62,7 @@
 @php
     // Structured data for Google Shopping / rich results. JSON_HEX_* keeps it safe inside <script>.
     $abs = fn ($u) => str_starts_with((string) $u, '/') ? $store->storefrontUrl().$u : $u;
+    $offerExtras = new \App\Storefront\ProductSchema($store);   // condition, shipping and returns, for Google's free listings
     $productLd = [
         '@context' => 'https://schema.org',
         '@type' => 'Product',
@@ -78,6 +79,7 @@
             'sku' => $v->sku,
             'availability' => $v->inventory_quantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             'url' => $store->storefrontUrl().'/products/'.$product->handle.'?variant='.$v->id,
+            ...$offerExtras->offerExtras((int) $v->price, (int) $v->weight),
         ]))->values()->all(),
     ];
     // Specs as schema.org additionalProperty (Google reads them for product attributes)

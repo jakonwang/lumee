@@ -112,7 +112,10 @@ class TrackingFeedTest extends TestCase
         $this->assertSame('Silk Scarf & Co - White', (string) $white->title);
         $this->assertSame('Soft silk.', (string) $white->description);
         $this->assertSame('in_stock', (string) $white->availability);
-        $this->assertSame(['50.00 USD', '40.00 USD'], [(string) $white->price, (string) $white->sale_price]);
+        // The $50 crossed-out price was never charged: no "was" price for Google
+        $this->assertSame(['40.00 USD', ''], [(string) $white->price, (string) $white->sale_price]);
+        $this->assertSame('no', (string) $white->identifier_exists);   // a store brand: no GTIN, and our SKU is not an MPN
+        $this->assertSame('', (string) $white->mpn);
         $this->assertSame('Lumee', (string) $white->brand);
         $this->assertStringEndsWith('/products/silk-scarf-co?variant='.$this->product['variants'][0]['id'], (string) $white->link);
 
@@ -120,6 +123,13 @@ class TrackingFeedTest extends TestCase
         $this->assertSame('V'.$this->product['variants'][1]['id'], (string) $blue->id);
         $this->assertSame('out_of_stock', (string) $blue->availability);
         $this->assertSame('no', (string) $blue->identifier_exists);
+
+        // Really sold at $50 before going on sale at $40: now a genuine sale price
+        $v = \App\Models\ProductVariant::withoutGlobalScope('store')->find($this->product['variants'][0]['id']);
+        $v->update(['price' => 5000]);
+        $v->update(['price' => 4000]);
+        $white = $g(simplexml_load_string($this->front()->get(self::HOST.'/feeds/google.xml')->getContent())->channel->item[0]);
+        $this->assertSame(['50.00 USD', '40.00 USD'], [(string) $white->price, (string) $white->sale_price]);
 
         // Translated feed under the language prefix
         $this->as()->putJson('/api/admin/settings/languages', ['default' => 'en', 'published' => ['fr']])->assertOk();

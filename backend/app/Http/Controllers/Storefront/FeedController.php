@@ -26,6 +26,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   custom_label_0  market fit in this market (fit-high / fit-medium / fit-low / fit-unknown)
  *   custom_label_1  test & learn result (hot / testing / cold …)
  *   custom_label_2  margin band (margin-high ≥ 50% / margin-mid ≥ 30% / margin-low)
+ *
+ * Google also gets what it asks of jewelry (apparel & accessories): google_product_category, gender, age_group and
+ * color (App\Storefront\GoogleAttributes); identifier_exists=no, since a store brand has no GTIN and our SKU is not a
+ * manufacturer part number. A crossed-out price is sent as the regular price (with sale_price) only when the variant
+ * really sold at it in the last 90 days.
  */
 class FeedController extends Controller
 {
@@ -64,7 +69,9 @@ class FeedController extends Controller
             .'<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'."\n"
             .'<title>'.$x($store->name).'</title><link>'.$x($store->storefrontUrl().$l10n->prefix().'/').'</link><description>'.$x($store->name).'</description>'."\n";
 
-        $this->each($current, $l10n, function (array $i) use (&$xml, $x, $platform) {
+        $gender = \App\Storefront\GoogleAttributes::gender($store);
+        $this->each($current, $l10n, function (array $i) use (&$xml, $x, $platform, $gender) {
+            $google = $platform === 'google';
             $availability = $platform === 'meta' ? ($i['in_stock'] ? 'in stock' : 'out of stock') : ($i['in_stock'] ? 'in_stock' : 'out_of_stock');
             $xml .= '<item>'
                 .'<g:id>'.$x($i['id']).'</g:id>'
@@ -79,7 +86,10 @@ class FeedController extends Controller
                 .($i['sale_price'] ? '<g:sale_price>'.$x($i['sale_price']).'</g:sale_price>' : '')
                 .'<g:brand>'.$x($i['brand']).'</g:brand>'
                 .'<g:condition>new</g:condition>'
-                .($i['sku'] ? '<g:mpn>'.$x($i['sku']).'</g:mpn>' : ($platform === 'google' ? '<g:identifier_exists>no</g:identifier_exists>' : ''))
+                .($google ? '<g:identifier_exists>no</g:identifier_exists>' : ($i['sku'] ? '<g:mpn>'.$x($i['sku']).'</g:mpn>' : ''))
+                .($google && $i['category'] ? '<g:google_product_category>'.$i['category'].'</g:google_product_category>'
+                    .'<g:age_group>adult</g:age_group><g:gender>'.$gender.'</g:gender>' : '')
+                .($i['color'] ? '<g:color>'.$x($i['color']).'</g:color>' : '')
                 .($i['product_type'] ? '<g:product_type>'.$x($i['product_type']).'</g:product_type>' : '')
                 .($i['weight'] ? '<g:shipping_weight>'.$x($i['weight'].' g').'</g:shipping_weight>' : '')
                 .'<g:custom_label_0>'.$x($i['labels'][0]).'</g:custom_label_0>'
@@ -104,7 +114,10 @@ class FeedController extends Controller
         $fits = $market ? ProductMarketFit::where('market_id', $market->id)->pluck('score', 'product_id') : collect();
 
         Product::active()->with(['variants.image', 'images'])->orderBy('id')->chunk(200, function ($products) use ($fn, $base, $abs, $money, $store, $market, $fits) {
+            // Highest price each variant really had lately: a crossed-out price above it is not a real "was" price
+            $highest = \App\Catalog\PriceHistory::highestRecent($products->flatMap->variants->pluck('id')->all());
             foreach ($products as $p) {
+                $category = \App\Storefront\GoogleAttributes::category($p->product_type, (string) $p->title);
                 $description = Seo::text($p->description, 5000) ?: $p->title;
                 $extra = $p->images->skip(1)->take(10)->map(fn ($i) => $abs($i->url()))->filter()->values()->all();
                 $fit = $fits->get($p->id);
@@ -117,7 +130,8 @@ class FeedController extends Controller
                     // The variant gives the price shoppers here pay (market price, fixed price, promotions)
                     $price = (int) $v->price;
                     $compare = $v->compare_at_price ? (int) $v->compare_at_price : null;
-                    $onSale = $compare && $compare > $price;
+                    $rawCompare = $v->getRawOriginal('compare_at_price');
+                    $onSale = $compare && $compare > $price && $rawCompare && ($highest[$v->id] ?? 0) >= (int) $rawCompare;
                     $storePrice = (int) $v->getRawOriginal('price');   // store currency, like the cost
                     $margin = $v->cost && $storePrice > 0 ? ($storePrice - $v->cost) / $storePrice : null;
                     $fn([
@@ -134,6 +148,8 @@ class FeedController extends Controller
                         'sale_price' => $onSale ? $money($price) : null,
                         'brand' => $p->vendor ?: $store->name,
                         'product_type' => $p->product_type ?: null,
+                        'category' => $category,
+                        'color' => \App\Storefront\GoogleAttributes::color((array) $v->options, (string) $p->title),
                         'weight' => $v->weight,
                         'labels' => [
                             $fitLabel,
