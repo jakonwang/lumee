@@ -174,7 +174,7 @@
     .feature p { font-size: 13.5px; }
 
     /* Footer: ink panel */
-    footer.site { margin-top: 96px; background: var(--ink); color: color-mix(in srgb, var(--ivory) 62%, transparent); border-top: 0; padding-top: 72px; }
+    footer.site { margin-top: 56px; background: var(--ink); color: color-mix(in srgb, var(--ivory) 62%, transparent); border-top: 0; padding-top: 72px; }
     footer.site .footer-name { color: var(--ivory); font-size: 28px; letter-spacing: .32em; margin-inline-end: -.32em; }
     footer.site .tagline { color: color-mix(in srgb, var(--ivory) 62%, transparent); }
     footer.site .footer-links { color: var(--ivory); font-size: 11px; letter-spacing: .24em; gap: 6px 40px; }
