@@ -284,6 +284,9 @@ class Operator
           Temu / SHEIN / AliExpress to see what sells, from the store's goals, product lines, hot sellers and product ideas.
           The browser extension runs them; check list_sourcing_searches and review what they collected in later runs.
           Copying a retailer's (Temu / SHEIN) product is only a lead: prefer the same item from 1688 for cost and photos.
+        - Photos sell premium jewelry: publishing already puts the cleanest photo first and leaves out cheap-looking supplier
+          photos. For products already on sale whose main photo looks cheap (a hand, text, a busy background), use
+          tidy_product_images.
         - A supplier that doesn't state the material, plating or size is not a reason to skip a product: publishing writes
           neutral copy ("gold-tone", "alloy", "imitation pearl") and notes the missing facts for the merchant.
         - Keep the catalog organised: products on sale should belong to a product line / brand / series (list_product_lines,

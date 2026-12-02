@@ -167,8 +167,11 @@ class LeadAi
         ])->filter()->map(fn ($v, $k) => "$k: $v")->implode("\n");
     }
 
-    /** Structured (JSON schema) answer from Claude with the store's key; also used by product collection. */
-    public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens): array
+    /**
+     * Structured (JSON schema) answer from Claude with the store's key; also used by product collection.
+     * $images: public image URLs Claude looks at, shown before the prompt as "Image 1", "Image 2"…
+     */
+    public function json(Store $store, string $prompt, array $schema, string $effort, int $maxTokens, array $images = []): array
     {
         $key = LeadSettings::anthropicKey($store);
         if (! $key) {
@@ -176,7 +179,16 @@ class LeadAi
         }
         $workspace = LeadSettings::anthropicWorkspace($store);
         $client = new Client(apiKey: $key, requestOptions: $workspace ? ['extraHeaders' => ['anthropic-workspace-id' => $workspace]] : null);
-        $messages = [['role' => 'user', 'content' => $prompt]];
+        $content = $prompt;
+        if ($images) {
+            $content = [];
+            foreach (array_values($images) as $i => $url) {
+                $content[] = ['type' => 'text', 'text' => 'Image '.($i + 1).':'];
+                $content[] = ['type' => 'image', 'source' => ['type' => 'url', 'url' => $url]];
+            }
+            $content[] = ['type' => 'text', 'text' => $prompt];
+        }
+        $messages = [['role' => 'user', 'content' => $content]];
         $outputConfig = ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]];
         try {
             try {

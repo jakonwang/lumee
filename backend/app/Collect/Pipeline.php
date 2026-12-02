@@ -2,6 +2,7 @@
 
 namespace App\Collect;
 
+use App\Content\ImagePicker;
 use App\Markets\MarketFit;
 use App\Models\CollectedItem;
 use App\Models\Store;
@@ -69,8 +70,52 @@ class Pipeline
             $notes[] = ['type' => 'missing', 'message' => '供应商没写：'.implode('、', array_slice($missing, 0, 8)).'（文案已用中性描述，不影响上架）'];
         }
         $item->forceFill(['data' => Item::normalize($d), 'checks' => [...($item->checks ?? []), 'notes' => $notes, 'ai' => now()->toIso8601String(), 'ai_v' => CollectAi::VERSION]])->save();
+        $this->pickImages($store, $item);
 
         return $this->fit($store, $item, true);
+    }
+
+    /**
+     * AI art direction for the photos (App\Content\ImagePicker): the cleanest product shot first, cheap-looking supplier
+     * photos (text, watermarks, collages, size charts) left out. Photos a variant points at are always kept.
+     * A failure never blocks publishing: it becomes a note.
+     */
+    public function pickImages(Store $store, CollectedItem $item): CollectedItem
+    {
+        $d = $item->data;
+        $images = array_values($d['images'] ?? []);
+        if (count($images) < 2 || ! ImagePicker::ready($store)) {
+            return $item;
+        }
+        $checks = $item->checks ?? [];
+        $checks['notes'] = array_values(array_filter($checks['notes'] ?? [], fn ($n) => ($n['type'] ?? '') !== 'photos'));
+        $look = array_slice($images, 0, ImagePicker::MAX_LOOK);
+        try {
+            $r = app(ImagePicker::class)->pick($store, $look, (string) ($d['title'] ?? ''));
+        } catch (Throwable $e) {
+            $checks['notes'][] = ['type' => 'photos', 'message' => '图片整理没完成，按原顺序上架：'.Str::limit($e->getMessage(), 150)];
+            $item->forceFill(['checks' => $checks])->save();
+
+            return $item;
+        }
+        $variantImages = array_filter(array_column($d['variants'] ?? [], 'image'));
+        $kept = array_map(fn ($i) => $look[$i], $r['order']);
+        $dropped = [];
+        foreach ($r['drop'] as $x) {
+            $url = $look[$x['index']];
+            if (in_array($url, $variantImages, true)) {
+                $kept[] = $url;   // a colour's own photo: keep it, at the end
+            } else {
+                $dropped[] = ['url' => $url, 'why' => $x['why']];
+            }
+        }
+        $d['images'] = array_values(array_unique([...$kept, ...array_slice($images, ImagePicker::MAX_LOOK)]));
+        $checks['images'] = ['main_why' => $r['main_why'], 'dropped' => $dropped, 'before' => $images, 'at' => now()->toIso8601String()];
+        $checks['notes'][] = ['type' => 'photos', 'message' => 'AI 整理了图片：'.($r['main_why'] ?: '换了主图')
+            .($dropped ? '；去掉 '.count($dropped).' 张（'.Str::limit(implode('、', array_unique(array_column($dropped, 'why'))), 80).'）' : '')];
+        $item->forceFill(['data' => $d, 'checks' => $checks])->save();
+
+        return $item;
     }
 
     /**

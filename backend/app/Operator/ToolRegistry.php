@@ -40,7 +40,7 @@ class ToolRegistry
     /** @var array<int, class-string> the store-wide toolkit (App\Operator\Toolkit), then groups added with register() */
     private static array $groups = [
         Toolkit\Pricing::class, Toolkit\Inventory::class, Toolkit\Promotions::class, Toolkit\Content::class, Toolkit\Service::class,
-        Toolkit\Orders::class, Toolkit\Ads::class, Toolkit\Testing::class, Toolkit\Tasks::class, Toolkit\Sourcing::class,
+        Toolkit\Orders::class, Toolkit\Ads::class, Toolkit\Testing::class, Toolkit\Tasks::class, Toolkit\Sourcing::class, Toolkit\Images::class,
     ];
 
     /** @var array<string, array>|null */

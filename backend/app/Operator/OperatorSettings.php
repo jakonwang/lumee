@@ -42,6 +42,7 @@ class OperatorSettings
             'po_max_amount' => 2000,             // guardrail: one purchase order's cost, store currency (major units)
             'promotions_per_week' => 2,          // sales and discount codes
             'max_discount_pct' => 30,            // guardrail: deepest sale / discount code
+            'image_tidies_per_day' => 10,         // products whose photos the AI re-orders (best photo first)
             'rewrites_per_day' => 10,            // product copy rewritten by AI (a version is kept)
             'translation_batches_per_day' => 2,
             'review_replies_per_day' => 20,      // replies to reviews (and, separately, moderation)

@@ -53,7 +53,7 @@ export const toolLabels: Record<string, string> = {
   moderate_review: t('审核评论'), answer_questions: t('回答商品问答'), draft_customer_message: t('给客户发消息'), hold_order: t('暂停订单发货'),
   release_order_hold: t('解除发货暂停'), send_payment_reminder: t('发送付款提醒'), flag_for_merchant: t('订单交给商家处理'),
   recommend_ad_budget: t('广告预算建议'), start_title_test: t('开始标题测试'), finish_experiment: t('结束 A/B 测试'),
-  create_merchant_task: t('给商家建待办'), queue_sourcing_search: t('安排选品搜索'),
+  create_merchant_task: t('给商家建待办'), queue_sourcing_search: t('安排选品搜索'), tidy_product_images: t('整理商品图片'),
   // read tools (shown in the chat as "looked at …")
   list_products: t('商品数据'), list_product_ideas: t('选品机会'), list_review_pool: t('审核池'), list_sourcing_searches: t('选品搜索'), list_upcoming_events: t('节日活动'),
   list_leads: t('获客线索'), list_product_lines: t('产品线'), list_stock_by_location: t('各地库存'), channel_report: t('渠道报表'),
@@ -87,6 +87,7 @@ export const limits: { key: string; label: string; area: Area; max: number; week
   { key: 'publish_per_day', label: t('每天上架新品'), area: 'products', max: 50 },
   { key: 'retire_per_day', label: t('每天下架滞销品'), area: 'products', max: 50 },
   { key: 'collect_per_day', label: t('每天采集供应商商品'), area: 'products', max: 100 },
+  { key: 'image_tidies_per_day', label: t('每天整理商品图片'), area: 'content', max: 50 },
   { key: 'sourcing_searches_per_day', label: t('每天自动选品搜索（1688 / Temu / SHEIN）'), area: 'products', max: 20 },
   { key: 'seo_pages_per_day', label: t('每天 SEO 页面'), area: 'seo', max: 20 },
   { key: 'lead_searches_per_day', label: t('每天获客搜索'), area: 'leads', max: 5 },
