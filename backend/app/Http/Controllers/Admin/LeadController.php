@@ -61,6 +61,7 @@ class LeadController extends Controller
             'hunter_key' => ['nullable', 'string', 'max:200'],
             'serpapi_key' => ['nullable', 'string', 'max:200'],
             'ai_auto' => ['boolean'],
+            'ai_min_score' => ['nullable', 'integer', 'min:0', 'max:100'],
             'sender' => ['array'],
             'sender.*' => ['nullable', 'string', 'max:500'],
         ], ['anthropic_workspace.regex' => __('Workspace ID 以 wrkspc_ 开头，请从 console.anthropic.com › Settings › Workspaces 复制')]);

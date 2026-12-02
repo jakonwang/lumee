@@ -12,6 +12,7 @@ use App\Models\ShippingRate;
 use App\Models\Store;
 use App\Payments\GatewayRegistry;
 use App\Payments\Installments;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -20,11 +21,26 @@ use RuntimeException;
  * AI shopping assistant (AI 导购) on the storefront: answers shoppers' questions about this store's products and
  * policies, and recommends products — only from a candidate list the system picks (search on the question, the
  * product being viewed, best sellers), with prices and policies the system supplies. Claude never makes up a
- * product, price or rule. Uses the store's Claude key (获客雷达 › 设置) and a monthly allowance of answers.
+ * product, price or rule. Uses the store's Claude key (获客雷达 › 设置), a monthly allowance of answers and a daily
+ * cap (so a script can't burn the month in an afternoon), at most PER_VISITOR_DAILY questions per shopper a day, and
+ * reuses the answer to the same opening question for CACHE_HOURS (no Claude call, not counted).
  */
 class ShoppingAssistant
 {
     public const DEFAULT_QUOTA = 1000;
+
+    /** Answers a day across the store (0 = no daily cap). */
+    public const DEFAULT_DAILY = 200;
+
+    /** Questions one shopper (visitor cookie, else IP) may ask a day. */
+    public const PER_VISITOR_DAILY = 20;
+
+    /** Per network address a day: higher, so shoppers sharing an office or mobile network aren't blocked, but a script
+     *  sending a new visitor cookie with every question still stops here */
+    public const PER_IP_DAILY = 60;
+
+    /** How long an answer to the same opening question is reused. */
+    public const CACHE_HOURS = 24;
 
     private const MAX_HISTORY = 6;
 
@@ -38,7 +54,7 @@ class ShoppingAssistant
 
     public function __construct(private LeadAi $ai, private Presentment $px, private Localization $l10n) {}
 
-    /** @return array{enabled: bool, ready: bool, used: int, quota: int, greeting: string} */
+    /** @return array{enabled: bool, ready: bool, used: int, quota: int, daily_quota: int, today: int, greeting: string} */
     public static function status(Store $store): array
     {
         $s = (array) ($store->settings['assistant'] ?? []);
@@ -49,43 +65,103 @@ class ShoppingAssistant
             'ready' => LeadAi::ready($store),
             'used' => ($u['month'] ?? null) === now()->format('Y-m') ? (int) ($u['count'] ?? 0) : 0,
             'quota' => (int) ($s['quota'] ?? self::DEFAULT_QUOTA),
+            // Not set yet (stores from before the daily cap): a tenth of the monthly allowance, at least DEFAULT_DAILY
+            'daily_quota' => (int) ($s['daily_quota'] ?? max(self::DEFAULT_DAILY, (int) ceil((int) ($s['quota'] ?? self::DEFAULT_QUOTA) / 10))),
+            'today' => ($u['day'] ?? null) === now()->toDateString() ? (int) ($u['day_count'] ?? 0) : 0,
             'greeting' => (string) ($s['greeting'] ?? ''),
         ];
     }
 
-    /** Shown on the storefront: switched on, a key, and answers left this month. */
+    /** Shown on the storefront: switched on, a key, and answers left this month and today (back tomorrow after the daily cap). */
     public static function available(Store $store): bool
     {
         $s = self::status($store);
 
-        return $s['enabled'] && $s['ready'] && $s['used'] < $s['quota'];
+        return $s['enabled'] && $s['ready'] && $s['used'] < $s['quota'] && ($s['daily_quota'] === 0 || $s['today'] < $s['daily_quota']);
     }
 
     /**
      * @param  list<array{role: string, text: string}>  $history  earlier turns kept by the browser (shopper / assistant)
+     * @param  string|array<string, int>|null  $limits  who the daily caps count, key => cap (the controller passes the visitor cookie
+     *                                                and the IP); a string is one shopper with PER_VISITOR_DAILY; null counts $visitor
      * @return array{reply: string, products: list<array>}
+     *
+     * @throws AssistantLimitException when this shopper has asked PER_VISITOR_DAILY questions today
      */
-    public function answer(Store $store, string $question, array $history = [], ?string $viewing = null, ?string $visitor = null): array
+    public function answer(Store $store, string $question, array $history = [], ?string $viewing = null, ?string $visitor = null, string|array|null $limits = null): array
     {
         if (! self::available($store)) {
             throw new RuntimeException(__('The shopping assistant is not available right now.'));
         }
+        $limits = is_array($limits) ? $limits : array_filter([(string) ($limits ?? $visitor) => self::PER_VISITOR_DAILY], fn ($cap, $who) => $who !== '', ARRAY_FILTER_USE_BOTH);
+        $counted = $this->countVisitor($store, $limits);
         $candidates = $this->candidates($question, $viewing);
-        $data = $this->ai->json($store, $this->prompt($store, $question, $history, $candidates, $viewing), self::SCHEMA, 'low', 8000, [], \App\Ai\AiModels::for($store, 'routine'), 'shopping_assistant');
-        $this->charge($store);   // only answers count toward the monthly allowance
+
+        // The same opening question (no conversation yet) gets the same answer for a while: no Claude call, not counted.
+        // The key carries a version of the catalog, prices and store settings: after a change the answer is written again,
+        // so a cached reply never quotes an old price, shipping fee or return rule.
+        $cacheKey = $history ? null : 'assistant:q:'.$store->id.':'.$this->l10n->locale().':'.$this->px->currency().':'.($viewing ?? '').':'
+            .$this->version($store).':'.md5(mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $question))));
+        $data = $cacheKey ? Cache::get($cacheKey) : null;
+        $cached = is_array($data);
+        if (! $cached) {
+            try {
+                $data = $this->ai->json($store, $this->prompt($store, $question, $history, $candidates, $viewing), self::SCHEMA, 'low', 8000, [], \App\Ai\AiModels::for($store, 'routine'), 'shopping_assistant');
+            } catch (\Throwable $e) {
+                foreach ($counted as $key) {
+                    Cache::decrement($key);   // a failed answer doesn't use up the shopper's questions
+                }
+                throw $e;
+            }
+            $this->charge($store);   // only answers count toward the monthly and daily allowance
+        }
 
         $byId = $candidates->keyBy('id');
         $picked = collect((array) ($data['product_ids'] ?? []))->map(fn ($id) => (int) $id)->filter(fn ($id) => $byId->has($id))->unique()->take(4)
             ->map(fn ($id) => $this->card($byId[$id]))->values()->all();
         $reply = trim((string) ($data['reply'] ?? ''));
+        if ($cacheKey && ! $cached && $reply !== '') {
+            Cache::put($cacheKey, ['reply' => $reply, 'product_ids' => array_values(array_map('intval', (array) ($data['product_ids'] ?? [])))], now()->addHours(self::CACHE_HOURS));
+        }
 
         DB::table('assistant_questions')->insert([
             'store_id' => $store->id, 'visitor' => $visitor ? Str::limit($visitor, 64, '') : null, 'locale' => $this->l10n->locale(),
             'question' => Str::limit($question, 500, ''), 'reply' => Str::limit($reply, 2000, ''),
-            'product_ids' => json_encode(array_column($picked, 'id')), 'created_at' => now(),
+            'product_ids' => json_encode(array_column($picked, 'id')), 'cached' => $cached ? 1 : 0, 'created_at' => now(),
         ]);
 
         return ['reply' => $reply, 'products' => $picked];
+    }
+
+    /**
+     * One more question today for each of these shoppers / addresses (key => cap); over any cap it stops before a Claude
+     * call (and gives back what it counted). @return list<string> the cache keys it counted
+     */
+    private function countVisitor(Store $store, array $limits): array
+    {
+        $counted = [];
+        foreach ($limits as $who => $cap) {
+            $key = 'assistant:v:'.$store->id.':'.now()->format('Ymd').':'.sha1((string) $who);
+            Cache::add($key, 0, now()->endOfDay());
+            $counted[] = $key;
+            if ((int) Cache::increment($key) > $cap) {
+                foreach ($counted as $k) {
+                    Cache::decrement($k);
+                }
+                throw new AssistantLimitException(__('You have asked a lot today. Please contact the store for more help.'));
+            }
+        }
+
+        return $counted;
+    }
+
+    /** Changes whenever a product, a variant (price, stock), a shipping rate, the return policy or the currency change */
+    private function version(Store $store): string
+    {
+        // Not the store's updated_at: answering itself writes the usage counters into the store's settings
+        return substr(md5(implode('|', [json_encode(\App\Returns\Returns::settings($store)), $store->currency, $store->name, (string) \App\Models\Product::max('updated_at'),
+            (string) DB::table('product_variants')->where('store_id', $store->id)->max('updated_at'),   // prices live on variants
+            (string) DB::table('shipping_rates')->where('store_id', $store->id)->max('updated_at')])), 0, 12);
     }
 
     /** Products the assistant may talk about: matches for the question's words, the product on screen, then best sellers. */
@@ -180,7 +256,11 @@ class ShoppingAssistant
         DB::transaction(function () use ($store) {
             $fresh = Store::whereKey($store->id)->lockForUpdate()->firstOrFail();
             $settings = $fresh->settings ?? [];
-            $settings['assistant']['usage'] = ['month' => now()->format('Y-m'), 'count' => self::status($fresh)['used'] + 1];
+            $status = self::status($fresh);
+            $settings['assistant']['usage'] = [
+                'month' => now()->format('Y-m'), 'count' => $status['used'] + 1,
+                'day' => now()->toDateString(), 'day_count' => $status['today'] + 1,   // a new day starts again at 1
+            ];
             $fresh->forceFill(['settings' => $settings])->saveQuietly();   // not a storefront change: keep cached pages
             $store->setRawAttributes($fresh->getAttributes(), true);
         });

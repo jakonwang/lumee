@@ -14,15 +14,26 @@ final class LeadSettings
 {
     public const SENDER_FIELDS = ['company', 'name', 'title', 'products', 'advantages', 'moq', 'website', 'whatsapp', 'email'];
 
+    /** Automatic AI analysis only runs on leads whose rule score reaches this (0 = analyse every lead). */
+    // Rule score a lead needs before the automatic AI analysis (which costs a Claude call). Not higher: a relevant shop
+    // the rules only half-recognise often lands around 40–50, and catching those is what the AI is for.
+    public const AI_MIN_SCORE = 40;
+
     public static function raw(Store $store): array
     {
-        return ($store->settings['lead_finder'] ?? []) + ['google_key' => null, 'anthropic_key' => null, 'anthropic_workspace' => null, 'ai_auto' => true, 'sender' => [],
+        return ($store->settings['lead_finder'] ?? []) + ['google_key' => null, 'anthropic_key' => null, 'anthropic_workspace' => null, 'ai_auto' => true, 'ai_min_score' => self::AI_MIN_SCORE, 'sender' => [],
             'meta_token' => null, 'ig_user_id' => null, 'hunter_key' => null];
     }
 
     public static function googleKey(Store $store): ?string
     {
         return self::decrypt(self::raw($store)['google_key']) ?: (config('services.google_places.key') ?: null);
+    }
+
+    /** True when Google searches run on the platform's key (the store has none of its own): Places cost is the platform's, so it is capped per day. */
+    public static function googleIsPlatform(Store $store): bool
+    {
+        return ! self::decrypt(self::raw($store)['google_key']) && (bool) config('services.google_places.key');
     }
 
     public static function anthropicKey(Store $store): ?string
@@ -63,6 +74,11 @@ final class LeadSettings
         return (bool) self::raw($store)['ai_auto'] && self::anthropicKey($store) !== null;
     }
 
+    public static function aiMinScore(Store $store): int
+    {
+        return max(0, min(100, (int) self::raw($store)['ai_min_score']));
+    }
+
     public static function sender(Store $store): array
     {
         $s = self::raw($store)['sender'] ?? [];
@@ -89,6 +105,7 @@ final class LeadSettings
             'hunter_key_set' => (bool) self::decrypt($r['hunter_key']),
             'hunter_ready' => self::hunterKey($store) !== null,
             'ai_auto' => (bool) $r['ai_auto'],
+            'ai_min_score' => self::aiMinScore($store),
             'anthropic_workspace' => $r['anthropic_workspace'],
             'sender' => self::sender($store),
         ];
@@ -108,6 +125,7 @@ final class LeadSettings
             'ig_user_id' => array_key_exists('ig_user_id', $data) ? (preg_replace('/\D/', '', (string) $data['ig_user_id']) ?: null) : $old['ig_user_id'],
             'anthropic_workspace' => array_key_exists('anthropic_workspace', $data) ? (trim((string) $data['anthropic_workspace']) ?: null) : $old['anthropic_workspace'],
             'ai_auto' => (bool) ($data['ai_auto'] ?? $old['ai_auto']),
+            'ai_min_score' => array_key_exists('ai_min_score', $data) && $data['ai_min_score'] !== null ? max(0, min(100, (int) $data['ai_min_score'])) : $old['ai_min_score'],
             'sender' => array_intersect_key($data['sender'] ?? $old['sender'], array_flip(self::SENDER_FIELDS)),
         ]];
         $store->save();

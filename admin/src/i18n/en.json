@@ -2969,7 +2969,6 @@
   "留空则使用默认开场白（按买家语言显示）": "Leave empty for the default greeting (in the shopper's language)",
   "每月回答上限": "Monthly answer limit",
   "本月已回答 {0} 次": "{0} answers this month",
-  "每次回答都会调用一次 Claude，费用计入你的 Claude 账户。达到上限后聊天按钮自动隐藏，下个月恢复。": "Each answer is one Claude request, billed to your Claude account. When the limit is reached the chat button hides until next month.",
   "买家在问什么": "What shoppers ask",
   "最近 7 天 {0} 个问题": "{0} questions in the last 7 days",
   "还没有买家提问。": "No questions from shoppers yet.",
@@ -4221,5 +4220,14 @@
   "毛利": "Gross profit",
   "有足够时间但没效果的": "Had time, brought nothing",
   "\"见效\"指已经满 7 天（SEO 页 14 天）的动作里，有订单或带来访问的比例。AI 店长每周复盘时会看这张表，多做见效的事，停掉没用的。": "\"Working\" is the share of actions at least 7 days old (SEO pages 14) that brought orders or visits. The AI manager reads this in its weekly review: more of what works, less of what doesn't.",
-  "AI 店长还没有可以评估的动作。": "No AI manager actions to judge yet."
+  "AI 店长还没有可以评估的动作。": "No AI manager actions to judge yet.",
+  "每日上限": "Daily limit",
+  "今日已用 {0} / {1}": "{0} / {1} used today",
+  "今日已用 {0} · 不限": "{0} used today · no limit",
+  "每次回答都会调用一次 Claude，费用计入你的 Claude 账户。达到月上限后聊天按钮自动隐藏，下个月恢复；达到每日上限后第二天自动恢复（0 = 不限）。": "Each answer calls Claude once and is billed to your Claude account. At the monthly limit the chat button hides until next month; at the daily limit it comes back the next day (0 = no daily limit).",
+  "为防止被刷：每位访客每天最多问 {0} 个问题；相同的开场问题 24 小时内直接复用已有回答，不调用 Claude、不计入额度。": "Abuse protection: each visitor can ask up to {0} questions a day, and the same opening question is answered from a saved reply for 24 hours — no Claude call, not counted.",
+  "近 7 天缓存命中 {0} 次（省下 {0} 次 Claude 调用）": "{0} cached answers in the last 7 days ({0} Claude calls saved)",
+  "AI 分析分数线": "AI analysis score threshold",
+  "规则分低于此分数的线索不调用 AI，节省费用": "Leads with a rule score below this are not sent to the AI, to save cost",
+  "AI 分析 {0} 条 · 规则筛掉 {1} 条": "{0} analyzed by AI · {1} filtered out by rules"
 }

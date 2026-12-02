@@ -152,7 +152,11 @@ function progressOf(s: LeadSearch) {
 function stageText(s: LeadSearch) {
   if (s.status === 'queued') return t('排队中…（如果一直不动，请确认队列进程 queue:work 已启动）')
   if (s.stage === 'searching') return t('正在搜索地图商家… 已找到 {0} 家', [s.found])
-  return t('正在读取官网、提取联系方式并评分… {0} / {1}', [s.enriched, s.to_enrich])
+  return t('正在读取官网、提取联系方式并评分… {0} / {1}', [s.enriched, s.to_enrich]) + searchAiText(s)
+}
+/** How many leads went to the AI and how many the rule score filtered out (automatic analysis). */
+function searchAiText(s: LeadSearch) {
+  return s.ai_analyzed || s.ai_skipped ? ` · ${t('AI 分析 {0} 条 · 规则筛掉 {1} 条', [s.ai_analyzed ?? 0, s.ai_skipped ?? 0])}` : ''
 }
 async function cancelSearch(s: LeadSearch) {
   await http.delete(`/lead-searches/${s.id}`)
@@ -446,7 +450,7 @@ onBeforeUnmount(() => clearTimeout(poll))
       <span class="muted">{{ t('最近搜索：') }}</span>
       <button v-for="s in recent" :key="s.id" class="rchip" :class="{ on: filters.search_id === s.id, failed: s.status === 'failed' }"
         :title="s.error ?? ''" @click="filters.search_id = filters.search_id === s.id ? null : s.id">
-        {{ s.name }} <span v-if="s.status === 'failed'">· {{ t('失败') }}</span><span v-else>· {{ t('{0} 家', [s.found]) }}</span>
+        {{ s.name }} <span v-if="s.status === 'failed'">· {{ t('失败') }}</span><span v-else>· {{ t('{0} 家', [s.found]) }}{{ searchAiText(s) }}</span>
         <span v-if="s.repeat_daily" class="daily">· {{ t('每天') }}</span>
       </button>
       <NPopselect v-if="recent.some((s) => s.source !== 'manual')" :value="null" :options="recent.filter((s) => s.source !== 'manual').map((s) => ({ label: (s.repeat_daily ? '✓ ' : '') + s.name, value: s.id }))"

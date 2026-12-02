@@ -20,13 +20,14 @@ export interface LeadSearch {
   id: number; name: string; industry: string; keywords: string[]; country: string; cities: string[]; source: 'google' | 'osm' | 'web' | 'manual'
   channels: WebChannel[] | null; repeat_daily: boolean
   status: 'queued' | 'running' | 'done' | 'failed'; stage: string | null; found: number; new_leads: number; enriched: number; to_enrich: number
+  ai_analyzed: number | null; ai_skipped: number | null
   error: string | null; created_at: string; finished_at: string | null
 }
 export interface LeadStats { total: number; with_email: number; with_phone: number; grade_a: number; contacted: number; replied: number; won: number; this_week: number; due_today: number; mapped: number; guessed_email: number }
 export interface Sender { company: string; name: string; title: string; products: string; advantages: string; moq: string; website: string; whatsapp: string; email: string }
 export interface LeadSettings {
   google_key_set: boolean; anthropic_key_set: boolean; google_platform: boolean; anthropic_platform: boolean
-  google_ready: boolean; ai_ready: boolean; ai_auto: boolean; anthropic_workspace: string | null; sender: Sender
+  google_ready: boolean; ai_ready: boolean; ai_auto: boolean; ai_min_score: number; anthropic_workspace: string | null; sender: Sender
   serp_ready: boolean; meta_token_set: boolean; ig_user_id: string | null; instagram_ready: boolean; hunter_key_set: boolean; hunter_ready: boolean
 }
 /** Where a search looks: maps (Google / OpenStreetMap) or Google web results of company sites and public social profiles. */

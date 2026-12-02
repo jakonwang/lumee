@@ -6,7 +6,7 @@ import { http, errorMessage } from '@/api/http'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 
-interface Status { enabled: boolean; ready: boolean; used: number; quota: number; greeting: string }
+interface Status { enabled: boolean; ready: boolean; used: number; quota: number; daily_quota: number; today: number; greeting: string }
 interface Question { id: number; question: string; reply: string; locale: string | null; created_at: string; products: string[] }
 
 const message = useMessage()
@@ -15,7 +15,8 @@ const saving = ref(false)
 const status = ref<Status | null>(null)
 const questions = ref<Question[]>([])
 const week = ref(0)
-const form = ref({ enabled: false, greeting: '', quota: 1000 })
+const cachedWeek = ref(0)
+const form = ref({ enabled: false, greeting: '', quota: 1000, daily_quota: 200 })
 
 async function load() {
   loading.value = true
@@ -24,7 +25,8 @@ async function load() {
     status.value = data.status
     questions.value = data.questions
     week.value = data.week
-    form.value = { enabled: data.status.enabled, greeting: data.status.greeting, quota: data.status.quota }
+    cachedWeek.value = data.cached_week ?? 0
+    form.value = { enabled: data.status.enabled, greeting: data.status.greeting, quota: data.status.quota, daily_quota: data.status.daily_quota }
   } catch (e) { message.error(errorMessage(e)) } finally { loading.value = false }
 }
 onMounted(load)
@@ -70,7 +72,15 @@ async function save() {
               <NInputNumber v-model:value="form.quota" :min="0" :max="20000" :step="100" style="width: 160px" />
               <span class="muted" style="margin-inline-start: 10px">{{ t('本月已回答 {0} 次', [status.used]) }}</span>
             </NFormItem>
-            <p class="muted">{{ t('每次回答都会调用一次 Claude，费用计入你的 Claude 账户。达到上限后聊天按钮自动隐藏，下个月恢复。') }}</p>
+            <NFormItem :label="t('每日上限')">
+              <NInputNumber v-model:value="form.daily_quota" :min="0" :max="5000" :step="50" style="width: 160px" />
+              <span class="muted" style="margin-inline-start: 10px">
+                {{ status.daily_quota > 0 ? t('今日已用 {0} / {1}', [status.today, status.daily_quota]) : t('今日已用 {0} · 不限', [status.today]) }}
+              </span>
+            </NFormItem>
+            <p class="muted">{{ t('每次回答都会调用一次 Claude，费用计入你的 Claude 账户。达到月上限后聊天按钮自动隐藏，下个月恢复；达到每日上限后第二天自动恢复（0 = 不限）。') }}</p>
+            <p class="muted">{{ t('为防止被刷：每位访客每天最多问 {0} 个问题；相同的开场问题 24 小时内直接复用已有回答，不调用 Claude、不计入额度。', [20]) }}</p>
+            <p class="saved">{{ t('近 7 天缓存命中 {0} 次（省下 {0} 次 Claude 调用）', [cachedWeek]) }}</p>
             <NButton type="primary" attr-type="submit" :loading="saving">{{ t('保存') }}</NButton>
           </NForm>
         </NCard>
@@ -95,6 +105,7 @@ async function save() {
 <style scoped>
 .block { margin-bottom: 16px; }
 .muted { color: #888; font-size: 12px; }
+.saved { color: #0E8A5F; font-size: 12px; margin-bottom: 12px; }
 .qa { padding: 12px 0; border-top: 1px solid #f0f0f0; }
 .qa:first-of-type { border-top: 0; padding-top: 0; }
 .q { display: flex; justify-content: space-between; gap: 12px; }

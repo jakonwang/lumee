@@ -74,7 +74,8 @@ return [
     ],
 
     // Lead finder: platform-wide fallbacks when a store hasn't set its own key
-    'google_places' => ['key' => env('GOOGLE_PLACES_KEY')],
+    // Google Maps lead search. With the platform key each store gets daily_requests real (uncached) Text Search calls a day.
+    'google_places' => ['key' => env('GOOGLE_PLACES_KEY'), 'daily_requests' => env('GOOGLE_PLACES_DAILY_REQUESTS', 300)],
 
     // "Continue with Google" for shoppers (one OAuth client for the whole platform; redirect URI: {APP_URL}/auth/google/callback)
     'google_login' => [

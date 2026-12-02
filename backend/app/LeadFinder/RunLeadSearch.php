@@ -59,22 +59,35 @@ class RunLeadSearch implements ShouldQueue
             $leads = Lead::query()
                 ->when($this->leadIds !== null, fn ($q) => $q->whereIn('id', $this->leadIds), fn ($q) => $q->where('lead_search_id', $search->id))
                 ->orderBy('id')->get();
-            $search->update(['stage' => 'enriching', 'to_enrich' => $leads->count(), 'enriched' => 0]);
+            $search->update(['stage' => 'enriching', 'to_enrich' => $leads->count(), 'enriched' => 0, 'ai_analyzed' => 0, 'ai_skipped' => 0]);
             $ai = ($this->analyze || LeadSettings::aiAuto($store)) && LeadAi::ready($store);
+            // Asked for explicitly: every lead is analysed. Automatic (ai_auto): only leads the rules rate high enough, and not twice.
+            $minScore = $this->analyze ? 0 : LeadSettings::aiMinScore($store);
+            $analyzed = $skipped = 0;
             foreach ($leads as $i => $lead) {
+                $enriched = false;
                 if ($this->leadIds !== null || $lead->enrich_status === 'pending') {
                     $pipeline->enrich($lead);
+                    $enriched = true;
                 }
-                $pipeline->score($lead, $terms);
-                if ($ai) {
+                $keepAi = $ai && ! $this->analyze && $lead->ai_scored && ! $enriched;   // already analysed, nothing new to look at
+                if (! $keepAi) {
+                    $pipeline->score($lead, $terms);   // (re-scoring would replace the AI score with the rule score)
+                }
+                if ($ai && $keepAi) {
+                    // keeps its AI judgement: not "filtered out by the rules", just not paid for twice
+                } elseif ($ai && $lead->score < $minScore) {
+                    $skipped++;
+                } elseif ($ai) {
                     try {
                         $pipeline->analyze($store, $lead, $terms);
+                        $analyzed++;
                     } catch (Throwable $e) {
                         report($e);
                         $ai = ! str_contains($e->getMessage(), 'Key');   // a bad key fails every call: stop trying
                     }
                 }
-                $search->update(['enriched' => $i + 1]);
+                $search->update(['enriched' => $i + 1, 'ai_analyzed' => $analyzed, 'ai_skipped' => $skipped]);
                 if ($search->fresh()?->status !== 'running') {
                     return;   // cancelled from the admin
                 }

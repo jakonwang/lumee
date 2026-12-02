@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Online store › AI 导购: switch the shopping assistant on, its greeting and monthly allowance, what shoppers asked. */
+/** Online store › AI 导购: switch the shopping assistant on, its greeting and monthly allowance and daily cap, what shoppers asked. */
 class AssistantController extends Controller
 {
     public function show(CurrentStore $current): JsonResponse
@@ -27,6 +27,8 @@ class AssistantController extends Controller
                 'products' => collect((array) json_decode((string) $r->product_ids, true))->map(fn ($id) => $titles[$id] ?? null)->filter()->values(),
             ]),
             'week' => DB::table('assistant_questions')->where('store_id', $store->id)->where('created_at', '>=', now()->subDays(7))->count(),
+            // answers reused from the same-question cache: Claude calls saved
+            'cached_week' => DB::table('assistant_questions')->where('store_id', $store->id)->where('cached', 1)->where('created_at', '>=', now()->subDays(7))->count(),
         ]);
     }
 
@@ -36,10 +38,14 @@ class AssistantController extends Controller
             'enabled' => ['required', 'boolean'],
             'greeting' => ['nullable', 'string', 'max:300'],
             'quota' => ['required', 'integer', 'min:0', 'max:20000'],
+            'daily_quota' => ['nullable', 'integer', 'min:0', 'max:5000'],   // 0 = no daily cap; left out keeps the current one
         ]);
         $store = $current->getOrFail();
         $settings = $store->settings ?? [];
         $settings['assistant'] = [...(array) ($settings['assistant'] ?? []), 'enabled' => $data['enabled'], 'greeting' => trim((string) ($data['greeting'] ?? '')), 'quota' => $data['quota']];
+        if (isset($data['daily_quota'])) {
+            $settings['assistant']['daily_quota'] = $data['daily_quota'];
+        }
         $store->forceFill(['settings' => $settings])->save();
 
         return response()->json(['status' => ShoppingAssistant::status($store->fresh())]);

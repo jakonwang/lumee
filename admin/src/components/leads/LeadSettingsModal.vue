@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Lead finder settings: data source + AI keys, auto AI analysis, and "about us" used in outreach emails. */
 import { reactive, ref, watch } from 'vue'
-import { NButton, NForm, NFormItem, NGrid, NGi, NInput, NModal, NSwitch, NTag, useMessage } from 'naive-ui'
+import { NButton, NForm, NFormItem, NGrid, NGi, NInput, NInputNumber, NModal, NSwitch, NTag, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import type { LeadSettings, Sender } from '@/api/leads'
 import { t } from '@/i18n'
@@ -10,13 +10,13 @@ const props = defineProps<{ show: boolean; settings: LeadSettings }>()
 const emit = defineEmits<{ (e: 'update:show', v: boolean): void; (e: 'saved', s: LeadSettings): void }>()
 const message = useMessage()
 
-const form = reactive({ google_key: '', anthropic_key: '', anthropic_workspace: '', ai_auto: true, sender: {} as Sender,
+const form = reactive({ google_key: '', anthropic_key: '', anthropic_workspace: '', ai_auto: true, ai_min_score: 40 as number | null, sender: {} as Sender,
   serpapi_key: '', meta_token: '', ig_user_id: '', hunter_key: '' })
 const clear = reactive({ google: false, anthropic: false, serpapi: false, meta: false, hunter: false })
 const saving = ref(false)
 watch(() => props.show, (v) => {
   if (!v) return
-  Object.assign(form, { google_key: '', anthropic_key: '', anthropic_workspace: props.settings.anthropic_workspace ?? '', ai_auto: props.settings.ai_auto, sender: { ...props.settings.sender },
+  Object.assign(form, { google_key: '', anthropic_key: '', anthropic_workspace: props.settings.anthropic_workspace ?? '', ai_auto: props.settings.ai_auto, ai_min_score: props.settings.ai_min_score ?? 40, sender: { ...props.settings.sender },
     serpapi_key: '', meta_token: '', ig_user_id: props.settings.ig_user_id ?? '', hunter_key: '' })
   Object.assign(clear, { google: false, anthropic: false, serpapi: false, meta: false, hunter: false })
 })
@@ -25,7 +25,7 @@ async function persist(): Promise<LeadSettings> {
   const { data } = await http.put('/lead-finder/settings', {
     google_key: form.google_key || null, anthropic_key: form.anthropic_key || null,
     clear_google_key: clear.google, clear_anthropic_key: clear.anthropic, anthropic_workspace: form.anthropic_workspace.trim() || null,
-    ai_auto: form.ai_auto, sender: form.sender,
+    ai_auto: form.ai_auto, ai_min_score: form.ai_min_score ?? 40, sender: form.sender,
     serpapi_key: form.serpapi_key || null, clear_serpapi_key: clear.serpapi,
     meta_token: form.meta_token || null, clear_meta_token: clear.meta, ig_user_id: form.ig_user_id.trim(),
     hunter_key: form.hunter_key || null, clear_hunter_key: clear.hunter,
@@ -144,6 +144,7 @@ async function test(service: Service) {
       </div>
       <p v-if="result.anthropic" class="result" :class="{ ok: result.anthropic.ok }">{{ result.anthropic.message }}</p>
       <div class="toggle"><div><div>{{ t('搜索完成后自动 AI 分析') }}</div><div class="muted">{{ t('关闭后，只对你手动选中的线索做 AI 分析，更省费用。') }}</div></div><NSwitch v-model:value="form.ai_auto" /></div>
+      <div v-if="form.ai_auto" class="toggle"><div><div>{{ t('AI 分析分数线') }}</div><div class="muted">{{ t('规则分低于此分数的线索不调用 AI，节省费用') }}</div></div><NInputNumber v-model:value="form.ai_min_score" :min="0" :max="100" :step="5" size="small" class="min-score" /></div>
     </div>
 
     <div class="sec">{{ t('我的公司（用于开发信）') }}</div>
@@ -179,6 +180,7 @@ async function test(service: Service) {
 .state.on { color: var(--brand-700); font-weight: 500; }
 .key-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .key-row > .n-input:first-child { flex: 1 1 220px; }
+.min-score { width: 110px; flex-shrink: 0; }
 .toggle { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .ws { display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: center; margin-top: 8px; }
 @media (max-width: 560px) { .ws { grid-template-columns: 1fr; } }

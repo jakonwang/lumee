@@ -26,7 +26,14 @@ class LeadPipeline
         if ($search->source === 'google') {
             $key = LeadSettings::googleKey($store) ?? throw new RuntimeException('还没有配置 Google 地图 API Key');
 
-            return (new GooglePlacesSource($key))->search($search->industry, $search->keywords, $search->country, $search->cities ?? [], $limit, $progress);
+            $source = new GooglePlacesSource($key, $store->id, LeadSettings::googleIsPlatform($store));
+            $found = $source->search($search->industry, $search->keywords, $search->country, $search->cities ?? [], $limit, $progress);
+            if ($source->quotaReached) {
+                // Some results, but not all: say why, so a short list isn't mistaken for "that's everyone"
+                $search->forceFill(['error' => '今天平台 Google 地图查询次数已用完，结果不完整。明天可以再搜一次，或在「获客设置」填写自己的 Google Key'])->save();
+            }
+
+            return $found;
         }
 
         return app(OsmSource::class)->search($search->industry, $search->keywords, $search->country, $search->cities ?? [], $limit, $progress);
@@ -193,7 +200,8 @@ class LeadPipeline
     public function score(Lead $lead, array $extraTerms = []): void
     {
         $r = $this->scorer->score($lead, $extraTerms);
-        $lead->fill(['score' => $r['score'], 'segment' => $r['segment'], 'score_reasons' => $r['reasons']])->save();
+        // A rule score replaces any earlier AI judgement, so the lead no longer shows as AI-analysed
+        $lead->fill(['score' => $r['score'], 'segment' => $r['segment'], 'score_reasons' => $r['reasons'], 'ai_scored' => false])->save();
     }
 
     /** AI fit judgement replaces the rule-based fit; reachability stays rule-based. */
