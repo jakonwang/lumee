@@ -61,6 +61,7 @@ class ImagePicker
           watermarks, supplier or factory logos, price or promo labels, size charts and info graphics, collages,
           packaging / warehouse / factory shots, blurry or tiny pictures, duplicates of a better photo, or a different product.
           Keep at least 3 photos when possible (prefer keeping a weaker clean photo over having fewer than 3).
+        - drop[].why: a few words, in Chinese, e.g. "有中文水印", "尺码表", "低清重复图".
         - main_why: one short sentence, in Chinese, on why the main photo is the best.
         Use the image numbers (1–{$n}).
         TXT;
