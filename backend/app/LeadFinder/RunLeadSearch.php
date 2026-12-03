@@ -26,7 +26,10 @@ class RunLeadSearch implements ShouldQueue
     public int $timeout = 3000;
 
     /** @param int[]|null $leadIds only (re)process these leads — used for "re-check selected" */
-    public function __construct(public int $searchId, public int $limit = 60, public ?array $leadIds = null, public bool $analyze = false) {}
+    public function __construct(public int $searchId, public int $limit = 60, public ?array $leadIds = null, public bool $analyze = false)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, LeadPipeline $pipeline): void
     {

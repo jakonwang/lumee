@@ -20,7 +20,10 @@ class RunOperator implements ShouldQueue
 
     public int $timeout = 1200;
 
-    public function __construct(public int $runId) {}
+    public function __construct(public int $runId)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, Operator $operator): void
     {

@@ -23,11 +23,17 @@ class TranslateShopperText implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public int $tries = 3;
 
+    /** A long description is one AI call of up to a few minutes (the worker's own limit is 60 s) */
+    public int $timeout = 300;
+
     public array $backoff = [60, 600];
 
     public int $uniqueFor = 600;
 
-    public function __construct(public int $storeId, public string $type, public int $id) {}
+    public function __construct(public int $storeId, public string $type, public int $id)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public static function soon(int $storeId, string $type, int $id): void
     {

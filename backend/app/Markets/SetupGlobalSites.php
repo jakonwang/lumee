@@ -20,7 +20,10 @@ class SetupGlobalSites implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public int $storeId, public array $regions, public array $options) {}
+    public function __construct(public int $storeId, public array $regions, public array $options)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, GlobalSites $sites): void
     {

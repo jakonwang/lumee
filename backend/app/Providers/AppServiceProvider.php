@@ -61,6 +61,12 @@ class AppServiceProvider extends ServiceProvider
         // Keys set in the ops console (平台设置) win over .env; queue workers re-read them before each job
         \App\Support\PlatformSettings::apply();
         \Illuminate\Support\Facades\Queue::before(fn () => \App\Support\PlatformSettings::apply());
+        // Every job the main worker finishes proves it is alive, not only the minute heartbeat job (it can wait behind others)
+        \Illuminate\Support\Facades\Queue::after(function (\Illuminate\Queue\Events\JobProcessed $e) {
+            if ($e->job->getQueue() !== \App\Support\Queues::SLOW) {
+                \App\Support\Heartbeat::beat('queue');
+            }
+        });
 
         // Shoppers see changes right away: saving anything shown on the storefront drops the store's cached pages
         foreach ([\App\Models\Product::class, \App\Models\ProductVariant::class, \App\Models\ProductImage::class, \App\Models\ProductOption::class,

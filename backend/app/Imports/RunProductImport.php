@@ -28,7 +28,10 @@ class RunProductImport implements ShouldQueue
 
     public int $timeout = 1800;
 
-    public function __construct(public int $importId) {}
+    public function __construct(public int $importId)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, ProductService $products, ImageFetcher $images): void
     {

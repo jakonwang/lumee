@@ -24,7 +24,10 @@ class RunCollection implements ShouldQueue
     public int $timeout = 1800;
 
     /** @param int[] $itemIds */
-    public function __construct(public int $storeId, public array $itemIds, public string $currency, public ?string $storeUrl = null) {}
+    public function __construct(public int $storeId, public array $itemIds, public string $currency, public ?string $storeUrl = null)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, Collector $collector, Pipeline $pipeline): void
     {

@@ -35,7 +35,10 @@ class TranslateMarketProducts implements ShouldQueue
 
     public int $timeout = 1200;
 
-    public function __construct(public int $storeId, public int $run = 1) {}
+    public function __construct(public int $storeId, public int $run = 1)
+    {
+        $this->onQueue(\App\Support\Queues::SLOW);   // long work: its own worker
+    }
 
     public function handle(CurrentStore $current, ContentAi $ai, ContentVersions $versions): void
     {

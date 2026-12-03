@@ -41,6 +41,13 @@ services:
     healthcheck:
       disable: true
 
+  # 长任务专用 worker（获客搜索、采集、导入、AI 店长、翻译），不挡住邮件、Webhook 和心跳
+  queue-slow:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--queue=slow", "--sleep=3", "--tries=3", "--max-time=3600"]
+    healthcheck:
+      disable: true
+
   scheduler:
     <<: *app
     command: ["php", "artisan", "schedule:work"]
