@@ -26,7 +26,7 @@ const onTabPage = computed(() => pageOf(String(route.name ?? '')) !== null)
 </template>
 
 <style scoped>
-.section-tabs { display: flex; gap: 2px; margin: -12px 0 24px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.section-tabs { display: flex; gap: 2px; margin: -16px 0 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
 .tab { padding: 10px 14px; white-space: nowrap; font-size: 14px; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand-600, #0E8A5F); }

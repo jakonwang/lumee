@@ -139,7 +139,7 @@ async function onUser(key: string) {
           </NDropdown>
         </div>
       </NLayoutHeader>
-      <NLayoutContent :content-style="route.meta.fullBleed ? 'padding: 0' : (narrow ? 'padding: 20px 16px;' : 'padding: 32px 40px;')" class="content">
+      <NLayoutContent :content-style="route.meta.fullBleed ? 'padding: 0' : (narrow ? 'padding: 20px 16px;' : 'padding: 24px 40px;')" class="content">
         <div v-if="banner && !route.meta.fullBleed" class="billing-bar" :class="banner.tone">
           <span>{{ banner.text }}</span>
           <RouterLink :to="{ name: 'settings-billing' }">{{ banner.action }} →</RouterLink>

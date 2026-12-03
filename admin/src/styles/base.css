@@ -15,3 +15,13 @@ body {
 }
 .page-title { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; font-variant-numeric: lining-nums; }
 .page-sub { color: var(--ink-muted); margin: 0 0 24px; font-size: 14px; }
+/* Compact page heads: the top bar already names the page and the section tabs show where you are,
+   so the English eyebrow goes, the title is smaller and the description stays on one line. */
+.eyebrow:has(+ .page-title) { display: none; }
+.page-title { font-size: 20px; line-height: 28px; }
+.head:has(.page-title) { align-items: center; }
+.head > div:has(> .page-title) { min-width: 0; flex: 1 1 320px; }
+.head .page-title + p,
+.head .page-title + .page-sub {
+  font-size: 13px; margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
