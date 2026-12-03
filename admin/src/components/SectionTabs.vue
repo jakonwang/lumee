@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The current section's pages as tabs above the page (the sidebar only lists sections). Hidden for one-page sections. */
+/** The current section's pages as tabs in the top bar (the sidebar only lists sections). Hidden for one-page sections. */
 import { computed } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useAuth } from '@/stores/auth'
@@ -26,8 +26,9 @@ const onTabPage = computed(() => pageOf(String(route.name ?? '')) !== null)
 </template>
 
 <style scoped>
-.section-tabs { display: flex; gap: 2px; margin: -16px 0 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-.tab { padding: 10px 14px; white-space: nowrap; font-size: 14px; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+/* Sits in the 60px top bar: tabs fill its height, the active one is underlined on the bar's bottom edge */
+.section-tabs { display: flex; align-self: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab { display: flex; align-items: center; padding: 0 12px; white-space: nowrap; font-size: 14px; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand-600, #0E8A5F); }
 </style>

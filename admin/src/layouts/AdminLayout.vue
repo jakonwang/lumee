@@ -121,6 +121,7 @@ async function onUser(key: string) {
           <NButton v-if="narrow" quaternary circle :aria-label="t('打开菜单')" :aria-expanded="menuOpen" @click="menuOpen = true">
             <template #icon><NIcon size="20"><MenuOutline /></NIcon></template>
           </NButton>
+          <SectionTabs v-if="!route.meta.fullBleed" />
           <div class="crumb">{{ route.meta.title }}</div>
         </div>
         <div class="header-right">
@@ -144,7 +145,6 @@ async function onUser(key: string) {
           <span>{{ banner.text }}</span>
           <RouterLink :to="{ name: 'settings-billing' }">{{ banner.action }} →</RouterLink>
         </div>
-        <SectionTabs v-if="!route.meta.fullBleed" />
         <RouterView />
       </NLayoutContent>
       <CreateStoreModal v-model:show="createOpen" />
@@ -180,10 +180,13 @@ async function onUser(key: string) {
 .billing-bar a { color: var(--brand-700); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .header { height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; }
 .crumb { font-size: 14px; color: var(--ink-muted); }
-.header-right { display: flex; align-items: center; gap: 16px; }
+.header-right { display: flex; align-items: center; gap: 16px; flex: none; margin-left: 16px; }
 .header-right a { text-decoration: none; }
 .user { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
-.header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.header-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; align-self: stretch; }
+/* A section with tabs shows them in place of the page name */
+.header-left:has(.section-tabs) .crumb { display: none; }
+.header-left :deep(.section-tabs) { margin-left: -12px; }
 .crumb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 899px) {
   .header { padding: 0 12px; }
