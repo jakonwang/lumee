@@ -1310,5 +1310,7 @@
   "如果这个邮箱注册过，我们已发送重置链接，请查收（也看看垃圾邮件）。": "If that email has an account, we've sent a reset link — check your inbox (and spam).",
   "两次输入的密码不一致": "The passwords don't match",
   "重置链接无效或已过期，请重新申请。": "This reset link is invalid or has expired. Please request a new one.",
-  "密码已更新，请用新密码登录。": "Password updated. Sign in with your new password."
+  "密码已更新，请用新密码登录。": "Password updated. Sign in with your new password.",
+  "前台有 :n 处内容含中文（商品、页面、菜单或装修文字），正在自动翻译成店铺语言": "Your storefront has :n item(s) with Chinese text (products, pages, menus or theme text) — they're being translated into your store's language automatically",
+  "前台有 :n 处内容含中文，海外买家会看到：配置 Claude API Key 后会自动翻译成店铺语言": "Your storefront has :n item(s) with Chinese text that shoppers abroad will see. Add a Claude API key and they'll be translated into your store's language automatically"
 }

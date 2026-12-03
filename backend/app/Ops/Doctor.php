@@ -87,6 +87,16 @@ class Doctor
         if ($unbacked) {
             $add('compare_at', 'warning', __(':n 件商品的划线价近 :d 天从没真实卖过：虚标原价会被 Google 购物拒登，也违反美国和欧盟的规定，请去掉或改成真实卖过的价格', ['n' => $unbacked, 'd' => \App\Catalog\PriceHistory::REFERENCE_DAYS]), 'products');
         }
+        // Shoppers abroad must never see Chinese: what is still untranslated is queued for AI translation again
+        $chinese = \App\I18n\ShopperText::pending($store, 200);
+        if ($chinese && \App\I18n\ShopperText::ready($store)) {
+            foreach ($chinese as [$type, $id]) {
+                \App\Jobs\TranslateShopperText::soon($store->id, $type, $id);
+            }
+            $add('chinese_text', 'warning', __('前台有 :n 处内容含中文（商品、页面、菜单或装修文字），正在自动翻译成店铺语言', ['n' => count($chinese)]), 'products');
+        } elseif ($chinese) {
+            $add('chinese_text', 'critical', __('前台有 :n 处内容含中文，海外买家会看到：配置 Claude API Key 后会自动翻译成店铺语言', ['n' => count($chinese)]), 'ai-manager-settings');
+        }
         if (! PricingRule::exists()) {
             $add('pricing_rule', 'warning', __('没有定价规则：采集的商品会用默认加价（成本 × 3 + 2）'), 'collect');
         }
