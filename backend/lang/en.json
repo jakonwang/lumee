@@ -1302,5 +1302,13 @@
   "同一分类": "Same collection",
   "能搭配佩戴": "Worn together",
   "，一个是:a，一个是:b": ": one is :a, the other :b",
-  "饰品": "jewelry"
+  "饰品": "jewelry",
+  "重置你的 Lumée 后台密码": "Reset your Lumée admin password",
+  "你好 :name，": "Hi :name,",
+  "我们收到了重置你 Lumée 商家后台密码的请求。点击下面的链接设置新密码（60 分钟内有效）：": "We received a request to reset your Lumée admin password. Open the link below to set a new one (valid for 60 minutes):",
+  "如果不是你本人操作，忽略这封邮件即可，你的密码不会改变。": "If you didn't ask for this, ignore this email — your password won't change.",
+  "如果这个邮箱注册过，我们已发送重置链接，请查收（也看看垃圾邮件）。": "If that email has an account, we've sent a reset link — check your inbox (and spam).",
+  "两次输入的密码不一致": "The passwords don't match",
+  "重置链接无效或已过期，请重新申请。": "This reset link is invalid or has expired. Please request a new one.",
+  "密码已更新，请用新密码登录。": "Password updated. Sign in with your new password."
 }

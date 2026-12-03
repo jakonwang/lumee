@@ -4,7 +4,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NForm, NFormItem, NInput, NButton, useMessage } from 'naive-ui'
 import { useAuth } from '@/stores/auth'
-import { errorMessage } from '@/api/http'
+import { errorMessage, http } from '@/api/http'
 
 const auth = useAuth()
 const router = useRouter()
@@ -13,9 +13,42 @@ const route = useRoute()
 const next = () => { const r = String(route.query.redirect ?? ''); return r.startsWith('/') && !r.startsWith('//') ? r : '/' }
 const message = useMessage()
 
-const mode = ref<'login' | 'register'>('login')
+// login · register · forgot (ask for a reset link) · reset (from the emailed link: set a new password)
+const mode = ref<'login' | 'register' | 'forgot' | 'reset'>(route.name === 'reset-password' ? 'reset' : 'login')
 const loading = ref(false)
-const form = reactive({ name: '', email: '', password: '', store_name: '' })
+const form = reactive({ name: '', email: String(route.query.email ?? ''), password: '', store_name: '', password_confirmation: '' })
+const resetToken = String(route.query.token ?? '')
+const sent = ref('')
+
+async function requestReset() {
+  if (loading.value || !form.email.trim()) return
+  loading.value = true
+  try {
+    const { data } = await http.post('/auth/forgot-password', { email: form.email.trim() })
+    sent.value = data.message
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function resetPassword() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    const { data } = await http.post('/auth/reset-password', { email: form.email, token: resetToken, password: form.password, password_confirmation: form.password_confirmation })
+    message.success(data.message)
+    form.password = ''
+    form.password_confirmation = ''
+    mode.value = 'login'
+    router.replace('/login')
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    loading.value = false
+  }
+}
 
 // Two-step sign-in: after the password, a 6-digit code from the authenticator app (or a recovery code)
 const challenge = ref<string | null>(null)
@@ -59,6 +92,29 @@ async function submit() {
     </aside>
     <main class="panel">
       <div class="card">
+        <template v-if="mode === 'forgot' || mode === 'reset'">
+          <div class="eyebrow">Account recovery</div>
+          <h1 class="display">{{ mode === 'forgot' ? t('忘记密码') : t('设置新密码') }}</h1>
+          <p class="sub">{{ mode === 'forgot' ? t('输入注册时用的邮箱，我们会发一个重置链接给你。') : t('为 {email} 设置一个新密码（至少 8 位）。', { email: form.email }) }}</p>
+          <template v-if="mode === 'forgot'">
+            <p v-if="sent" class="notice">{{ sent }}</p>
+            <NForm v-else @submit.prevent="requestReset" label-placement="top" size="large">
+              <NFormItem :label="t('邮箱')"><NInput v-model:value="form.email" placeholder="you@example.com" :input-props="{ autocomplete: 'email' }" autofocus /></NFormItem>
+              <NButton type="primary" block size="large" :loading="loading" attr-type="submit" class="metal" :disabled="!form.email.trim()">{{ t('发送重置链接') }}</NButton>
+            </NForm>
+          </template>
+          <template v-else>
+            <p v-if="!resetToken || !form.email" class="notice">{{ t('重置链接不完整，请重新申请。') }}</p>
+            <NForm v-else @submit.prevent="resetPassword" label-placement="top" size="large">
+              <NFormItem :label="t('新密码')"><NInput v-model:value="form.password" type="password" show-password-on="click" :input-props="{ autocomplete: 'new-password' }" autofocus /></NFormItem>
+              <NFormItem :label="t('再输入一次')"><NInput v-model:value="form.password_confirmation" type="password" show-password-on="click" :input-props="{ autocomplete: 'new-password' }" /></NFormItem>
+              <NButton type="primary" block size="large" :loading="loading" attr-type="submit" class="metal" :disabled="form.password.length < 8 || !form.password_confirmation">{{ t('保存新密码') }}</NButton>
+            </NForm>
+          </template>
+          <p class="switch"><a @click="mode = 'login'; sent = ''; router.replace('/login')">{{ t('返回登录') }}</a><template v-if="mode === 'reset'"> · <a @click="mode = 'forgot'">{{ t('重新申请链接') }}</a></template></p>
+        </template>
+
+        <template v-else>
         <div class="eyebrow">{{ mode === 'login' ? 'Welcome back' : 'Start your store' }}</div>
         <h1 class="display">{{ mode === 'login' ? t('登录商家后台') : t('免费开店') }}</h1>
         <p class="sub">{{ mode === 'login' ? t('管理你的店铺、商品与订单') : t('14 天免费试用，无需信用卡') }}</p>
@@ -83,6 +139,7 @@ async function submit() {
           <NFormItem :label="t('密码')">
             <NInput v-model:value="form.password" type="password" show-password-on="click" />
           </NFormItem>
+          <p v-if="mode === 'login'" class="forgot"><a @click="mode = 'forgot'; sent = ''">{{ t('忘记密码？') }}</a></p>
           <NButton type="primary" block size="large" :loading="loading" attr-type="submit" class="metal">
             {{ mode === 'login' ? t('登录') : t('创建店铺') }}
           </NButton>
@@ -92,6 +149,7 @@ async function submit() {
           <template v-if="mode === 'login'">{{ t('还没有店铺？') }}<a @click="mode = 'register'">{{ t('免费开店') }}</a></template>
           <template v-else>{{ t('已有账号？') }}<a @click="mode = 'login'">{{ t('直接登录') }}</a></template>
         </p>
+        </template>
         <p class="lang-switch">
           <a :class="{ on: locale === 'zh-CN' }" @click="setLocale('zh-CN')">中文</a>
           <span aria-hidden="true">·</span>
@@ -126,6 +184,9 @@ h1 { font-size: 36px; margin: 8px 0 4px; color: var(--ink); }
 .metal { margin-top: 8px; }
 .switch { text-align: center; font-size: 14px; color: var(--ink-muted); margin-top: 24px; }
 .switch a { color: var(--brand-700); cursor: pointer; font-weight: 500; }
+.forgot { margin: -12px 0 8px; text-align: right; font-size: 13px; }
+.forgot a { color: var(--brand-700); cursor: pointer; }
+.notice { background: var(--brand-50); border: 1px solid var(--brand-100); color: var(--ink); border-radius: 8px; padding: 14px 16px; font-size: 14px; line-height: 1.6; }
 @media (max-width: 860px) {
   .page { grid-template-columns: 1fr; }
   .visual { min-height: auto; }

@@ -10,6 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -98,6 +100,59 @@ class AuthController extends Controller
         \App\Security\ActivityLog::record('auth.login', null, $user);
 
         return $this->session($user);
+    }
+
+    /**
+     * Forgot password: emails a reset link to the admin site (valid 60 minutes, one request a minute per account).
+     * The answer is the same whether or not the address has an account, so the form can't be used to find out who does.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
+
+        Password::broker()->sendResetLink(['email' => $data['email']], function (User $user, string $token) {
+            $url = rtrim((string) config('lumee.admin_url'), '/').'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->email]);
+            $before = app()->getLocale();
+            app()->setLocale($user->locale ?: 'zh_CN');
+            try {
+                $subject = __('重置你的 Lumée 后台密码');
+                $body = implode("\n", [
+                    __('你好 :name，', ['name' => $user->name]), '',
+                    __('我们收到了重置你 Lumée 商家后台密码的请求。点击下面的链接设置新密码（60 分钟内有效）：'), '',
+                    $url, '',
+                    __('如果不是你本人操作，忽略这封邮件即可，你的密码不会改变。'), '', '— Lumée',
+                ]);
+            } finally {
+                app()->setLocale($before);
+            }
+            rescue(fn () => Mail::raw($body, fn ($m) => $m->to($user->email)->subject($subject)));
+        });
+
+        return response()->json(['ok' => true, 'message' => __('如果这个邮箱注册过，我们已发送重置链接，请查收（也看看垃圾邮件）。')]);
+    }
+
+    /** Sets a new password with the emailed link; signs the account out everywhere so the old password's sessions end */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'password.min' => __('密码至少 8 位'),
+            'password.confirmed' => __('两次输入的密码不一致'),
+        ]);
+
+        $status = Password::broker()->reset($data, function (User $user, string $password) {
+            $user->forceFill(['password' => Hash::make($password)])->save();
+            $user->tokens()->delete();
+            \App\Security\ActivityLog::record('auth.password_reset', null, $user);
+        });
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages(['token' => __('重置链接无效或已过期，请重新申请。')]);
+        }
+
+        return response()->json(['ok' => true, 'message' => __('密码已更新，请用新密码登录。')]);
     }
 
     public function logout(Request $request): JsonResponse

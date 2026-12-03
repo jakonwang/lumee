@@ -8,6 +8,8 @@ export const router = createRouter({
     { path: '/invite/:token', name: 'invite', component: () => import('@/views/InviteAcceptView.vue'), meta: { public: true } },
     { path: '/oauth/authorize', name: 'oauth-authorize', component: () => import('@/views/apps/OAuthAuthorizeView.vue'), meta: { title: t('安装应用') } },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
+    // The link in the password-reset email; public so it works even when another account is signed in on this browser
+    { path: '/reset-password', name: 'reset-password', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
     { path: '/unavailable', name: 'unavailable', component: () => import('@/views/UnavailableView.vue'), meta: { public: true } },
     {
       path: '/',

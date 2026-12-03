@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
      * visitor, so e.g. adding items to the bag would eat into the checkout allowance.
      */
     private const RATE_LIMITS = [
-        'register' => 10, 'login' => 10,
+        'register' => 10, 'login' => 10, 'password-reset' => 5,
         'uploads' => 120, 'media' => 60, 'theme-save' => 120,
         'email-resend' => 20, 'email-test' => 10,
         'domains' => 20, 'domain-verify' => 30,

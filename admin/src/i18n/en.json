@@ -4233,5 +4233,17 @@
   "每天早上发经营日报": "Morning summary email",
   "每天 8 点发到店主邮箱：昨天的订单和利润、AI 店长做了什么、哪些事等你处理。": "Sent to the owner at 8:00 every day: yesterday's orders and profit, what the AI manager did, and what is waiting for you.",
   "查看组合套装建议": "View bundle suggestions",
-  "创建组合套装": "Create a bundle"
+  "创建组合套装": "Create a bundle",
+  "忘记密码": "Forgot password",
+  "设置新密码": "Set a new password",
+  "输入注册时用的邮箱，我们会发一个重置链接给你。": "Enter the email you signed up with and we'll send you a reset link.",
+  "为 {email} 设置一个新密码（至少 8 位）。": "Set a new password for {email} (at least 8 characters).",
+  "发送重置链接": "Send reset link",
+  "重置链接不完整，请重新申请。": "This reset link is incomplete. Please request a new one.",
+  "新密码": "New password",
+  "再输入一次": "Confirm new password",
+  "保存新密码": "Save new password",
+  "返回登录": "Back to sign in",
+  "重新申请链接": "Request a new link",
+  "忘记密码？": "Forgot password?"
 }

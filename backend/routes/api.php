@@ -46,6 +46,8 @@ Route::prefix('admin')->group(function () {
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/two-factor', [AuthController::class, 'twoFactor'])->middleware('throttle:login');
+    Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:password-reset');
+    Route::post('auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
     Route::get('invitations/{token}', [InvitationController::class, 'show'])->middleware('throttle:invite-accept');
     Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])->middleware('throttle:invite-accept');
 
