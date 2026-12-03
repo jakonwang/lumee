@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  *   specs: [{attribute_id, value}] (all of them; missing ones are removed), highlights, materials, care, certifications
  *   images:   [{id, alt?}]                       ordered; first = featured
  *   options:  [{name, values: [..]}]             max 3; empty = single default variant
- *   variants: [{id?, options: {Name: Value}, price, compare_at_price?, sku?, inventory, image_id?}]
+ *   variants: [{id?, options: {Name: Value}, price, compare_at_price?, cost?, sku?, inventory, image_id?}]
  *   — or legacy flat fields for a single variant: price, compare_at_price, sku, inventory
  */
 class ProductService
@@ -232,6 +232,10 @@ class ProductService
                 'image_id' => $imageId ?: null,
                 'position' => $position,
             ];
+            // Cost only changes when sent (imports and API clients that don't know it keep what's there)
+            if (array_key_exists('cost', $v)) {
+                $attrs['cost'] = $v['cost'] !== null && $v['cost'] !== '' ? Money::toMinor($v['cost']) : null;
+            }
             if (array_key_exists('barcode', $v)) {   // EAN/UPC scanned at the POS till
                 $attrs['barcode'] = trim((string) $v['barcode']) !== '' ? trim((string) $v['barcode']) : null;
             }

@@ -49,6 +49,7 @@ class ProductDetailResource extends JsonResource
                 'options' => $v->options ?? (object) [],
                 'price' => Money::format($v->price),
                 'compare_at_price' => $v->compare_at_price !== null ? Money::format($v->compare_at_price) : null,
+                'cost' => $v->cost !== null ? Money::format($v->cost) : null,
                 'sku' => $v->sku,
                 'barcode' => $v->barcode,
                 'inventory' => $v->inventory_quantity,

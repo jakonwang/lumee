@@ -20,6 +20,8 @@ export interface Variant {
   options: Record<string, string>
   price: string | number
   compare_at_price: string | number | null
+  /** What one costs the store (purchase price); used for profit and margin checks */
+  cost?: string | number | null
   sku: string | null
   /** EAN / UPC scanned at the POS till */
   barcode?: string | null

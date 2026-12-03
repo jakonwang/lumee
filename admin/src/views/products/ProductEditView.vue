@@ -73,7 +73,14 @@ const highlights = ref<string[]>([])
 const materials = ref('')
 const care = ref('')
 const certifications = ref<string[]>([])
-const bulk = reactive({ price: null as number | null, inventory: null as number | null, weight: null as number | null })
+const bulk = reactive({ price: null as number | null, cost: null as number | null, inventory: null as number | null, weight: null as number | null })
+const num = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
+// Gross margin of one SKU from its price and cost, e.g. "62%"; null when either is missing
+function marginOf(v: Variant): number | null {
+  const price = Number(v.price) || 0
+  const cost = num(v.cost)
+  return cost === null || price <= 0 ? null : Math.round(((price - cost) / price) * 100)
+}
 
 const currency = computed(() => auth.currentStore?.currency ?? 'USD')
 const hasOptions = computed(() => options.value.some((o) => o.name.trim() && o.values.length))
@@ -92,6 +99,7 @@ function blankVariant(opts: Record<string, string>, base?: Partial<Variant>): Va
     options: opts,
     price: base?.price ?? 0,
     compare_at_price: base?.compare_at_price ?? null,
+    cost: base?.cost ?? null,
     sku: null,
     barcode: null,
     inventory: base?.inventory ?? 0,
@@ -121,7 +129,7 @@ function rebuildVariants() {
       adopted = true
       return { ...single, options: combo }
     }
-    return blankVariant(combo, { price: template?.price, compare_at_price: template?.compare_at_price, weight: template?.weight })
+    return blankVariant(combo, { price: template?.price, compare_at_price: template?.compare_at_price, cost: template?.cost, weight: template?.weight })
   })
 }
 
@@ -142,6 +150,7 @@ function applyBulk() {
   variants.value = variants.value.map((v) => ({
     ...v,
     price: bulk.price ?? v.price,
+    cost: bulk.cost ?? v.cost,
     inventory: bulk.inventory ?? v.inventory,
     weight: bulk.weight ?? v.weight,
   }))
@@ -155,6 +164,7 @@ function toEditable(v: Variant): Variant {
     options: { ...v.options },
     price: Number(v.price) || 0,
     compare_at_price: v.compare_at_price === null || v.compare_at_price === '' ? null : Number(v.compare_at_price),
+    cost: num(v.cost),
   }
 }
 
@@ -303,6 +313,7 @@ function payload() {
       options: v.options,
       price: Number(v.price) || 0,
       compare_at_price: v.compare_at_price === null || v.compare_at_price === '' ? null : Number(v.compare_at_price),
+      cost: num(v.cost),
       sku: v.sku || null,
       barcode: v.barcode?.trim() || null,
       inventory: Number(v.inventory) || 0,
@@ -445,6 +456,14 @@ onMounted(() => {
                 <template #prefix>{{ currency }}</template>
               </NInputNumber>
             </NFormItem>
+            <NFormItem :label="t('成本价')" :show-feedback="false">
+              <div class="cost-cell">
+                <NInputNumber v-model:value="(variants[0].cost as number | null)" :min="0" :precision="2" clearable :placeholder="t('进货价，买家看不到')" style="width: 100%">
+                  <template #prefix>{{ currency }}</template>
+                </NInputNumber>
+                <span v-if="marginOf(variants[0]) !== null" class="margin" :class="{ low: marginOf(variants[0])! < 40 }">{{ t('毛利 {0}%', [marginOf(variants[0])]) }}</span>
+              </div>
+            </NFormItem>
             <NFormItem label="SKU" :show-feedback="false">
               <NInput v-model:value="variants[0].sku" :placeholder="t('可选')" />
             </NFormItem>
@@ -471,9 +490,10 @@ onMounted(() => {
           <template #header-extra>
             <div class="bulk">
               <NInputNumber v-model:value="bulk.price" size="small" :min="0" :precision="2" :placeholder="t('价格')" clearable style="width: 110px" />
+              <NInputNumber v-model:value="bulk.cost" size="small" :min="0" :precision="2" :placeholder="t('成本价')" clearable style="width: 100px" />
               <NInputNumber v-model:value="bulk.inventory" size="small" :placeholder="t('库存')" clearable style="width: 90px" />
               <NInputNumber v-model:value="bulk.weight" size="small" :min="0" :precision="0" :placeholder="t('重量 g')" clearable style="width: 100px" />
-              <NButton size="small" :disabled="bulk.price === null && bulk.inventory === null && bulk.weight === null" @click="applyBulk">{{ t('批量设置') }}</NButton>
+              <NButton size="small" :disabled="bulk.price === null && bulk.cost === null && bulk.inventory === null && bulk.weight === null" @click="applyBulk">{{ t('批量设置') }}</NButton>
             </div>
           </template>
 
@@ -484,7 +504,7 @@ onMounted(() => {
           <div class="vtable-wrap">
             <table class="vtable">
               <thead>
-                <tr><th style="width: 130px">{{ t('图片') }}</th><th>{{ t('规格') }}</th><th style="width: 130px">{{ t('价格') }}</th><th style="width: 130px">{{ t('原价') }}</th><th style="width: 130px">SKU</th><th style="width: 150px">{{ t('库存') }}</th><th style="width: 100px">{{ t('重量 (g)') }}</th></tr>
+                <tr><th style="width: 130px">{{ t('图片') }}</th><th>{{ t('规格') }}</th><th style="width: 130px">{{ t('价格') }}</th><th style="width: 130px">{{ t('原价') }}</th><th style="width: 130px">{{ t('成本价') }}</th><th style="width: 130px">SKU</th><th style="width: 150px">{{ t('库存') }}</th><th style="width: 100px">{{ t('重量 (g)') }}</th></tr>
               </thead>
               <tbody>
                 <tr v-for="v in variants" :key="comboKey(activeOptions, v.options)">
@@ -505,6 +525,10 @@ onMounted(() => {
                   <td class="vname">{{ Object.values(v.options).join(' / ') }}</td>
                   <td><NInputNumber v-model:value="(v.price as number)" size="small" :min="0" :precision="2" :show-button="false" /></td>
                   <td><NInputNumber v-model:value="(v.compare_at_price as number | null)" size="small" :min="0" :precision="2" :show-button="false" clearable /></td>
+                  <td>
+                    <NInputNumber v-model:value="(v.cost as number | null)" size="small" :min="0" :precision="2" :show-button="false" clearable />
+                    <span v-if="marginOf(v) !== null" class="margin" :class="{ low: marginOf(v)! < 40 }">{{ t('毛利 {0}%', [marginOf(v)]) }}</span>
+                  </td>
                   <td>
                     <NInput v-model:value="v.sku" size="small" placeholder="—" />
                     <NInput v-model:value="v.barcode" size="small" :placeholder="t('条码')" style="margin-top: 4px" />
@@ -658,6 +682,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.cost-cell { display: flex; align-items: center; gap: 10px; width: 100%; }
+.margin { display: inline-block; font-size: 12px; color: var(--brand-700); white-space: nowrap; margin-top: 2px; }
+.margin.low { color: var(--n-error-color, #d03050); }
 .editor { container-type: inline-size; }
 .back { margin-bottom: 12px; color: var(--ink-muted); }
 .head {

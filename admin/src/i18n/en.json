@@ -4245,5 +4245,8 @@
   "保存新密码": "Save new password",
   "返回登录": "Back to sign in",
   "重新申请链接": "Request a new link",
-  "忘记密码？": "Forgot password?"
+  "忘记密码？": "Forgot password?",
+  "成本价": "Cost",
+  "进货价，买家看不到": "Your purchase price — shoppers don't see it",
+  "毛利 {0}%": "Margin {0}%"
 }

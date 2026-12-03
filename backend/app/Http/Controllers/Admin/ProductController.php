@@ -122,6 +122,7 @@ class ProductController extends Controller
             'variants.*.options' => ['nullable', 'array'],
             'variants.*.price' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'variants.*.compare_at_price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'variants.*.cost' => ['nullable', 'numeric', 'min:0', 'max:9999999'],   // what one costs the store (profit, bundles, the AI manager's margin floor)
             'variants.*.sku' => ['nullable', 'string', 'max:100'],
             'variants.*.barcode' => ['nullable', 'string', 'max:64'],
             'variants.*.inventory' => ['nullable', 'integer', 'min:-100000', 'max:1000000'],

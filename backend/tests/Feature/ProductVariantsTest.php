@@ -202,4 +202,20 @@ class ProductVariantsTest extends TestCase
         $goldLong = collect($p['variants'])->firstWhere('title', 'Gold / 18in');
         $this->post("$host/cart/add", ['variant_id' => $goldLong['id']])->assertSessionHasErrors('quantity');
     }
+
+    public function test_cost_is_saved_shown_and_kept_when_not_sent(): void
+    {
+        $id = $this->as($this->a)->postJson('/api/admin/products', [
+            'title' => 'Pearl Studs', 'status' => 'active', 'variants' => [['price' => 40, 'cost' => 8.5, 'inventory' => 3]],
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $v = $this->as($this->a)->getJson("/api/admin/products/{$id}")->assertOk()->json('data.variants.0');
+        $this->assertSame('8.50', $v['cost']);
+        $this->assertSame(850, \App\Models\ProductVariant::withoutGlobalScopes()->find($v['id'])->cost);
+
+        // A save that doesn't send cost (CSV import, API client) keeps it; an empty cost clears it
+        $this->as($this->a)->putJson("/api/admin/products/{$id}", ['variants' => [['id' => $v['id'], 'price' => 45, 'inventory' => 3]]])->assertOk();
+        $this->assertSame(850, \App\Models\ProductVariant::withoutGlobalScopes()->find($v['id'])->cost);
+        $this->as($this->a)->putJson("/api/admin/products/{$id}", ['variants' => [['id' => $v['id'], 'price' => 45, 'cost' => null, 'inventory' => 3]]])->assertOk();
+        $this->assertNull(\App\Models\ProductVariant::withoutGlobalScopes()->find($v['id'])->cost);
+    }
 }
