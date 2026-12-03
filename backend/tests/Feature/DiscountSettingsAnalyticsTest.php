@@ -219,7 +219,7 @@ class DiscountSettingsAnalyticsTest extends TestCase
 
         // Not verified → doesn't serve the store; can't become primary
         $this->flushHeaders();
-        $this->get('http://shop.mybrand.com/')->assertSee('免费开店');   // platform landing, not the store
+        $this->get('http://shop.mybrand.com/')->assertSee('Start free');   // platform landing, not the store
         $this->as($this->a)->postJson("/api/admin/domains/{$domain['id']}/primary")->assertStatus(422);
         $this->as($this->a)->postJson("/api/admin/domains/{$domain['id']}/verify")->assertJsonPath('verified', false);
 
