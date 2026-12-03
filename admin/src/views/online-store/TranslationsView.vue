@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { NCard, NButton, NSelect, NInput, NTabs, NTab, NEmpty, NSpin, NPagination, NProgress, NAlert, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
-import SettingsNav from '@/components/SettingsNav.vue'
 
 interface Field { key: string; label: string; source: string; multiline: boolean; value: string | null }
 interface Item { id: number; label: string; fields: Field[]; done: number; total: number }
@@ -109,9 +108,6 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="eyebrow">Settings</div>
-    <h1 class="page-title">{{ t('设置') }}</h1>
-    <SettingsNav />
     <div class="head">
       <div>
         <h2 class="sub-title">{{ t('翻译') }}</h2>

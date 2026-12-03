@@ -6,7 +6,6 @@ import {
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { formatDate } from '@/api/orders'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface Token { id: number; name: string; prefix: string; scopes: string[]; last_used_at: string | null; created_at: string }
@@ -155,11 +154,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

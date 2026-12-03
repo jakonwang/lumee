@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { NCard, NButton, NSpin, NSelect, NCheckbox, NAlert, NTag, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface Lang { code: string; name: string; translations: number; url: string }
@@ -56,11 +55,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

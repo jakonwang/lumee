@@ -5,14 +5,17 @@ import { NLayout, NLayoutSider, NLayoutHeader, NLayoutContent, NIcon, NButton, N
 import { OpenOutline, SwapVerticalOutline, MenuOutline } from '@vicons/ionicons5'
 import SidebarNav from '@/components/SidebarNav.vue'
 import SectionTabs from '@/components/SectionTabs.vue'
+import SettingsNav from '@/components/SettingsNav.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import CreateStoreModal from '@/components/CreateStoreModal.vue'
 import { useAuth } from '@/stores/auth'
+import { settingsGroups } from '@/navigation'
 import { t, locale, setLocale } from '@/i18n'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
+const onSettings = computed(() => settingsGroups.some((g) => g.pages.some((p) => p.name === route.name)))
 
 // Store menu: switch between stores (permissions change with the store), see all of them, or open a new one
 const storeOptions = computed(() => [
@@ -121,7 +124,8 @@ async function onUser(key: string) {
           <NButton v-if="narrow" quaternary circle :aria-label="t('打开菜单')" :aria-expanded="menuOpen" @click="menuOpen = true">
             <template #icon><NIcon size="20"><MenuOutline /></NIcon></template>
           </NButton>
-          <SectionTabs v-if="!route.meta.fullBleed" />
+          <SettingsNav v-if="onSettings" part="groups" />
+          <SectionTabs v-else-if="!route.meta.fullBleed" />
           <div class="crumb">{{ route.meta.title }}</div>
         </div>
         <div class="header-right">
@@ -145,6 +149,7 @@ async function onUser(key: string) {
           <span>{{ banner.text }}</span>
           <RouterLink :to="{ name: 'settings-billing' }">{{ banner.action }} →</RouterLink>
         </div>
+        <SettingsNav v-if="onSettings" part="pages" />
         <RouterView />
       </NLayoutContent>
       <CreateStoreModal v-model:show="createOpen" />

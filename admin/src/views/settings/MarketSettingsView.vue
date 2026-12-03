@@ -9,7 +9,6 @@ import {
   useDialog, useMessage,
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import SettingsNav from '@/components/SettingsNav.vue'
 import MarketLocalizationDrawer from '@/components/MarketLocalizationDrawer.vue'
 import GlobalSitesCard from '@/components/GlobalSitesCard.vue'
 import { RouterLink } from 'vue-router'
@@ -137,11 +136,6 @@ async function toggle(m: Market, enabled: boolean) {
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else-if="p">

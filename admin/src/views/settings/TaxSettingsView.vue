@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { NCard, NButton, NSpin, NRadioGroup, NRadio, NCheckbox, NSelect, NInput, NInputNumber, NEmpty, NDropdown, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
-import SettingsNav from '@/components/SettingsNav.vue'
 
 interface Rate { country: string; region: string | null; name: string; rate: number | null }
 interface Preset { key: string; name: string; rates: { country: string; rate: number }[]; countries: number }
@@ -88,11 +87,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

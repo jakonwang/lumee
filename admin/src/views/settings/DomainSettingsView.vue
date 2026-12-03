@@ -4,7 +4,6 @@ import { NCard, NInput, NButton, NTag, NSpin, NIcon, useMessage, useDialog } fro
 import { CopyOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface Domain { id: number; host: string; type: 'platform' | 'custom'; is_primary: boolean; verified: boolean }
@@ -106,11 +105,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

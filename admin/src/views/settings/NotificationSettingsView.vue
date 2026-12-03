@@ -5,7 +5,6 @@ import {
   NCard, NForm, NFormItem, NInput, NSwitch, NButton, NModal, NSpin, NTag, NAlert, useMessage,
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface NotificationType { key: string; audience: 'customer' | 'merchant'; label: string; description: string }
@@ -82,11 +81,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title" style="margin: 0">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
     <p class="page-sub">{{ t('订单状态变化时自动发给买家和你的邮件') }}</p>
 
     <NAlert v-if="mailer === 'log'" type="info" :bordered="false" class="note">

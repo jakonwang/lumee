@@ -5,7 +5,6 @@ import EmptyState from '@/components/EmptyState.vue'
 import { NCard, NDataTable, NSelect, type DataTableColumns } from 'naive-ui'
 import { http } from '@/api/http'
 import { formatDate } from '@/api/orders'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface Entry { id: number; action: string; label: string; subject: string | null; user: { id: number; name: string; email: string } | null; ip: string | null; created_at: string }
@@ -45,11 +44,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
     <NCard size="small" content-style="padding: 0">
       <template #header>{{ t('操作日志') }}</template>
       <template #header-extra><span class="muted">{{ t('记录员工的登录和所有修改操作') }}</span></template>

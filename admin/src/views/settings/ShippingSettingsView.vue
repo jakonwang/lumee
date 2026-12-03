@@ -5,7 +5,6 @@ import {
   NEmpty, useMessage, useDialog,
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import SettingsNav from '@/components/SettingsNav.vue'
 import PickupSettingsCard from '@/components/PickupSettingsCard.vue'
 import { t } from '@/i18n'
 
@@ -187,11 +186,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

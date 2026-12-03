@@ -7,7 +7,6 @@ import {
 import { http, errorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
 import { formatDate } from '@/api/orders'
-import SettingsNav from '@/components/SettingsNav.vue'
 import { t } from '@/i18n'
 
 interface Member { id: number; name: string; email: string; role: string; permissions: string[]; joined_at: string }
@@ -108,11 +107,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

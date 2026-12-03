@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { NCard, NForm, NFormItem, NInput, NSelect, NButton, NSpin, NAlert, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
-import SettingsNav from '@/components/SettingsNav.vue'
 import SeoCard from '@/components/SeoCard.vue'
 import { t } from '@/i18n'
 
@@ -61,11 +60,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <NCard v-else :title="t('店铺信息')" size="small">

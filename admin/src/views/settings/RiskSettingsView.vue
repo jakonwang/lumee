@@ -5,7 +5,6 @@ import { NAlert, NButton, NCard, NEmpty, NInput, NSelect, NSpin, NSwitch, NTag, 
 import { http, errorMessage } from '@/api/http'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
-import SettingsNav from '@/components/SettingsNav.vue'
 
 interface Entry { id: number; type: 'email' | 'domain' | 'ip'; value: string; note: string | null; hits: number; created_at: string }
 
@@ -72,11 +71,6 @@ onMounted(load)
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <template v-else>

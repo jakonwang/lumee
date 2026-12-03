@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NCard, NForm, NFormItem, NInput, NSwitch, NButton, NSpin, NTag, NAlert, NSelect, NCheckbox, NCheckboxGroup, useMessage, useDialog } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import SettingsNav from '@/components/SettingsNav.vue'
 import PlatformKeysMissing from '@/components/PlatformKeysMissing.vue'
 import { t } from '@/i18n'
 
@@ -171,11 +170,6 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <div>
-      <div class="eyebrow">Settings</div>
-      <h1 class="page-title">{{ t('设置') }}</h1>
-    </div>
-    <SettingsNav />
 
     <div v-if="loading" class="center"><NSpin /></div>
     <NForm v-else label-placement="top" class="cards" @submit.prevent="save">
