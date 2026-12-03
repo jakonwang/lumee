@@ -169,6 +169,31 @@ class ContentWorkshopTest extends TestCase
             ->assertOk()->assertJsonPath('done', 0)->assertJsonPath('errors.0.product_id', $this->productId);
     }
 
+    public function test_a_scene_photo_fills_the_frame_instead_of_floating_in_a_margin(): void
+    {
+        $this->as()->putJson('/api/admin/content/brand-kit', $this->kit(['ratio' => '3:4', 'background' => '#F7F5F2', 'padding' => 8]))->assertOk();
+        // A square on-model photo: dark scene edge to edge, a bright earring in the middle
+        $im = imagecreatetruecolor(600, 600);
+        imagefill($im, 0, 0, imagecolorallocate($im, 60, 40, 35));
+        imagefilledellipse($im, 300, 300, 80, 80, imagecolorallocate($im, 250, 240, 200));
+        ob_start();
+        imagepng($im);
+        $path = "stores/{$this->a['store_id']}/products/scene.png";
+        Storage::disk(config('lumee.media_disk'))->put($path, ob_get_clean());
+        $img = ProductImage::withoutGlobalScope('store')->forceCreate(['store_id' => $this->a['store_id'], 'product_id' => $this->productId,
+            'disk' => config('lumee.media_disk'), 'path' => $path, 'width' => 600, 'height' => 600, 'size' => 1000, 'position' => 0]);
+
+        $this->as()->postJson('/api/admin/content/images/standardize', ['product_ids' => [$this->productId], 'scope' => 'main'])->assertJsonPath('done', 1);
+        $img->refresh();
+        $this->assertSame([1200, 1600], [$img->width, $img->height]);
+        $out = imagecreatefromstring(Storage::disk(config('lumee.media_disk'))->get($img->path));
+        foreach ([[5, 5], [1195, 5], [5, 1595], [1195, 1595], [600, 40]] as [$x, $y]) {
+            $this->assertLessThan(100, imagecolorsforindex($out, imagecolorat($out, $x, $y))['red'], "($x, $y) is the scene, not a margin");
+        }
+        $this->assertGreaterThan(200, imagecolorsforindex($out, imagecolorat($out, 600, 800))['red']);   // the product stays centred
+        $this->assertTrue($img->processed['scene']);
+    }
+
     public function test_ai_scene_pictures_keep_the_product_and_respect_the_monthly_allowance(): void
     {
         $src = $this->image($this->productId);

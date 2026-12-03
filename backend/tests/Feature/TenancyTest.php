@@ -78,6 +78,6 @@ class TenancyTest extends TestCase
         $this->get('http://store-a.lumee.localhost/')->assertOk()->assertSee('Rose Quartz Ring')->assertSee('$89.00');
         $this->get('http://store-a.lumee.localhost/products/rose-quartz-ring')->assertOk()->assertSee('Rose Quartz Ring');
         $this->get('http://unknown.lumee.localhost/products/rose-quartz-ring')->assertNotFound();
-        $this->get('http://localhost/')->assertOk()->assertSee('免费开店');
+        $this->get('http://localhost/')->assertOk()->assertSee('Start free');
     }
 }
