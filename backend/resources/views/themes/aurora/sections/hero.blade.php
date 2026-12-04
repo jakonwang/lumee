@@ -52,6 +52,7 @@
                         @foreach ($collage as $i => $p)
                             <a href="{{ route('store.product', $p->handle, false) }}" class="hc-{{ $i + 1 }}">
                                 <img {{ \App\Media\Img::attrs($p->featured_image, 'card') }} alt="{{ $p->title }}" @if ($i === 0) fetchpriority="high" @else loading="lazy" @endif>
+                                <span class="hc-cap" aria-hidden="true">{{ \Illuminate\Support\Str::of($p->title)->before(' – ')->before(' | ')->before(' - ')->limit(40) }}</span>
                             </a>
                         @endforeach
                     </div>
@@ -136,6 +137,7 @@
     .hero-collage img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .9s cubic-bezier(.2,.6,.2,1); }
     .hero-collage a:hover img { transform: scale(1.04); }
     .hero-collage .hc-1 { grid-row: 1 / 3; }
+    .hc-cap { display: none; }   /* product name under a collage picture: shown by themes that want it (Maison) */
     .hero.n-2 .hero-collage, .hero-collage.n-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
     .hero.n-2 .hero-collage .hc-1, .hero-collage.n-2 .hc-1 { grid-row: auto; }
     .hero.n-2 .hero-collage .hc-2, .hero-collage.n-2 .hc-2 { margin-top: 48px; }

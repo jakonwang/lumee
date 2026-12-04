@@ -23,6 +23,8 @@
         --gold: var(--gem-blush);
         --hairline: color-mix(in srgb, var(--ink) 12%, transparent);
         --gold-line: color-mix(in srgb, var(--gold) 70%, transparent);
+        /* One warm studio tone behind every product shot; white photo backdrops melt into it (multiply) */
+        --studio: color-mix(in srgb, var(--gold) 14%, var(--ivory));
     }
     body { font-size: 15px; letter-spacing: .01em; }
     ::selection { background: var(--gold); color: var(--ink); }
@@ -71,7 +73,7 @@
     .field:focus { border-color: var(--ink); box-shadow: none; }
 
     /* Hero & slideshow */
-    .hero:not(.has-img) { background: var(--surface-muted); }
+    .hero:not(.has-img) { background: var(--ivory); }
     .hero:not(.has-img)::before { display: none; }
     .hero h1, .hero h2 { font-weight: 400; letter-spacing: 0; }
     .hero p { font-size: 16px; }
@@ -143,6 +145,76 @@
     footer.site .currency-form select, footer.site .field { border-radius: 0; background: transparent; color: var(--ivory); border-color: color-mix(in srgb, var(--ivory) 25%, transparent); }
     footer.site .currency-form option { color: #111; }
     footer.site :focus-visible { outline-color: var(--gold); }
+
+    /* Product shots: one studio tone, so white and off-white photo backdrops read as one shoot, not a row of boxes */
+    :is(.card .img, .hero-collage a, .gg-img, .oc-img, .ib-media, .edh-main, .edh-second) { background: var(--studio); }
+    :is(.card .img, .hero-collage a, .gg-img) img:not(.ph):not(.img-alt) { mix-blend-mode: multiply; }
+    .card .img .img-alt { background: var(--studio); }
+
+    /* Hero beside a collage of best sellers: an arch, a framed still and a small round detail, like a lookbook spread */
+    .hero.hero-split h1, .hero.hero-split h2.display, .hero.has-collage h1, .hero.has-collage h2.display { font-size: clamp(40px, 5.4vw, 82px); line-height: 1.02; letter-spacing: -.02em; margin: 22px 0 22px; }
+    .hero.hero-split .eyebrow, .hero.has-collage .eyebrow { display: inline-flex; align-items: center; gap: 16px; color: var(--ink); }
+    .hero.hero-split .eyebrow::before, .hero.has-collage .eyebrow::before { content: ''; width: 40px; height: 1px; background: var(--gold); }
+    .hero.hero-split p, .hero.has-collage p { max-width: 440px; font-size: 15.5px; line-height: 1.85; margin-bottom: 40px; }
+    .hero-collage img { object-fit: contain; padding: 8%; }
+    .hero-collage a:hover img { transform: scale(1.05); }
+    @media (min-width: 861px) {
+        .hero.hero-split .hero-inner { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); padding-block: clamp(48px, 6vw, 96px); }
+        .hero-collage, .hs-media .hero-collage { display: block; position: relative; height: clamp(460px, 46vw, 680px); }
+        .hero-collage::before { content: ''; position: absolute; top: 22px; inset-inline-end: -22px; bottom: -22px; width: 56%; border: 1px solid var(--gold-line); border-radius: 999px 999px 0 0; pointer-events: none; }
+        .hero-collage a { position: absolute; border-radius: 0; }
+        .hero-collage .hc-1 { top: 0; bottom: 0; inset-inline-end: 0; width: 56%; border-radius: 999px 999px 0 0; }
+        .hero-collage .hc-1 img { padding: 16% 8% 20%; }
+        .hero-collage .hc-2 { inset-inline-start: 4%; bottom: 7%; width: 34%; aspect-ratio: 4 / 5; box-shadow: 0 0 0 10px var(--ivory); background: color-mix(in srgb, var(--gold) 22%, var(--ivory)); }
+        .hero-collage .hc-3 { inset-inline-start: 16%; top: 5%; width: 21%; aspect-ratio: 1; border-radius: 50%; }
+        .hero-collage .hc-3 img { padding: 14%; }
+        .hero-collage .hc-1 .hc-cap { display: block; position: absolute; inset-inline: 0; bottom: 26px; text-align: center; font-size: 10px; font-weight: 500; letter-spacing: .3em; text-transform: uppercase; color: var(--ink); padding-inline: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hero-collage .hc-1 .hc-cap::before { content: ''; display: block; width: 24px; height: 1px; margin: 0 auto 12px; background: var(--gold); }
+        .hero-collage.n-2 .hc-2, .hero.n-2 .hero-collage .hc-2 { margin-top: 0; }
+    }
+    @media (max-width: 860px) {
+        .hero-collage, .hs-media .hero-collage { grid-template-columns: 2fr 1fr; grid-template-rows: auto auto; gap: 10px; align-items: end; }
+        .hero-collage .hc-1 { grid-row: 1 / 3; aspect-ratio: 3 / 4; border-radius: 999px 999px 0 0; }
+        .hero-collage .hc-1 img { padding: 14% 8% 10%; }
+        .hero-collage .hc-3 { grid-row: 1; aspect-ratio: 1; border-radius: 50%; }
+        .hero-collage .hc-2 { grid-row: 2; }
+        .logo { font-size: 20px; letter-spacing: .24em; }
+        .hero.hero-split h1, .hero.hero-split h2.display, .hero.has-collage h1, .hero.has-collage h2.display { font-size: clamp(36px, 10vw, 48px); }
+        .hero.hero-split .eyebrow, .hero.has-collage .eyebrow { justify-content: center; }
+        .hero.hero-split .eyebrow::before, .hero.has-collage .eyebrow::before { display: none; }
+    }
+
+    /* Rails & section heads: arrows square like the buttons */
+    .fp-arrow { border-radius: 0; border-color: var(--hairline); background: transparent; }
+
+    /* Materials: a quiet row split by hairlines instead of boxed cards */
+    .mt-cards .mt-items { gap: 0; }
+    .mt-cards .mt-item { border: 0; border-radius: 0; background: transparent; padding: 12px clamp(16px, 2.4vw, 36px); }
+    .mt-cards .mt-items > li + li .mt-item { border-inline-start: 1px solid var(--hairline); }
+    .mt-cards .mt-media { width: 64px; height: 64px; margin-bottom: 24px; }
+    .mt-title { font-size: 21px; font-weight: 400; }
+    .mt-text { font-size: 13.5px; line-height: 1.8; }
+    @media (max-width: 860px) { .mt-cards .mt-items { gap: 32px 0; } .mt-cards .mt-items > li:nth-child(odd) .mt-item { border-inline-start: 0; } }
+
+    /* Gift guide: tracked capitals under each picture */
+    .gg-tiles { gap: 28px; }
+    .gg-text { padding-top: 20px; gap: 6px; }
+    .gg-label { font-size: 22px; font-weight: 400; }
+    .gg-arrow { color: var(--gold); }
+    .gg-pill { border-color: var(--hairline); background: transparent; }
+
+    /* Testimonials: open quotes between hairlines, no boxes or grey band */
+    .testimonials-section { background: transparent; }
+    .testimonials { gap: clamp(24px, 4vw, 64px); }
+    .testimonial { background: transparent; border: 0; border-radius: 0; border-top: 1px solid var(--gold-line); padding: 36px 4px 0; text-align: center; }
+    .testimonial .stars, .tm-slide .stars, .tm-card .stars { color: var(--gold); letter-spacing: 6px; font-size: 11px; }
+    .testimonial blockquote { font-family: var(--font-display); font-size: clamp(19px, 1.7vw, 24px); line-height: 1.5; margin: 20px 0 24px; }
+    .testimonial blockquote::before { content: open-quote; } .testimonial blockquote::after { content: close-quote; }
+    .testimonial figcaption, .tm-slide figcaption { font-size: 10.5px; letter-spacing: .28em; text-transform: uppercase; color: var(--ink-muted); }
+    .tm-card { border-radius: 0; border-color: var(--hairline); }
+
+    /* Newsletter: one line, an underlined field */
+    .newsletter .field, .nl-form .field { background: transparent; border: 0; border-bottom: 1px solid var(--ink); }
 
     /* Editorial sections (phase 3: editorial hero, offset collage, image band, editorial slideshow, editorial product
        page). New rules only, on the new classes, in the neutral colour names (they follow the block's colour scheme). */
