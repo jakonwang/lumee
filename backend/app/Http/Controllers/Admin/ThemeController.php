@@ -50,11 +50,18 @@ class ThemeController extends Controller
             'templates' => ['sometimes', 'array'],
             'pages' => ['sometimes', 'array'],
             'regions' => ['sometimes', 'array'],
+            'template_names' => ['sometimes', 'array'],
         ]);
-        $input = $request->only('settings', 'sections', 'templates', 'pages', 'regions');
-        if (! $request->has('regions')) {
-            // An editor that doesn't send the header / footer regions keeps the draft's
-            $input['regions'] = ($market ? $this->markets->effective($row, $market) : $this->markets->base($row, true))['regions'] ?? [];
+        $input = $request->only('settings', 'sections', 'templates', 'pages', 'regions', 'template_names');
+        if (! $request->has('regions') || ! $request->has('template_names')) {
+            // An editor that doesn't send the header / footer regions (or the alternate templates' names) keeps the draft's
+            $current = $market ? $this->markets->effective($row, $market) : $this->markets->base($row, true);
+            if (! $request->has('regions')) {
+                $input['regions'] = $current['regions'] ?? [];
+            }
+            if (! $request->has('template_names')) {
+                $input['template_names'] = (array) ($current['template_names'] ?? []);
+            }
         }
         $config = $this->themes->sanitize($row->theme, $input);
 
@@ -191,13 +198,16 @@ class ThemeController extends Controller
 
     // ── AI design (App\Themes\AiDesigner): proposals are previewed, then applied to the draft ──
 
+    /** Pages the AI works on: home, the templates and their alternate versions ("product.gift"), landing pages. */
+    private const PLACE = '/^(home|product|collection|cart|page:\d+|(product|collection)\.(?!default$)[a-z0-9][a-z0-9_-]{0,29})$/';
+
     /** A brief ("build") or an assistant request ("edit") for one page → a proposal with a preview link. */
     public function aiPropose(Request $request, \App\Themes\AiDesigner $ai): JsonResponse
     {
         $row = $this->row($request);
         $market = $this->market($request);
         $data = $request->validate([
-            'place' => ['required', 'string', 'regex:/^(home|product|collection|cart|page:\d+)$/'],
+            'place' => ['required', 'string', 'regex:'.self::PLACE],
             'request' => ['required', 'string', 'max:1000'],
             'mode' => ['required', \Illuminate\Validation\Rule::in(['build', 'edit'])],
             'ai_banner' => ['sometimes', 'boolean'],
@@ -221,7 +231,7 @@ class ThemeController extends Controller
     /** The design check plus Claude's advice for one page. */
     public function aiReview(Request $request, \App\Themes\AiDesigner $ai): JsonResponse
     {
-        $place = (string) $request->validate(['place' => ['required', 'string', 'regex:/^(home|product|collection|cart|page:\d+)$/']])['place'];
+        $place = (string) $request->validate(['place' => ['required', 'string', 'regex:'.self::PLACE]])['place'];
         $store = $this->current()->getOrFail();
 
         return response()->json([...$this->ai(fn () => $ai->review($store, $this->row($request), $this->market($request), $place)), 'ai' => \App\Themes\AiDesigner::status($store->refresh())]);
@@ -454,25 +464,89 @@ class ThemeController extends Controller
         return $config;
     }
 
-    /** @return array<int, array{key: string, place: string, label: string, preview_url: string}> */
+    /**
+     * What can be designed, each with its preview: home, the templates, their alternate versions ("product.gift",
+     * right after their base; previewed on a product / collection that uses it, else the base's page) and the
+     * campaign landing pages. Alternate templates come from the main site's draft (markets follow it).
+     *
+     * @return array<int, array{key: string, place: string, label: string, preview_url: string, variant: ?array{base: string, suffix: string, name: string}}>
+     */
     private function places(\App\Models\Store $store, StoreTheme $row, ?Market $market): array
     {
         $base = $store->storefrontUrl().($market ? $market->prefix() : '');
         $q = '?_preview='.$this->themes->previewToken($store, 'r'.$row->id);
         $product = \App\Models\Product::where('status', 'active')->latest('id')->value('handle');
         $schema = $this->themes->schema($row->theme);
-        $out = [['key' => 'home', 'place' => 'home', 'label' => __('首页'), 'preview_url' => $base.'/'.$q]];
+        $config = $this->markets->base($row, true);
+        $names = (array) ($config['template_names'] ?? []);
+        $variants = [];
+        foreach (array_keys((array) ($config['templates'] ?? [])) as $key) {
+            if (($v = ThemeService::variantKey((string) $key)) !== null) {
+                $variants[$v[0]][] = $v[1];
+            }
+        }
+        $out = [['key' => 'home', 'place' => 'home', 'label' => __('首页'), 'preview_url' => $base.'/'.$q, 'variant' => null]];
         $line = \App\Models\ProductLine::where('published', true)->orderBy('position')->orderBy('id')->value('handle');
-        foreach (['product' => $product ? '/products/'.$product : null, 'collection' => '/collections/all', 'line' => $line ? '/lines/'.$line : null, 'cart' => '/cart'] as $key => $path) {
-            if (isset($schema['templates'][$key]) && $path) {
-                $out[] = ['key' => $key, 'place' => $key, 'label' => __($schema['templates'][$key]['label']), 'preview_url' => $base.$path.$q];
+        $paths = ['product' => $product ? '/products/'.$product : null, 'collection' => '/collections/all', 'line' => $line ? '/lines/'.$line : null, 'cart' => '/cart'];
+        foreach ($paths as $key => $path) {
+            if (! isset($schema['templates'][$key]) || ! $path) {
+                continue;
+            }
+            $isBase = in_array($key, ThemeService::VARIANT_BASES, true);
+            $out[] = ['key' => $key, 'place' => $key, 'label' => __($schema['templates'][$key]['label']),
+                'preview_url' => $base.$path.$q.($isBase ? '&_template=default' : ''), 'variant' => null];
+            foreach ($isBase ? ($variants[$key] ?? []) : [] as $suffix) {
+                $name = (string) ($names["$key.$suffix"] ?? $suffix);
+                $handle = $key === 'product'
+                    ? \App\Models\Product::where('template_suffix', $suffix)->where('status', 'active')->orderBy('id')->value('handle')
+                    : \App\Models\Collection::where('template_suffix', $suffix)->orderBy('id')->value('handle');
+                $out[] = [
+                    'key' => "$key.$suffix", 'place' => $key,
+                    'label' => $key === 'product' ? __('商品页 · :name', ['name' => $name]) : __('分类页 · :name', ['name' => $name]),
+                    'preview_url' => $base.($handle ? '/'.($key === 'product' ? 'products' : 'collections').'/'.$handle : $path).$q.'&_template='.$suffix,
+                    'variant' => ['base' => $key, 'suffix' => $suffix, 'name' => $name],
+                ];
             }
         }
         foreach (\App\Models\Page::where('layout', 'blocks')->orderBy('id')->get(['id', 'title', 'handle']) as $p) {
-            $out[] = ['key' => 'page:'.$p->id, 'place' => 'page', 'label' => __('活动页 · :title', ['title' => $p->title]), 'preview_url' => $base.'/pages/'.$p->handle.$q];
+            $out[] = ['key' => 'page:'.$p->id, 'place' => 'page', 'label' => __('活动页 · :title', ['title' => $p->title]), 'preview_url' => $base.'/pages/'.$p->handle.$q, 'variant' => null];
         }
 
         return $out;
+    }
+
+    /**
+     * Alternate templates of the live theme (draft and published together), with how many products /
+     * collections use each: {product: [{suffix, name, published, count}], collection: […]}.
+     */
+    public function templateVariants(): JsonResponse
+    {
+        $store = $this->current()->getOrFail();
+        $row = $this->themes->ensureLive($store);
+        $draft = $this->markets->base($row, true);
+        $published = $row->published ? $this->markets->base($row, false) : null;
+        $out = array_fill_keys(ThemeService::VARIANT_BASES, []);
+        foreach ([$draft, $published] as $config) {
+            foreach ((array) ($config['templates'] ?? []) as $key => $list) {
+                $v = ThemeService::variantKey((string) $key);
+                if ($v && ! isset($out[$v[0]][$v[1]])) {
+                    $out[$v[0]][$v[1]] = ['suffix' => $v[1], 'name' => (string) (((array) ($config['template_names'] ?? []))[$key] ?? $v[1])];
+                }
+            }
+        }
+        $counts = [
+            'product' => \App\Models\Product::whereNotNull('template_suffix')->groupBy('template_suffix')->selectRaw('template_suffix, count(*) as n')->pluck('n', 'template_suffix'),
+            'collection' => \App\Models\Collection::whereNotNull('template_suffix')->groupBy('template_suffix')->selectRaw('template_suffix, count(*) as n')->pluck('n', 'template_suffix'),
+        ];
+        $publishedKeys = array_keys((array) ($published['templates'] ?? []));
+        foreach ($out as $base => $items) {
+            $out[$base] = array_values(array_map(fn ($v) => [...$v,
+                'published' => in_array("$base.{$v['suffix']}", $publishedKeys, true),
+                'count' => (int) ($counts[$base][$v['suffix']] ?? 0),
+            ], $items));
+        }
+
+        return response()->json(['data' => $out]);
     }
 
     private function market(Request $request): ?Market

@@ -41,6 +41,9 @@ class ShopifyThemeConverter
 
     private int $images = 0;
 
+    /** Shopify colour scheme id → our block colour scheme ("default" = the one that gave the page colours, s1…s4). */
+    private array $schemeMap = [];
+
     /**
      * @param  array<string, string>  $files  path (as in the zip) => contents
      * @return array{config: array, report: array}
@@ -95,6 +98,11 @@ class ShopifyThemeConverter
             $blocks = $values['__blocks'] ?? null;
             unset($values['__blocks']);
             $section = ['type' => $type, 'enabled' => ! ($src['disabled'] ?? false), 'settings' => array_filter($values, fn ($v) => $v !== null)];
+            // The section's colour scheme in Shopify → ours (an unknown one: the page colours)
+            $cs = $src['settings']['color_scheme'] ?? null;
+            if (is_string($cs) && isset($this->schemeMap[$cs])) {
+                $section['settings']['color_scheme'] = $this->schemeMap[$cs];
+            }
             if ($blocks) {
                 $n = [];
                 $section['blocks'] = array_map(function ($b) use (&$n) {
@@ -123,6 +131,7 @@ class ShopifyThemeConverter
     private function settings(array $c, string $theme): array
     {
         $out = [];
+        $this->schemeMap = [];
         $scheme = function (?string $id) use ($c) {
             $schemes = $c['color_schemes'] ?? [];
             $s = $id && isset($schemes[$id]) ? $schemes[$id] : (is_array($schemes) ? reset($schemes) : null);
@@ -131,6 +140,31 @@ class ShopifyThemeConverter
         };
         $main = $scheme('scheme-1');
         $sale = $scheme($c['sale_badge_color_scheme'] ?? null);
+
+        // Colour schemes (Online Store 2.0): the first four, in order, become ours (s1…s4); the one the page
+        // colours came from stays "default" on the sections that use it
+        $all = is_array($c['color_schemes'] ?? null) ? $c['color_schemes'] : [];
+        $n = 0;
+        foreach ($all as $id => $def) {
+            if (++$n > 4) {
+                break;
+            }
+            $st = is_array($def['settings'] ?? null) ? $def['settings'] : [];
+            $set = [];
+            foreach (['background' => 'background', 'text' => 'text', 'button' => 'button', 'button_text' => 'button_label'] as $ours => $theirs) {
+                if ($hex = $this->hex($st[$theirs] ?? null)) {
+                    $set["s{$n}_$ours"] = $hex;
+                }
+            }
+            if ($set) {
+                $out['schemes'] = [...($out['schemes'] ?? []), ...$set];
+                $this->report['settings'][] = "schemes.s$n";
+            }
+            $this->schemeMap[(string) $id] = "s$n";
+        }
+        if ($all) {
+            $this->schemeMap[isset($all['scheme-1']) ? 'scheme-1' : (string) array_key_first($all)] = 'default';
+        }
 
         $colors = [
             'primary' => [$main['button'] ?? null, $c['colors_accent_1'] ?? null, $c['color_button'] ?? null, $c['color_primary'] ?? null, $c['accent_color'] ?? null, $c['color_accent'] ?? null],

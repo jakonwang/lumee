@@ -2,7 +2,7 @@
 <section class="section features-section" data-section-id="{{ $section['id'] }}">
     <div class="wrap">
         @if ($s['heading'])
-            <div class="section-head"><h2 class="display">{{ $s['heading'] }}</h2></div>
+            <div class="section-head"><h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2></div>
         @endif
         <div class="features">
             {{-- The dot colour follows the block's place in the list (an empty one keeps its colour slot) --}}
@@ -12,8 +12,8 @@
                 @if ($ft !== '' || $fx !== '')
                     <div class="feature" data-block-id="{{ $b['id'] }}">
                         <span class="dot" style="background: {{ $gems[$i % 3] }}"></span>
-                        <h3>{{ $ft }}</h3>
-                        <p>{{ $fx }}</p>
+                        <h3{!! $theme->editable('title') !!}>{{ $ft }}</h3>
+                        <p{!! $theme->editable('text') !!}>{{ $fx }}</p>
                     </div>
                 @endif
             @endforeach

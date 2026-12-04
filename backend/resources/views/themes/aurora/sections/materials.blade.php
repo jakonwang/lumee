@@ -15,8 +15,8 @@
     <div class="wrap {{ $list ? 'mt-split' : '' }}">
         @if ($s['eyebrow'] || $s['heading'])
             <div class="section-head" data-reveal>
-                @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-                @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
+                @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+                @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
             </div>
         @endif
         <ul class="mt-items n-{{ $cards->count() }}" role="list">
@@ -31,8 +31,8 @@
                             <span class="mt-media mt-swatch" style="--sw: {{ $c['swatch'] }}" aria-hidden="true"></span>
                         @endif
                         <span class="mt-body">
-                            <span class="mt-title">{{ $c['title'] }}</span>
-                            @if ($c['text'])<span class="mt-text">{{ $c['text'] }}</span>@endif
+                            <span class="mt-title"{!! $theme->editable('title') !!}>{{ $c['title'] }}</span>
+                            @if ($c['text'])<span class="mt-text"{!! $theme->editable('text', true) !!}>{{ $c['text'] }}</span>@endif
                         </span>
                     </{{ $tag }}>
                 </li>

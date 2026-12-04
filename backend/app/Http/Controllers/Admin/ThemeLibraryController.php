@@ -210,6 +210,8 @@ class ThemeLibraryController extends Controller
             'updated_at' => $r->updated_at,
             'published_at' => $r->published_at,
             'preview_url' => $store->storefrontUrl().'/?_preview='.$this->themes->previewToken($store, 'r'.$r->id),
+            // Drawn preview for the library card (null when the saved config can't be read)
+            'wireframe' => rescue(fn () => \App\Themes\ThemeWireframe::fromConfig($r->theme, $this->themes->sanitize($r->theme, (array) $config, checkMedia: false)), null, false),
         ];
     }
 

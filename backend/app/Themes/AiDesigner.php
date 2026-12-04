@@ -95,7 +95,8 @@ class AiDesigner
             $schema = $this->themes->schema($row->theme);
             $config = $this->current($row, $market);
             $list = $this->listOf($config, $place, $row->theme);
-            $kind = str_starts_with($place, 'page:') ? 'page' : $place;
+            // An alternate template ("product.gift") is designed like its base
+            $kind = str_starts_with($place, 'page:') ? 'page' : (ThemeService::variantKey($place)[0] ?? $place);
             $ownHome = $market && is_array(($this->markets->row($row, $market)?->draft ?? [])['sections'] ?? null);
             $locked = $market && $kind !== 'home';   // markets follow the main site's structure (except an own home page)
             $cand = $this->candidates($store, $market);

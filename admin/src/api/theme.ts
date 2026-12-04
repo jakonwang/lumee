@@ -1,5 +1,6 @@
 import { http } from './http'
 import { t } from '@/i18n'
+import { fieldDefault } from '@/components/theme/blocks'
 
 export type FieldType = 'text' | 'textarea' | 'url' | 'color' | 'select' | 'range' | 'checkbox' | 'image' | 'collection' | 'line' | 'product' | 'datetime'
   /** Sanitized HTML (rich text toolbar / raw HTML), sanitized CSS; header / paragraph = display only (no value) */
@@ -12,6 +13,8 @@ export interface Field {
   type: FieldType
   label: string
   default?: unknown
+  /** The value for sections / blocks created from now on (saved configs keep `default` for missing values) — K2 */
+  new_default?: unknown
   options?: Record<string, string>
   min?: number
   max?: number
@@ -73,6 +76,8 @@ export interface ThemeSchema {
   /** Page templates; "fixed" = the block that's always on the page (product info, product grid, the bag) */
   templates: Record<string, { label: string; fixed?: string; default: string[] }>
   kits?: Record<string, StyleKit>
+  /** The theme's own looks (Maison: champagne, noir, sterling), shown before the kits */
+  styles?: Record<string, StyleKit>
   regions?: Partial<Record<RegionName, RegionDef>>
 }
 
@@ -102,10 +107,62 @@ export interface ThemeConfig {
   pages: Record<string, Section[]>
   /** Header / footer blocks */
   regions: Record<RegionName, { blocks: Block[] }>
+  /** Names of the alternate templates ("product.gift" => "Gift box"); their sections are in templates — K3 */
+  template_names?: Record<string, string>
 }
 
 /** Something that can be designed: the home page, a page template or a landing page ("page:12") */
-export interface ThemePlace { key: string; place: string; label: string; preview_url: string }
+export interface ThemePlace {
+  key: string
+  place: string
+  label: string
+  preview_url: string
+  /** An alternate product / collection template ("product.gift"); null for the other places */
+  variant?: { base: 'product' | 'collection'; suffix: string; name: string } | null
+}
+
+/** A miniature of a theme's home page, drawn as SVG in the library (contract K6) */
+export interface WireframeScheme { background: string; text: string; button: string }
+export interface Wireframe {
+  page_width: '1200' | '1440' | 'full'
+  radius: number
+  colors: { background: string; text: string; primary: string; accent: string }
+  schemes: { s1: WireframeScheme; s2: WireframeScheme; s3: WireframeScheme; s4: WireframeScheme }
+  heading_font: string
+  heading_case: 'none' | 'uppercase'
+  header: { layout: string; announcement: boolean }
+  sections: { type: string; scheme: 'default' | 's1' | 's2' | 's3' | 's4'; variant: string | null; blocks: number; width: 'contained' | 'full' }[]
+}
+
+/** A section kept in the store's library, to insert on any page (contract K4) */
+export interface SavedSection {
+  id: number
+  name: string
+  type: string
+  theme: string
+  section: { type: string; settings: Record<string, unknown>; blocks: Block[] }
+  created_at: string
+}
+
+export interface TemplateVariantInfo { suffix: string; name: string; published: boolean; count: number }
+/** The live theme's alternate templates, and how many products / collections use each (contract K3) */
+export interface TemplateVariantsResponse { data: { product: TemplateVariantInfo[]; collection: TemplateVariantInfo[] } }
+
+export async function fetchTemplateVariants(): Promise<TemplateVariantsResponse['data']> {
+  return (await http.get<TemplateVariantsResponse>('/theme/template-variants')).data.data
+}
+export async function listSavedSections(): Promise<SavedSection[]> {
+  return (await http.get<{ data: SavedSection[] }>('/theme/saved-sections')).data.data
+}
+export async function saveSection(name: string, theme: string, section: SavedSection['section']): Promise<SavedSection> {
+  return (await http.post<{ data: SavedSection }>('/theme/saved-sections', { name, theme, section })).data.data
+}
+export async function renameSavedSection(id: number, name: string): Promise<SavedSection> {
+  return (await http.patch<{ data: SavedSection }>(`/theme/saved-sections/${id}`, { name })).data.data
+}
+export async function deleteSavedSection(id: number): Promise<void> {
+  await http.delete(`/theme/saved-sections/${id}`)
+}
 
 export interface ThemeInfo {
   key: string
@@ -235,6 +292,8 @@ export interface LibraryTheme {
   updated_at: string
   published_at: string | null
   preview_url: string
+  /** A miniature of the home page (null when the server can't draw one) */
+  wireframe?: Wireframe | null
 }
 
 export interface ImportReport {
@@ -249,7 +308,7 @@ export function fieldDefaults(fields: Record<string, Field>): Record<string, unk
   const settings: Record<string, unknown> = {}
   for (const [k, f] of Object.entries(fields)) {
     if (DISPLAY_FIELD_TYPES.includes(f.type)) continue
-    settings[k] = f.default === undefined ? null : JSON.parse(JSON.stringify(f.default))
+    settings[k] = fieldDefault(f)
   }
   return settings
 }

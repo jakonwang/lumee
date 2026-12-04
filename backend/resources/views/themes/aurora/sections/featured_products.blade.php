@@ -13,8 +13,8 @@
         @if ($s['eyebrow'] || $s['heading'] || $rail)
             <div class="section-head fp-head align-{{ $align }}" data-reveal>
                 <div>
-                    @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-                    @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
+                    @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+                    @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
                 </div>
                 @if ($rail)
                     <div class="fp-arrows">

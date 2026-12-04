@@ -8,8 +8,8 @@
     <div class="wrap">
         @if ($s['eyebrow'] || $s['heading'])
             <div class="section-head" data-reveal>
-                @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-                @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
+                @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+                @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
             </div>
         @endif
         @if ($list->isEmpty())

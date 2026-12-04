@@ -18,16 +18,16 @@
     <div class="wrap">
         @if ($s['eyebrow'] || $s['heading'])
             <div class="section-head" data-reveal>
-                @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-                @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
+                @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+                @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
             </div>
         @endif
         @if ($pills)
             <div class="gg-pills" data-reveal>
                 @foreach ($tiles as $t)
                     <a class="gg-pill" href="{{ $t['link'] }}" data-block-id="{{ $t['id'] }}">
-                        <span class="gg-label">{{ $t['label'] }}</span>
-                        @if ($t['sub'])<span class="gg-sub">{{ $t['sub'] }}</span>@endif
+                        <span class="gg-label"{!! $theme->editable('label') !!}>{{ $t['label'] }}</span>
+                        @if ($t['sub'])<span class="gg-sub"{!! $theme->editable('sub') !!}>{{ $t['sub'] }}</span>@endif
                     </a>
                 @endforeach
             </div>
@@ -42,7 +42,7 @@
                         @endif
                         <div class="gg-text">
                             <span class="gg-label">{{ $t['label'] }} <span class="gg-arrow" aria-hidden="true">→</span></span>
-                            @if ($t['sub'])<span class="gg-sub">{{ $t['sub'] }}</span>@endif
+                            @if ($t['sub'])<span class="gg-sub"{!! $theme->editable('sub') !!}>{{ $t['sub'] }}</span>@endif
                         </div>
                     </a>
                 @endforeach

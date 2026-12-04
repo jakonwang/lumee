@@ -20,9 +20,9 @@
                     <div class="ss-shade" style="opacity: {{ (int) $s['overlay'] / 100 }}"></div>
                 @endif
                 <div class="ss-copy">
-                    @if ($sl['heading'])<h2 class="display">{{ $sl['heading'] }}</h2>@endif
-                    @if ($sl['text'])<p>{{ $sl['text'] }}</p>@endif
-                    @if ($sl['button'] && $sl['link'])<a class="btn" href="{{ $sl['link'] }}">{{ $sl['button'] }}</a>@endif
+                    @if ($sl['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $sl['heading'] }}</h2>@endif
+                    @if ($sl['text'])<p{!! $theme->editable('text') !!}>{{ $sl['text'] }}</p>@endif
+                    @if ($sl['button'] && $sl['link'])<a class="btn" href="{{ $sl['link'] }}"{!! $theme->editable('button') !!}>{{ $sl['button'] }}</a>@endif
                 </div>
             </div>
         @endforeach

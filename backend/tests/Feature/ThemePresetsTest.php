@@ -58,6 +58,17 @@ class ThemePresetsTest extends TestCase
                 $this->assertContains('home', $schema['sections'][$type]['on'], "$key: $type");
                 foreach ($values as $field => $value) {
                     $section = $config['sections'][$i];
+                    if ($field === 'blocks') {
+                        // Phase 3: presets may give a section's blocks directly (Maison's editorial sections): same ids, values kept
+                        $this->assertSame(array_column($value, 'id'), array_column($section['blocks'], 'id'), "$key: $type blocks");
+                        foreach ($value as $j => $b) {
+                            foreach ($b['settings'] as $bk => $bv) {
+                                $this->assertSame($bv, $section['blocks'][$j]['settings'][$bk], "$key: $type.blocks.$j.$bk");
+                            }
+                        }
+
+                        continue;
+                    }
                     if (! array_key_exists($field, $section['settings']) && ($target = \App\Themes\SectionBlocks::legacyTarget($schema['sections'][$type], $field))) {
                         // A numbered item field (slide1_heading, q2…): on its block now
                         $block = collect($section['blocks'])->firstWhere('id', $target[0].'-'.$target[1]);

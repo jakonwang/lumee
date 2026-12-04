@@ -21,7 +21,7 @@ class Product extends Model
     protected $fillable = [
         'title', 'handle', 'description', 'status', 'vendor',
         'product_type', 'tags', 'featured_image', 'seo', 'taxable', 'is_gift_card', 'subscription', 'b2b_only', 'digital', 'size_chart', 'supplier_id', 'product_line_id',
-        'highlights', 'materials', 'care', 'certifications',
+        'highlights', 'materials', 'care', 'certifications', 'template_suffix',
     ];
 
     protected function casts(): array

@@ -13,6 +13,7 @@ import {
 import { AddOutline, CloudUploadOutline, EllipsisHorizontal, OpenOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import type { ImportReport, LibraryTheme, ThemeInfo } from '@/api/theme'
+import ThemeWireframe from '@/components/theme/ThemeWireframe.vue'
 import { formatDate } from '@/api/orders'
 import { t } from '@/i18n'
 
@@ -345,7 +346,10 @@ function onAdd(key: string) {
         </NEmpty>
       </div>
       <div v-for="x in library" :key="x.id" class="row">
-        <div class="mini-swatch"><span v-for="c in x.swatches" :key="c" :style="{ background: c }" /></div>
+        <button v-if="x.wireframe" type="button" class="mini-wf" :aria-label="t('预览 {0}', [x.name])" @click="openPreview(x.preview_url)">
+          <ThemeWireframe :wireframe="x.wireframe" :label="x.name" />
+        </button>
+        <div v-else class="mini-swatch"><span v-for="c in x.swatches" :key="c" :style="{ background: c }" /></div>
         <div class="row-main">
           <div class="row-name">{{ x.name }}
             <NTag v-if="sourceLabel[x.source]" size="tiny" :bordered="false">{{ sourceLabel[x.source] }}</NTag>
@@ -488,6 +492,8 @@ function onAdd(key: string) {
 
 .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--border); }
 .mini-swatch { display: grid; grid-template-columns: 1fr 1fr; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); flex: none; }
+.mini-wf { flex: none; width: 72px; height: 54px; padding: 0; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+.mini-wf:hover { border-color: var(--brand-300); }
 .row-main { flex: 1; min-width: 0; }
 .row-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .row-actions { display: flex; gap: 6px; align-items: center; }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave, RouterLink } from 'vue-router'
 import {
   NCard, NInput, NInputNumber, NButton, NSelect, NSwitch, NIcon, NSkeleton, NEmpty, NTag, NRadioGroup, NRadio, useMessage, useDialog,
 } from 'naive-ui'
@@ -12,6 +12,8 @@ import ProductPicker from '@/components/ProductPicker.vue'
 import SeoCard from '@/components/SeoCard.vue'
 import { invalidateCollections, type CollectionDetail, type CollectionProduct } from '@/api/collections'
 import { listProductLines } from '@/api/productLines'
+import { fetchTemplateVariants, type TemplateVariantInfo } from '@/api/theme'
+import { templatePickerOptions } from '@/components/theme/templateVariants'
 import { t } from '@/i18n'
 
 const route = useRoute()
@@ -31,7 +33,24 @@ const form = reactive({
   image_id: null as number | null,
   sort_order: 'manual',
   published: true,
+  template_suffix: null as string | null,
 })
+
+// ── Theme template (contract K3): the default collection template or one of the live theme's alternates ──
+const templateVariants = ref<TemplateVariantInfo[]>([])
+const templatesLoaded = ref(false)
+const liveThemeId = ref<number | null>(null)
+const templateOptions = computed(() => templatePickerOptions(templateVariants.value, form.template_suffix))
+function loadTemplates() {
+  fetchTemplateVariants().then((d) => {
+    templateVariants.value = d.collection ?? []
+    // No templates yet: link to the live theme's editor on this page
+    if (!templateVariants.value.length) {
+      http.get('/themes').then(({ data }) => { liveThemeId.value = (data.data as { id: number; live: boolean }[]).find((x) => x.live)?.id ?? null }).catch(() => {})
+    }
+  }).catch(() => {}).finally(() => { templatesLoaded.value = true })
+}
+loadTemplates()
 const products = ref<CollectionProduct[]>([])
 
 // Smart collections: products join automatically when they match the conditions
@@ -73,7 +92,7 @@ async function load() {
     const c = data.data
     Object.assign(form, {
       title: c.title, handle: c.handle, description: c.description ?? '',
-      image_id: c.image_id, sort_order: c.sort_order, published: c.published,
+      image_id: c.image_id, sort_order: c.sort_order, published: c.published, template_suffix: c.template_suffix ?? null,
     })
     seo.value = { title: c.seo?.title ?? null, description: c.seo?.description ?? null }
     if (c.image_id && c.image_url) mediaUrls.value[c.image_id] = c.image_url
@@ -262,6 +281,14 @@ onMounted(() => { load(); if (!id.value) setTimeout(() => { dirty.value = false 
           <div class="row"><span>{{ t('在店铺中显示') }}</span><NSwitch v-model:value="form.published" /></div>
           <label class="label" style="margin-top: 14px">{{ t('商品排序') }}</label>
           <NSelect v-model:value="form.sort_order" :options="sortOptions" />
+        </NCard>
+        <NCard :title="t('主题模板')" size="small">
+          <NSelect :value="form.template_suffix ?? ''" :options="templateOptions" clearable :aria-label="t('主题模板')"
+            @update:value="(v: string | null) => (form.template_suffix = v || null)" />
+          <p v-if="templatesLoaded && !templateVariants.length" class="hint" style="margin: 8px 0 0">
+            {{ t('可以在「在线商店 › 主题编辑」里为分类页新建模板') }}
+            <RouterLink v-if="liveThemeId" :to="{ name: 'theme-editor', params: { id: liveThemeId }, query: { place: 'collection' } }">{{ t('去新建') }}</RouterLink>
+          </p>
         </NCard>
         <NCard :title="t('分类图片')" size="small">
           <FieldInput v-model="form.image_id" :field="{ type: 'image', label: t('不上传则使用第一个商品的图片') }" :media-urls="mediaUrls"

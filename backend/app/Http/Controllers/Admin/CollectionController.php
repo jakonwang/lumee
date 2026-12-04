@@ -64,7 +64,7 @@ class CollectionController extends Controller
 
     private function save(Collection $c, array $data): Collection
     {
-        $c->fill(collect($data)->only('title', 'description', 'image_id', 'sort_order', 'published')->all());
+        $c->fill(collect($data)->only('title', 'description', 'image_id', 'sort_order', 'published', 'template_suffix')->all());
         if (array_key_exists('seo', $data)) {
             $c->seo = \App\Support\Seo::clean($data['seo']);
         }
@@ -110,6 +110,7 @@ class CollectionController extends Controller
             'id' => $c->id,
             'title' => $c->title,
             'handle' => $c->handle,
+            'template_suffix' => $c->template_suffix,
             'description' => $c->description,
             'image_id' => $c->image_id,
             'image_url' => $c->image?->url(),
@@ -136,6 +137,8 @@ class CollectionController extends Controller
         $data = $request->validate([
             'title' => [$creating ? 'required' : 'sometimes', 'string', 'max:255'],
             'handle' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // Alternate theme template ("collection.{suffix}"); null = the default collection template
+            'template_suffix' => ['sometimes', 'nullable', 'string', 'regex:/^[a-z0-9][a-z0-9_-]{0,29}$/', 'not_in:default'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'image_id' => ['sometimes', 'nullable', 'integer'],
             'sort_order' => ['sometimes', Rule::in(array_keys(Collection::SORTS))],

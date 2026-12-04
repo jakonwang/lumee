@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ThemePresets
 {
+    /** Built configs of this request, by preset key (the catalogue builds every preset for its wireframe). */
+    private array $built = [];
+
     public function __construct(private ThemeService $themes) {}
 
     public static function exists(string $key): bool
@@ -29,6 +32,11 @@ class ThemePresets
 
     /** Complete theme config for a preset: the layout's defaults + the preset's settings and home page, sanitised. */
     public function config(string $key): array
+    {
+        return $this->built[$key] ??= $this->build($key);
+    }
+
+    private function build(string $key): array
     {
         $p = config("theme_presets.presets.$key") ?? throw new \InvalidArgumentException("Unknown preset [$key]");
         $theme = $p['theme'];
@@ -74,7 +82,8 @@ class ThemePresets
             ->map(function ($p, $key) {
                 $s = $p['settings'] ?? [];
                 $c = $s['colors'] ?? [];
-                $hero = collect($p['sections'] ?? [])->first(fn ($x) => in_array($x[0], ['hero', 'slideshow'], true));
+                $hero = collect($p['sections'] ?? [])->first(fn ($x) => in_array($x[0], ['hero', 'slideshow', 'editorial_hero', 'editorial_slideshow'], true));
+                $slide = $hero ? ($hero[1]['blocks'][0]['settings'] ?? []) : [];
 
                 return [
                     'key' => $key,
@@ -90,13 +99,15 @@ class ThemePresets
                     'heading_font' => $s['typography']['heading_font'] ?? null,
                     'body_font' => $s['typography']['body_font'] ?? null,
                     'style' => $s['style'] ?? [],
-                    'headline' => $hero ? ($hero[1]['heading'] ?? $hero[1]['blocks'][0]['settings']['heading'] ?? $hero[1]['slide1_heading'] ?? '') : '',
-                    'eyebrow' => $hero ? ($hero[1]['eyebrow'] ?? '') : '',
-                    'button' => $hero ? ($hero[1]['button_label'] ?? $hero[1]['blocks'][0]['settings']['button'] ?? $hero[1]['slide1_button'] ?? '') : '',
+                    'headline' => $hero ? ($hero[1]['heading'] ?? $slide['heading'] ?? $hero[1]['slide1_heading'] ?? '') : '',
+                    'eyebrow' => $hero ? ($hero[1]['eyebrow'] ?? $slide['eyebrow'] ?? '') : '',
+                    'button' => $hero ? ($hero[1]['button_label'] ?? $slide['button'] ?? $slide['button_label'] ?? $hero[1]['slide1_button'] ?? '') : '',
                     'announcement' => $s['header']['announcement_text'] ?? '',
                     'blocks' => array_map(fn ($x) => $x[0], $p['sections'] ?? []),
                     // The layout's one-click looks (Maison: Champagne / Noir / Sterling), for switching later
                     'theme_styles' => self::themeStyles($p['theme']),
+                    // Drawn preview of the design for the template library (ThemeWireframe)
+                    'wireframe' => ThemeWireframe::fromConfig($p['theme'], $this->config($key)),
                 ];
             })->values()->all();
     }

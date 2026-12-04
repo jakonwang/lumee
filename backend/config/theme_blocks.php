@@ -307,12 +307,107 @@ return [
             ],
         ],
 
+        // ── Editorial sections (phase 3: Maison's own page structure; every theme can use them) ──
+        'editorial_hero' => [
+            'label' => '编辑式大图', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'The new collection'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 120, 'default' => 'Made to be treasured'],
+                'text' => ['type' => 'textarea', 'label' => '描述', 'max' => 400, 'default' => 'Demi-fine pieces in 925 sterling silver, finished in 18K gold.'],
+                'button_label' => ['type' => 'text', 'label' => '按钮文字', 'max' => 40, 'default' => 'Discover'],
+                'button_link' => ['type' => 'url', 'label' => '按钮链接', 'default' => '/collections/all'],
+                'image' => ['type' => 'image', 'label' => '图片'],
+                'image_secondary' => ['type' => 'image', 'label' => '第二张图（可选，与主图错位叠放）'],
+                'mobile_image' => ['type' => 'image', 'label' => '手机图片（可选）'],
+                'caption' => ['type' => 'text', 'label' => '图片旁的竖排小字（可选）', 'max' => 80, 'default' => ''],
+                'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['image_right' => '左文右图', 'image_left' => '左图右文', 'overlap' => '大图压字（标题压在图片边缘）'], 'default' => 'image_right'],
+                'height' => ['type' => 'select', 'label' => '高度', 'options' => ['large' => '大', 'full' => '整屏'], 'default' => 'large'],
+                'heading_size' => ['type' => 'select', 'label' => '标题大小', 'options' => ['l' => '大', 'xl' => '特大'], 'default' => 'xl'],
+            ],
+        ],
+        'offset_collage' => [
+            'label' => '错位拼贴', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'The edit'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Styled together'],
+                'text' => ['type' => 'textarea', 'label' => '说明（可选）', 'max' => 300, 'default' => ''],
+                'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['staggered' => '错落排列', 'offset_left' => '左侧大图', 'offset_right' => '右侧大图'], 'default' => 'staggered'],
+                'gap' => ['type' => 'select', 'label' => '图片间距', 'options' => ['s' => '小', 'm' => '中', 'l' => '大'], 'default' => 'm'],
+            ],
+            'blocks' => ['tile' => ['label' => '拼贴图', 'title_field' => 'heading', 'fields' => [
+                'image' => ['type' => 'image', 'label' => '图片'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 80, 'default' => ''],
+                'caption' => ['type' => 'text', 'label' => '说明', 'max' => 120, 'default' => ''],
+                'link' => ['type' => 'url', 'label' => '链接', 'default' => ''],
+                'size' => ['type' => 'select', 'label' => '图片形状', 'options' => ['tall' => '竖长', 'square' => '方形', 'wide' => '横宽'], 'default' => 'tall'],
+            ]]],
+            'min_blocks' => 2, 'max_blocks' => 6,
+            'default_blocks' => [
+                ['type' => 'tile', 'settings' => ['size' => 'tall', 'heading' => 'Necklaces', 'link' => '/collections/all']],
+                ['type' => 'tile', 'settings' => ['size' => 'square', 'heading' => 'Earrings', 'link' => '/collections/all']],
+                ['type' => 'tile', 'settings' => ['size' => 'wide', 'heading' => 'Rings', 'link' => '/collections/all']],
+            ],
+        ],
+        'image_band' => [
+            'label' => '整屏横向图片带', 'on' => ['home', 'page', 'collection'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => ''],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'In the details'],
+                'image_height' => ['type' => 'select', 'label' => '图片高度', 'options' => ['m' => '中', 'l' => '大', 'xl' => '特大'], 'default' => 'l'],
+                'tile_width' => ['type' => 'select', 'label' => '图片宽度', 'options' => ['narrow' => '窄（竖图）', 'wide' => '宽（横图）'], 'default' => 'narrow'],
+                'show_arrows' => ['type' => 'checkbox', 'label' => '显示左右箭头', 'default' => true],
+                'show_captions' => ['type' => 'checkbox', 'label' => '显示图片说明', 'default' => true],
+            ],
+            'blocks' => ['image' => ['label' => '图片', 'title_field' => 'caption', 'fields' => [
+                'image' => ['type' => 'image', 'label' => '图片'],
+                'caption' => ['type' => 'text', 'label' => '说明', 'max' => 80, 'default' => ''],
+                'link' => ['type' => 'url', 'label' => '链接', 'default' => ''],
+            ]]],
+            'min_blocks' => 0, 'max_blocks' => 12,
+            'default_blocks' => [
+                ['type' => 'image', 'settings' => ['caption' => 'Layered']],
+                ['type' => 'image', 'settings' => ['caption' => 'Stacked']],
+                ['type' => 'image', 'settings' => ['caption' => 'Gifted']],
+                ['type' => 'image', 'settings' => ['caption' => 'Everyday']],
+            ],
+        ],
+        'editorial_slideshow' => [
+            'label' => '大幅幻灯片（带进度条）', 'on' => ['home', 'page'], 'max_per_page' => 1,
+            'fields' => [
+                'height' => ['type' => 'select', 'label' => '高度', 'options' => ['l' => '大', 'xl' => '特大', 'full' => '整屏'], 'default' => 'full'],
+                'autoplay' => ['type' => 'checkbox', 'label' => '自动播放', 'default' => true],
+                'interval' => ['type' => 'range', 'label' => '切换间隔', 'min' => 4, 'max' => 12, 'step' => 1, 'unit' => '秒', 'default' => 6],
+                'transition' => ['type' => 'select', 'label' => '切换效果', 'options' => ['fade' => '淡入淡出', 'slide' => '滑动'], 'default' => 'fade'],
+                'overlay' => ['type' => 'range', 'label' => '图片遮罩', 'min' => 0, 'max' => 70, 'step' => 5, 'unit' => '%', 'default' => 20],
+                'show_counter' => ['type' => 'checkbox', 'label' => '显示页码（01 / 03）', 'default' => true],
+            ],
+            'blocks' => ['slide' => ['label' => '幻灯片', 'title_field' => 'heading', 'fields' => [
+                'image' => ['type' => 'image', 'label' => '图片（电脑）'],
+                'mobile_image' => ['type' => 'image', 'label' => '图片（手机，可选，竖图更好）'],
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => ''],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 120, 'default' => ''],
+                'text' => ['type' => 'textarea', 'label' => '说明', 'max' => 300, 'default' => ''],
+                'button_label' => ['type' => 'text', 'label' => '按钮文字', 'max' => 40, 'default' => ''],
+                'button_link' => ['type' => 'url', 'label' => '按钮链接', 'default' => ''],
+                'text_position' => ['type' => 'select', 'label' => '文字位置', 'options' => ['bottom_left' => '左下', 'bottom_center' => '底部居中', 'middle_left' => '左侧居中', 'middle_center' => '正中'], 'default' => 'bottom_left'],
+                'text_color' => ['type' => 'select', 'label' => '文字颜色', 'options' => ['light' => '白色', 'dark' => '深色'], 'default' => 'light'],
+            ]]],
+            'min_blocks' => 1, 'max_blocks' => 8,
+            'default_blocks' => [
+                ['type' => 'slide', 'settings' => ['heading' => 'The Gold Edit', 'button_label' => 'Shop now', 'button_link' => '/collections/all']],
+                ['type' => 'slide', 'settings' => ['heading' => 'Pearls, reimagined', 'button_label' => 'Shop now', 'button_link' => '/collections/all']],
+                ['type' => 'slide', 'settings' => ['heading' => 'Made for gifting', 'button_label' => 'Shop now', 'button_link' => '/collections/all']],
+            ],
+        ],
+
         // ── Product page ──
         'main_product' => [
             'label' => '商品信息（图片、价格、购买）', 'on' => ['product'], 'max_per_page' => 1,
             'fields' => [
                 'blocks_help' => ['type' => 'paragraph', 'label' => '商品信息由下面的内容块组成：可以调整顺序、隐藏，或加入自定义文字、折叠说明和搭配推荐。'],
                 'gallery_layout' => ['type' => 'select', 'label' => '图片排列', 'options' => ['thumbs_below' => '缩略图在下方', 'thumbs_left' => '缩略图在左侧（竖排）', 'stacked' => '大图依次排列'], 'default' => 'thumbs_below'],
+                // Phase 3: "editorial" = the image column stays put while the details scroll ("standard" = today's page)
+                'page_layout' => ['type' => 'select', 'label' => '页面版式', 'options' => ['standard' => '标准（图片和信息并排）', 'editorial' => '编辑式（大图列固定，信息随页面滚动）'], 'default' => 'standard'],
             ],
             'blocks' => [
                 'title' => ['label' => '标题', 'limit' => 1, 'fields' => [

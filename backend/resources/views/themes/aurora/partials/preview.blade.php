@@ -8,6 +8,9 @@
     - blocks ([data-block-id]) can be clicked and highlighted; the header / footer can be selected (no toolbar)
     - "lumee:section-refresh": renders one section again (?_section=id) and swaps it in between its
       <!--lumee:section:id--> markers, without reloading the page (contract C6 / C7)
+    - inline text editing (phase 3, contract K5): once the editor sends {type:'lumee:inline-edit-enable', enabled:true},
+      elements marked data-lumee-edit="field" (ThemeContext::editable, preview only) become plain-text editable;
+      changes go back as {type:'lumee:inline-edit', sectionId, blockId, field, value} (300 ms after typing, and on blur)
     Shopper-facing file: English only (the editor sends the section names and button titles in the admin's language).
 --}}
 <style>
@@ -26,6 +29,9 @@
     #lumee-section-bar svg { width: 15px; height: 15px; }
     [data-block-id].lumee-block-hover { outline: 1px dashed rgba(176, 138, 120, .7); outline-offset: 2px; }
     [data-block-id].lumee-block-selected { outline: 2px solid #B08A78; outline-offset: 2px; }
+    [data-lumee-edit].lumee-editable { cursor: text; }
+    [data-lumee-edit].lumee-editable:hover, [data-lumee-edit].lumee-editable:focus { outline: 1px dashed #B08A78; outline-offset: 3px; }
+    [data-lumee-edit].lumee-editable:focus { outline-style: solid; }
 </style>
 <script>
 (function () {
@@ -240,7 +246,7 @@
         hoverSection = hoverBlock = null;
         hideBar();
     });
-    document.addEventListener('click', function (e) {
+    function pick(e) {
         if (bar.contains(e.target)) return;
         const sec = outermostSection(e.target);
         if (!sec) return;
@@ -257,6 +263,113 @@
         clearBlock();
         select(id, false);
         window.parent.postMessage({ type: 'lumee:section-clicked', id: id }, '*');
+    }
+    document.addEventListener('click', pick);
+
+    // ── Inline text editing (K5) ──
+    let inlineOn = false;
+    const plainOnly = (function () {
+        try { const d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only'; } catch (err) { return false; }
+    })();
+    const editables = function (root) {
+        if (!root || !root.querySelectorAll) return [];
+        const list = Array.prototype.slice.call(root.querySelectorAll('[data-lumee-edit]'));
+        if (root.matches && root.matches('[data-lumee-edit]')) list.unshift(root);
+        return list;
+    };
+    const editableOf = function (node) {
+        const el = node && node.nodeType === 1 ? node : node && node.parentElement;
+        const hit = el && el.closest ? el.closest('[data-lumee-edit]') : null;
+        return hit && hit.classList.contains('lumee-editable') ? hit : null;
+    };
+    function applyInline(root) {
+        editables(root).forEach(function (el) {
+            if (inlineOn) {
+                el.setAttribute('contenteditable', plainOnly ? 'plaintext-only' : 'true');
+                el.setAttribute('spellcheck', 'false');
+                el.classList.add('lumee-editable');
+            } else {
+                if (el === document.activeElement) el.blur();
+                el.removeAttribute('contenteditable');
+                el.removeAttribute('spellcheck');
+                el.classList.remove('lumee-editable');
+            }
+        });
+    }
+    const timers = new Map();
+    function sendEdit(el) {
+        clearTimeout(timers.get(el));
+        timers.delete(el);
+        const field = el.getAttribute('data-lumee-edit') || '';
+        if (!/^[a-z0-9_]{1,40}$/.test(field)) return;
+        const sec = el.closest('[data-section-id]');
+        if (!sec) return;
+        const blk = el.closest('[data-block-id]');
+        let value = el.innerText;
+        if (!el.hasAttribute('data-lumee-multiline')) value = value.replace(/[\r\n]+/g, ' ');
+        window.parent.postMessage({
+            type: 'lumee:inline-edit',
+            sectionId: sec.dataset.sectionId,
+            blockId: blk && sec.contains(blk) ? blk.dataset.blockId : null,
+            field: field,
+            value: value,
+        }, '*');
+    }
+    // A click inside an editable text places the caret: no link, no form, no carousel — but it still selects
+    document.addEventListener('click', function (e) {
+        if (!editableOf(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        pick(e);
+    }, true);
+    ['mousedown', 'pointerdown', 'touchstart', 'dragstart'].forEach(function (type) {
+        document.addEventListener(type, function (e) {
+            if (editableOf(e.target)) e.stopPropagation();
+            if (type === 'dragstart' && editableOf(e.target)) e.preventDefault();
+        }, { capture: true, passive: type !== 'dragstart' });
+    });
+    document.addEventListener('keydown', function (e) {
+        const el = editableOf(e.target);
+        if (!el) return;
+        e.stopPropagation();   // the page's own shortcuts and carousels don't see typing
+        if (e.key === 'Enter' && !el.hasAttribute('data-lumee-multiline')) { e.preventDefault(); el.blur(); }
+        if (e.key === 'Escape') el.blur();
+    }, true);
+    document.addEventListener('paste', function (e) {
+        const el = editableOf(e.target);
+        if (!el) return;
+        e.preventDefault();
+        let text = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+        if (!el.hasAttribute('data-lumee-multiline')) text = text.replace(/[\r\n]+/g, ' ');
+        if (!document.execCommand || !document.execCommand('insertText', false, text)) {
+            const sel = window.getSelection();
+            if (!sel || !sel.rangeCount) return;
+            const range = sel.getRangeAt(0);
+            range.deleteContents();
+            range.insertNode(document.createTextNode(text));
+            range.collapse(false);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }, true);
+    document.addEventListener('drop', function (e) { if (editableOf(e.target)) e.preventDefault(); }, true);
+    document.addEventListener('input', function (e) {
+        const el = editableOf(e.target);
+        if (!el) return;
+        clearTimeout(timers.get(el));
+        timers.set(el, setTimeout(function () { sendEdit(el); }, 300));
+    }, true);
+    document.addEventListener('focusout', function (e) {
+        const el = editableOf(e.target);
+        if (el && el === e.target) sendEdit(el);
+    }, true);
+    window.addEventListener('message', function (e) {
+        if (e.source !== window.parent || !e.data || e.data.type !== 'lumee:inline-edit-enable') return;
+        inlineOn = e.data.enabled === true;
+        applyInline(document);
+    });
+    document.addEventListener('lumee:section-load', function (e) {
+        const d = e.detail || {};
+        if (inlineOn) applyInline(d.el || (d.id ? sectionEl(d.id) : null) || document);
     });
 
     // ── Single-section refresh ──

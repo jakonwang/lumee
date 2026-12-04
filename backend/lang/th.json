@@ -839,5 +839,9 @@
     "No results for “:q”": "ไม่พบผลลัพธ์สำหรับ “:q”",
     "See all results for “:q”": "ดูผลลัพธ์ทั้งหมดสำหรับ “:q”",
     "Close search": "ปิดการค้นหา",
-    "Search suggestions": "คำแนะนำการค้นหา"
+    "Search suggestions": "คำแนะนำการค้นหา",
+    "Play": "เล่น",
+    "Slide :n of :total": "สไลด์ที่ :n จาก :total",
+    "Scroll left": "เลื่อนไปทางซ้าย",
+    "Scroll right": "เลื่อนไปทางขวา"
 }

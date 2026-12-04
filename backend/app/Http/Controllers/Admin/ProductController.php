@@ -67,6 +67,8 @@ class ProductController extends Controller
         return $request->validate([
             'title' => [$req, 'string', 'max:255'],
             'handle' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // Alternate theme template ("product.{suffix}"); null = the default product template
+            'template_suffix' => ['sometimes', 'nullable', 'string', 'regex:/^[a-z0-9][a-z0-9_-]{0,29}$/', 'not_in:default'],
             'seo' => ['sometimes', 'nullable', 'array'],
             'seo.title' => ['nullable', 'string', 'max:70'],
             'seo.description' => ['nullable', 'string', 'max:320'],

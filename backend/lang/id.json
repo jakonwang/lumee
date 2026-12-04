@@ -839,5 +839,9 @@
     "No results for “:q”": "Tidak ada hasil untuk “:q”",
     "See all results for “:q”": "Lihat semua hasil untuk “:q”",
     "Close search": "Tutup pencarian",
-    "Search suggestions": "Saran pencarian"
+    "Search suggestions": "Saran pencarian",
+    "Play": "Putar",
+    "Slide :n of :total": "Slide :n dari :total",
+    "Scroll left": "Gulir ke kiri",
+    "Scroll right": "Gulir ke kanan"
 }

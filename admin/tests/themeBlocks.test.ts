@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Block, BlockDef, Section, ThemeConfig } from '../src/api/theme'
+import { newSection, type Block, type BlockDef, type Section, type ThemeConfig, type ThemeSchema } from '../src/api/theme'
 import {
-  blockTitle, canAddBlock, canHideBlock, canRemoveBlock, changedSectionIds, cloneBlocks, defaultBlocks, duplicateBlock, ensureBlockIds,
-  moveBlock, newBlock, placeSections, type BlockHost,
+  applyStyleSettings, blockTitle, canAddBlock, canHideBlock, canRemoveBlock, changedSectionIds, cloneBlocks, defaultBlocks, duplicateBlock, ensureBlockIds,
+  fieldDefault, moveBlock, newBlock, placeSections, sectionFromSaved, styleDots, styleIsActive, type BlockHost,
 } from '../src/components/theme/blocks'
+import { skipInlineEdited, type InlinePending } from '../src/components/theme/inlineEdit'
 
 const slide: BlockDef = {
   label: 'Slide', title_field: 'heading',
@@ -198,6 +199,21 @@ describe('changedSectionIds', () => {
     expect(changedSectionIds(a, b, 'home')).toEqual([])
   })
 
+  it('a section whose only change was typed into the preview is skipped; variant templates diff like any place', () => {
+    const a = config()
+    a.templates['product.gift'] = [sec('main-g', 'main_product', { note: 'x' })]
+    const b = clone(a)
+    b.sections[0]!.settings.heading = 'Typed'
+    b.sections[3]!.settings.heading = 'Sidebar'
+    const pending: InlinePending[] = [{ sectionId: 'hero-1', blockId: null, field: 'heading', values: ['Typed'] }]
+    const ids = changedSectionIds(a, b, 'home')
+    expect(ids).toEqual(['hero-1', 'news-1'])
+    expect(skipInlineEdited(ids as string[], a, b, 'home', pending)).toEqual(['news-1'])
+    b.templates['product.gift']![0]!.settings.note = 'y'
+    expect(changedSectionIds(a, b, 'product.gift')).toEqual(['main-g'])
+    expect(changedSectionIds(a, b, 'product')).toEqual([])
+  })
+
   it('other settings groups → structure', () => {
     const a = config()
     const b = clone(a)
@@ -216,5 +232,80 @@ describe('changedSectionIds', () => {
     expect(changedSectionIds(a, c, 'home')).toEqual([])
     expect(changedSectionIds(a, c, 'product')).toEqual(['main'])
     expect(placeSections(c, 'page:12').map((s) => s.id)).toEqual(['p-1'])
+  })
+})
+
+describe('new_default (K2)', () => {
+  it('fieldDefault prefers new_default, deep-copies, and is null without either', () => {
+    const list = ['a']
+    expect(fieldDefault({ default: 'standard', new_default: 'editorial' })).toBe('editorial')
+    expect(fieldDefault({ default: 'standard' })).toBe('standard')
+    expect(fieldDefault({ default: false, new_default: undefined })).toBe(false)
+    expect(fieldDefault({})).toBeNull()
+    const copy = fieldDefault({ default: list }) as string[]
+    copy.push('b')
+    expect(list).toEqual(['a'])
+  })
+
+  it('new sections and blocks start from new_default', () => {
+    const schema = {
+      sections: { main_product: { label: 'Product', on: ['product'], fields: {
+        page_layout: { type: 'select', label: 'Layout', options: { standard: 'S', editorial: 'E' }, default: 'standard', new_default: 'editorial' },
+        gap: { type: 'select', label: 'Gap', options: { s: 'S', m: 'M' }, default: 'm' },
+      } } },
+    } as unknown as ThemeSchema
+    expect(newSection(schema, 'main_product').settings).toEqual({ page_layout: 'editorial', gap: 'm' })
+    const def: BlockDef = { label: 'Tile', fields: { size: { type: 'select', label: 'Size', default: 'square', new_default: 'tall' } } }
+    expect(newBlock(def, 'tile').settings).toEqual({ size: 'tall' })
+    expect(defaultBlocks({ blocks: { tile: def }, default_blocks: [{ type: 'tile' }, { type: 'tile', settings: { size: 'wide' } }] }).map((b) => b.settings.size)).toEqual(['tall', 'wide'])
+  })
+})
+
+describe('saved sections (K4)', () => {
+  it('sectionFromSaved deep-copies with a new section id and new block ids', () => {
+    const saved = { section: { type: 'slideshow', settings: { heading: 'Hi' }, blocks: [block('slide-1', 'slide', { heading: 'A' }), block('slide-2', 'slide', {}, false)] } }
+    const a = sectionFromSaved(saved)
+    const b = sectionFromSaved(saved)
+    expect(a.type).toBe('slideshow')
+    expect(a.enabled).toBe(true)
+    expect(a.id).toMatch(/^slideshow-[a-z0-9]{6}$/)
+    expect(a.id).not.toBe(b.id)
+    expect(a.settings).toEqual({ heading: 'Hi' })
+    expect(a.blocks.map((x) => x.id)).not.toContain('slide-1')
+    expect(a.blocks.map((x) => x.enabled)).toEqual([true, false])
+    a.settings.heading = 'changed'
+    a.blocks[0]!.settings.heading = 'changed'
+    expect(saved.section.settings.heading).toBe('Hi')
+    expect(saved.section.blocks[0]!.settings.heading).toBe('A')
+  })
+})
+
+describe('theme styles and kits (K6)', () => {
+  const schema = {
+    settings: {
+      colors: { label: 'Colors', fields: { background: { type: 'color', label: 'Bg' }, primary: { type: 'color', label: 'Primary' } } },
+      typography: { label: 'Type', fields: {
+        heading_font: { type: 'select', label: 'Font', options: { 'Cormorant Garamond': 'C', Inter: 'I' } },
+        heading_case: { type: 'select', label: 'Case', options: { none: 'None', uppercase: 'Upper' } },
+      } },
+      schemes: { label: 'Schemes', fields: { s1_background: { type: 'color', label: 'S1' } } },
+    },
+  } as unknown as ThemeSchema
+  const noir = { 'colors.background': '#111111', 'colors.primary': '#C9A86A', 'typography.heading_font': ['Playfair', 'Cormorant Garamond'], 'typography.heading_case': 'uppercase', 'schemes.s1_background': '#000000', 'missing.field': 'x', 'colors.text': '#FFFFFF' }
+
+  it('applies the settings the schema has; selects only to valid options; string or list values', () => {
+    const c = { settings: { colors: { background: '#FFFFFF', primary: '#000000' }, typography: { heading_font: 'Inter', heading_case: 'none' } } } as unknown as ThemeConfig
+    expect(applyStyleSettings(schema, c, noir)).toBe(5)
+    expect(c.settings.colors).toEqual({ background: '#111111', primary: '#C9A86A' })
+    expect(c.settings.typography).toEqual({ heading_font: 'Cormorant Garamond', heading_case: 'uppercase' })
+    expect(c.settings.schemes).toEqual({ s1_background: '#000000' })
+    expect(styleIsActive(schema, c, noir)).toBe(true)
+    c.settings.colors!.primary = '#c9a86a'
+    expect(styleIsActive(schema, c, noir)).toBe(true)   // hex case doesn't matter
+    c.settings.typography!.heading_case = 'none'
+    expect(styleIsActive(schema, c, noir)).toBe(false)
+    expect(applyStyleSettings(schema, c, { 'typography.heading_case': 'shouting' })).toBe(0)
+    expect(styleIsActive(schema, c, { 'nothing.here': 'x' })).toBe(false)
+    expect(styleDots(noir)).toEqual(['#111111', '#C9A86A', '#FFFFFF'])
   })
 })

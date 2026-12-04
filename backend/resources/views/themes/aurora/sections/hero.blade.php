@@ -61,16 +61,16 @@
             </div>
         @endif
         <div class="hero-copy">
-            @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-            <{{ $tag }} class="display">{{ $s['heading'] ?: $store->name }}</{{ $tag }}>
-            @if ($s['text'])<p>{{ $s['text'] }}</p>@endif
+            @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+            <{{ $tag }} class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] ?: $store->name }}</{{ $tag }}>
+            @if ($s['text'])<p{!! $theme->editable('text', true) !!}>{{ $s['text'] }}</p>@endif
             @if ($two)
                 <div class="hero-actions">
-                    @if ($s['button_label'])<a class="btn" href="{{ $s['button_link'] ?: '#shop' }}">{{ $s['button_label'] }}</a>@endif
-                    <a class="btn btn-ghost hero-btn2" href="{{ $s['button2_link'] ?: '/collections/all' }}">{{ $s['button2_label'] }}</a>
+                    @if ($s['button_label'])<a class="btn" href="{{ $s['button_link'] ?: '#shop' }}"{!! $theme->editable('button_label') !!}>{{ $s['button_label'] }}</a>@endif
+                    <a class="btn btn-ghost hero-btn2" href="{{ $s['button2_link'] ?: '/collections/all' }}"{!! $theme->editable('button2_label') !!}>{{ $s['button2_label'] }}</a>
                 </div>
             @elseif ($s['button_label'])
-                <a class="btn" href="{{ $s['button_link'] ?: '#shop' }}">{{ $s['button_label'] }}</a>
+                <a class="btn" href="{{ $s['button_link'] ?: '#shop' }}"{!! $theme->editable('button_label') !!}>{{ $s['button_label'] }}</a>
             @endif
         </div>
         @if (! $split && $collage->isNotEmpty())

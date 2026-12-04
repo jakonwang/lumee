@@ -35,7 +35,7 @@ class ProductService
                 $data['tags'] = collect($data['tags'] ?? [])->map(fn ($t) => trim((string) $t))->filter()
                     ->unique(fn ($t) => mb_strtolower($t))->values()->all();
             }
-            $product->fill(Arr::only($data, ['title', 'description', 'status', 'product_type', 'vendor', 'tags', 'taxable', 'is_gift_card', 'b2b_only', 'digital', 'size_chart']));
+            $product->fill(Arr::only($data, ['title', 'description', 'status', 'product_type', 'vendor', 'tags', 'taxable', 'is_gift_card', 'b2b_only', 'digital', 'size_chart', 'template_suffix']));
             if (array_key_exists('supplier_id', $data)) {
                 $product->supplier_id = $data['supplier_id'] ? \App\Models\Supplier::whereKey($data['supplier_id'])->value('id') : null;   // this store's only
             }

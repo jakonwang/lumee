@@ -2,20 +2,29 @@
 /**
  * "添加模块" panel: a right-hand drawer with a search box, categories and a wireframe thumbnail per
  * block (inline SVG, no image files). Blocks that can't be added (over their limit, not for this page)
- * stay visible but greyed out, with the reason.
+ * stay visible but greyed out, with the reason. 「已收藏」 lists the store's saved sections (SavedSectionsPanel).
  */
 import { computed, ref, watch } from 'vue'
 import { NDrawer, NDrawerContent, NEmpty, NIcon, NInput } from 'naive-ui'
 import { SearchOutline } from '@vicons/ionicons5'
-import { SECTION_CATEGORIES, filterSections, sectionCategory, type PickerItem } from '@/api/theme'
+import { SECTION_CATEGORIES, filterSections, sectionCategory, type PickerItem, type SavedSection, type ThemeSchema } from '@/api/theme'
+import SavedSectionsPanel from './SavedSectionsPanel.vue'
 import { t } from '@/i18n'
 
-const props = defineProps<{ items: PickerItem[] }>()
+const props = defineProps<{
+  items: PickerItem[]
+  /** For 「已收藏」: the theme's schema, the kind of page being designed and why a type can't be added now */
+  schema?: ThemeSchema | null
+  placeKind?: string
+  addReason?: (type: string) => string
+}>()
 const show = defineModel<boolean>('show', { required: true })
-const emit = defineEmits<{ pick: [type: string] }>()
+const emit = defineEmits<{ pick: [type: string]; pickSaved: [saved: SavedSection] }>()
 
 const query = ref('')
 const category = ref('all')
+const pane = ref<'sections' | 'saved'>('sections')
+const savedEnabled = computed(() => props.schema !== undefined && !!props.placeKind)
 watch(show, (v) => { if (v) { query.value = ''; category.value = 'all' } })
 
 const categories = computed(() => [
@@ -51,6 +60,12 @@ const wire = (type: string) => WIRE[type] ?? 'text'
 <template>
   <NDrawer v-model:show="show" :width="440" placement="right">
     <NDrawerContent :title="t('添加模块')" closable :native-scrollbar="false" body-content-style="padding: 0">
+      <div v-if="savedEnabled" class="panes" role="tablist" :aria-label="t('添加模块')">
+        <button type="button" role="tab" class="pane" :class="{ on: pane === 'sections' }" :aria-selected="pane === 'sections'" @click="pane = 'sections'">{{ t('模块') }}</button>
+        <button type="button" role="tab" class="pane" :class="{ on: pane === 'saved' }" :aria-selected="pane === 'saved'" @click="pane = 'saved'">{{ t('已收藏') }}</button>
+      </div>
+      <SavedSectionsPanel v-if="savedEnabled && pane === 'saved'" :schema="schema ?? null" :place-kind="placeKind!" :add-reason="addReason" @pick="(x) => emit('pickSaved', x)" />
+      <template v-else>
       <div class="top">
         <NInput v-model:value="query" clearable :placeholder="t('搜索模块名称或用途')" :aria-label="t('搜索模块')">
           <template #prefix><NIcon><SearchOutline /></NIcon></template>
@@ -224,11 +239,15 @@ const wire = (type: string) => WIRE[type] ?? 'text'
           <span class="sub" :class="{ reason: i.disabled }">{{ i.disabled ? i.reason : i.hint }}</span>
         </button>
       </div>
+      </template>
     </NDrawerContent>
   </NDrawer>
 </template>
 
 <style scoped>
+.panes { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--border); background: var(--surface); }
+.pane { border: none; background: none; padding: 8px 10px; margin-bottom: -1px; font: inherit; font-size: 13.5px; color: var(--ink-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.pane.on { color: var(--brand-700); border-bottom-color: var(--brand-500, #12A06B); font-weight: 500; }
 .top { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 14px 20px 10px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
 .cats { display: flex; flex-wrap: wrap; gap: 6px; }
 .cat {

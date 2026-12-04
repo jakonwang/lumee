@@ -224,7 +224,7 @@
 
 @section('content')
     {{-- Blocks of the product page template (theme editor › 商品页); the product info block is always there --}}
-    @include($theme->view('partials.blocks'), ['blocks' => $theme->templateSections('product')])
+    @include($theme->view('partials.blocks'), ['blocks' => $theme->templateSections('product', $product->template_suffix ?? null)])
 
     <script>
     // Product info: gallery, viewer, buy bar and variant picker. Runs again when the editor re-renders the block

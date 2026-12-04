@@ -24,7 +24,7 @@ class Collection extends Model
         'title' => '名称 A–Z',
     ];
 
-    protected $fillable = ['title', 'handle', 'description', 'image_id', 'sort_order', 'published', 'seo'];
+    protected $fillable = ['title', 'handle', 'description', 'image_id', 'sort_order', 'published', 'seo', 'template_suffix'];
 
     protected function casts(): array
     {

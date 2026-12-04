@@ -2,12 +2,12 @@
 <section class="section" data-section-id="{{ $section['id'] }}">
     <div class="wrap faq">
         @if ($s['heading'])
-            <div class="section-head"><h2 class="display">{{ $s['heading'] }}</h2></div>
+            <div class="section-head"><h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2></div>
         @endif
         @foreach ($items as $item)
             <details class="faq-item" data-block-id="{{ $item['id'] }}" @if ($loop->first) open @endif>
-                <summary>{{ $item['q'] }}<span class="faq-icon" aria-hidden="true"></span></summary>
-                @if ($item['a'])<div class="prose">{{ $item['a'] }}</div>@endif
+                <summary{!! $theme->editable('question') !!}>{{ $item['q'] }}<span class="faq-icon" aria-hidden="true"></span></summary>
+                @if ($item['a'])<div class="prose"{!! $theme->editable('answer', true) !!}>{{ $item['a'] }}</div>@endif
             </details>
         @endforeach
     </div>

@@ -7,12 +7,17 @@
     and the buy buttons are apart, the buy form lives with the buttons and the picker's fields join it with form="buy".
     Gallery layouts: thumbs_below (original), thumbs_left (a vertical thumbnail rail), stacked (every picture stacked
     on computers, the swipe gallery on phones).
+    Page layout (page_layout): standard (the original markup, byte for byte) or editorial (class pdp-editorial: a 58 / 42
+    split, the gallery column sticky and fitted to the screen, a larger serif title and hairlines between the info blocks;
+    phones keep the normal stacked page).
 --}}
 @php
     // Pictures for the full-screen viewer and the phone swipe gallery (videos stay thumbnails with a play icon)
     $stills = $images->reject(fn ($i) => $i->isVideo())->values();
     $lbList = $stills->map(fn ($i) => ['key' => $i->url(), 'src' => \App\Media\Img::url($i->url(), 1920), 'alt' => $i->alt ?: $product->title])->all();
     $galleryLayout = in_array($s['gallery_layout'] ?? 'thumbs_below', ['thumbs_left', 'stacked'], true) ? $s['gallery_layout'] : 'thumbs_below';
+    // Page layout: "editorial" = a wide gallery column that stays in view while the info column scrolls (computers)
+    $pdpEditorial = ($s['page_layout'] ?? 'standard') === 'editorial';
     $pdpBlocks = array_values($section['blocks'] ?? []);
     if (! $pdpBlocks && ! array_key_exists('blocks', $section)) {
         // Rendered without blocks (e.g. a theme package from before): the original product info
@@ -37,7 +42,7 @@
     $hidePrices = $b2b->hidePrices();
     $rules = $selected && $b2b->isBusiness() ? app(\App\Pricing\PriceLists::class)->rules($selected->id) : null;
 @endphp
-<div class="wrap pdp{{ $galleryLayout !== 'thumbs_below' ? ' gl-'.$galleryLayout : '' }}" data-section-id="{{ $section['id'] ?? 'main' }}">
+<div class="wrap pdp{{ $galleryLayout !== 'thumbs_below' ? ' gl-'.$galleryLayout : '' }}{{ $pdpEditorial ? ' pdp-editorial' : '' }}" data-section-id="{{ $section['id'] ?? 'main' }}">
     <div class="gallery">
         <div class="main-img {{ $mainImage ? 'zoomable' : '' }}" id="main-box">
             @if ($mainImage)
@@ -510,3 +515,30 @@
 </style>
 @endpush
 @endonce
+@if ($pdpEditorial)
+@once
+@push('head')
+<style>
+    /* Editorial product page (page_layout = editorial): computers only, phones keep the stacked page */
+    @media (min-width: 861px) {
+        .pdp.pdp-editorial { grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: clamp(40px, 5.5vw, 96px); padding-block: 40px 96px; }
+        .pdp.pdp-editorial:not(.gl-stacked) .gallery { position: sticky; top: calc(var(--header-h, 72px) + 16px); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 72px) - 32px); }
+        .pdp.pdp-editorial:not(.gl-stacked) .gallery > .main-img { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; height: min(calc((100vw - 120px) * .58 * 1.25), calc(100vh - var(--header-h, 72px) - 32px - 104px)); }
+        .pdp.pdp-editorial:not(.gl-stacked):not(:has(.thumbs)) .gallery > .main-img { height: min(calc((100vw - 120px) * .58 * 1.25), calc(100vh - var(--header-h, 72px) - 32px)); }
+        .pdp.pdp-editorial:not(.gl-stacked) .gallery > .thumbs { flex: none; }
+        .pdp.pdp-editorial.gl-thumbs_left .gallery { display: grid; max-height: none; }
+        .pdp.pdp-editorial.gl-thumbs_left .gallery > .main-img { height: calc(100vh - var(--header-h, 72px) - 32px); }
+        .pdp.pdp-editorial > div:not(.gallery) { padding-top: clamp(8px, 2vw, 32px); }
+        .pdp.pdp-editorial h1.display { font-family: var(--font-heading); font-size: clamp(34px, 3.6vw, 56px); line-height: 1.06; font-weight: 400; letter-spacing: -.01em; margin-bottom: 18px; }
+        .pdp.pdp-editorial .price { font-size: 18px; }
+        .pdp.pdp-editorial :is(.perks, .desc, .pdp-text, .pdp-cmp, .notify-me) { margin-top: 28px; }
+        .pdp.pdp-editorial :is(.perks, .desc, .pdp-cmp) { border-top: 1px solid var(--color-border); padding-top: 28px; }
+        .pdp.pdp-editorial .buy { margin-top: 8px; }
+        .pdp.pdp-editorial .pdp-acc summary { padding-block: 20px; }
+        .pdp.pdp-editorial .pdp-acc-body { padding-bottom: 24px; max-width: 60ch; }
+        .pdp.pdp-editorial .desc, .pdp.pdp-editorial .pdp-text { line-height: 1.85; max-width: 60ch; }
+    }
+</style>
+@endpush
+@endonce
+@endif

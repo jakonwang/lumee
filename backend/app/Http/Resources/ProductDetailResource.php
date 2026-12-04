@@ -26,6 +26,7 @@ class ProductDetailResource extends JsonResource
             'size_chart' => $this->size_chart,
             'supplier_id' => $this->supplier_id,
             'product_line_id' => $this->product_line_id,
+            'template_suffix' => $this->template_suffix,
             'stock_alerts' => \App\Models\StockAlert::where('product_id', $this->id)->whereNull('notified_at')->count(),
             'subscription' => \App\Subscriptions\Plans::config($this->resource),
             'preorder' => \App\Catalog\Preorders::config($this->resource),

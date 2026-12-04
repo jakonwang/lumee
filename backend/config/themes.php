@@ -462,6 +462,19 @@ $luxe = array_replace_recursive($aurora, [
         ]],
     ],
 ]);
+// One-click looks (shaped like Maison's "styles"); the defaults above stay as they were
+$luxe['styles'] = [
+    'classic' => [
+        'name' => 'Classic', 'description' => '象牙白与墨黑，高对比衬线标题，经典留白',
+        'settings' => ['colors.primary' => '#1A1A1A', 'colors.background' => '#FAF8F4', 'colors.text' => '#1A1A1A', 'colors.accent' => '#C8B48A',
+            'typography.heading_font' => 'Bodoni Moda', 'typography.body_font' => 'Jost', 'typography.heading_case' => 'normal'],
+    ],
+    'onyx' => [
+        'name' => 'Onyx', 'description' => '纯白与炭黑、古金点缀，大写标题，现代利落',
+        'settings' => ['colors.primary' => '#111111', 'colors.background' => '#FFFFFF', 'colors.text' => '#111111', 'colors.accent' => '#B8975A',
+            'typography.heading_font' => 'Cinzel', 'typography.body_font' => 'Jost', 'typography.heading_case' => 'uppercase'],
+    ],
+];
 $luxe['settings']['typography']['fields']['heading_font']['options'] = [
     'Bodoni Moda' => 'Bodoni Moda（高对比衬线）',
     'Cormorant Garamond' => 'Cormorant Garamond（优雅衬线）',
@@ -567,16 +580,22 @@ $maison = array_replace_recursive($aurora, [
 ]);
 // The home page a new Maison store starts with: colour bands alternate (ThemeService::defaults reads "scheme" / "pad").
 // Blocks this build doesn't have yet are left out.
+// Phase 3: Maison's own editorial structure (full-screen slideshow, offset collage, image band, editorial hero).
 $maison['default_sections'] = array_values(array_filter([
-    ['type' => 'hero'],
-    ['type' => 'collection_list'],
+    ['type' => 'editorial_slideshow'],
+    ['type' => 'offset_collage'],
     ['type' => 'featured_products'],
+    ['type' => 'image_band', 'scheme' => 's2', 'pad' => 'l'],
     ['type' => 'materials', 'scheme' => 's3', 'pad' => 'l'],
-    ['type' => 'promo_grid'],
-    ['type' => 'gift_guide', 'scheme' => 's2', 'pad' => 'l'],
+    ['type' => 'editorial_hero'],
     ['type' => 'testimonials'],
     ['type' => 'newsletter', 'scheme' => 's2'],
 ], fn ($s) => isset($maison['sections'][$s['type']])));
+// Product pages made from now on use the editorial layout (pinned image column); saved ones keep "standard"
+// (ThemeService::newSection reads "new_default", sanitize() fills a missing value with "default").
+if (isset($maison['sections']['main_product']['fields']['page_layout'])) {
+    $maison['sections']['main_product']['fields']['page_layout']['new_default'] = 'editorial';
+}
 // Layout choices of the shared header / footer / product cards / blocks (theme_blocks.php), set only where
 // that field and option exist, so Maison works with or without them.
 foreach ([

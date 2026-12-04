@@ -25,6 +25,8 @@ import {
   combinations, comboKey,
 } from '@/api/products'
 import { listCollections } from '@/api/collections'
+import { fetchTemplateVariants, type TemplateVariantInfo } from '@/api/theme'
+import { templatePickerOptions } from '@/components/theme/templateVariants'
 import { t } from '@/i18n'
 
 const route = useRoute()
@@ -59,7 +61,23 @@ const form = reactive({
   preorder: { enabled: false, ships_at: null as string | null, note: '' as string | null, limit: null as number | null },
   vendor: '',
   handle: '',
+  template_suffix: null as string | null,
 })
+
+// ── Theme template (contract K3): the default product template or one of the live theme's alternates ──
+const templateVariants = ref<TemplateVariantInfo[]>([])
+const templatesLoaded = ref(false)
+const liveThemeId = ref<number | null>(null)
+const templateOptions = computed(() => templatePickerOptions(templateVariants.value, form.template_suffix))
+function loadTemplates() {
+  fetchTemplateVariants().then((d) => {
+    templateVariants.value = d.product ?? []
+    // No templates yet: link to the live theme's editor on this page
+    if (!templateVariants.value.length) {
+      http.get('/themes').then(({ data }) => { liveThemeId.value = (data.data as { id: number; live: boolean }[]).find((x) => x.live)?.id ?? null }).catch(() => {})
+    }
+  }).catch(() => {}).finally(() => { templatesLoaded.value = true })
+}
 const tags = ref<string[]>([])
 const seo = ref<{ title: string | null; description: string | null }>({ title: null, description: null })
 const images = ref<ProductImage[]>([])
@@ -273,6 +291,7 @@ async function load() {
       preorder: p.preorder ? { ...p.preorder, note: p.preorder.note ?? '' } : { enabled: false, ships_at: null, note: '', limit: null },
       vendor: p.vendor ?? '',
       handle: p.handle,
+      template_suffix: p.template_suffix ?? null,
     })
     tags.value = [...(p.tags ?? [])]
     seo.value = { title: p.seo?.title ?? null, description: p.seo?.description ?? null }
@@ -378,6 +397,7 @@ onMounted(() => {
   listProductLines(true).then((list) => { lines.value = list; productLineOptions.value = toLineOptions(list) }).catch(() => {})
   http.get('/suppliers').then(({ data }) => { supplierOptions.value = data.data.map((s: { id: number; name: string }) => ({ value: s.id, label: s.name })) }).catch(() => {})
   load()
+  loadTemplates()
   if (!id.value) setTimeout(() => { dirty.value = false })
 })
 </script>
@@ -577,6 +597,14 @@ onMounted(() => {
           <NSelect v-model:value="collectionIds" :options="collectionOptions" multiple filterable clearable :placeholder="t('选择一个或多个分类')" />
           <p v-if="!collectionOptions.length" class="hint" style="margin-top: 8px">
             {{ t('还没有分类，') }}<RouterLink :to="{ name: 'collection-new' }">{{ t('去新建') }}</RouterLink>
+          </p>
+        </NCard>
+        <NCard :title="t('主题模板')" size="small">
+          <NSelect :value="form.template_suffix ?? ''" :options="templateOptions" clearable :aria-label="t('主题模板')"
+            @update:value="(v: string | null) => (form.template_suffix = v || null)" />
+          <p v-if="templatesLoaded && !templateVariants.length" class="hint" style="margin-top: 8px">
+            {{ t('可以在「在线商店 › 主题编辑」里为商品页新建模板') }}
+            <RouterLink v-if="liveThemeId" :to="{ name: 'theme-editor', params: { id: liveThemeId }, query: { place: 'product' } }">{{ t('去新建') }}</RouterLink>
           </p>
         </NCard>
         <NCard :title="t('供应商')" size="small">

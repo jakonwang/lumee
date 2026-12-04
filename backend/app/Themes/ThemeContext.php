@@ -60,13 +60,42 @@ class ThemeContext
         return $this->prepare($this->config['sections'], isset($this->localized['sections.*']));
     }
 
-    /** Blocks of the product / collection / cart page. */
-    public function templateSections(string $template): array
+    /**
+     * Blocks of the product / collection / cart page. $variant = the product's / collection's alternate template
+     * ("gift" → templates["product.gift"]); one the theme doesn't have falls back to the base template. In the
+     * editor preview "?_template=" picks it instead: "default" = the base template, a suffix = that variant.
+     */
+    public function templateSections(string $template, ?string $variant = null): array
     {
-        $list = $this->config['templates'][$template]
+        if ($this->preview) {
+            $q = request()->query('_template');
+            if ($q === 'default') {
+                $variant = null;
+            } elseif (is_string($q) && preg_match(ThemeService::VARIANT_SUFFIX, $q)) {
+                $variant = $q;
+            }
+        }
+        $templates = (array) ($this->config['templates'] ?? []);
+        $key = $variant !== null && $variant !== '' ? "$template.$variant" : null;
+        $list = ($key !== null && ThemeService::variantKey($key) !== null && is_array($templates[$key] ?? null) ? $templates[$key] : null)
+            ?? $templates[$template]
             ?? rescue(fn () => app(ThemeService::class)->templateDefaults($this->theme)[$template] ?? [], [], false);   // saved before this template existed
 
         return $this->prepare((array) $list, false);
+    }
+
+    /**
+     * Marks an element whose whole text is a plain text field for editing in the editor preview:
+     * ' data-lumee-edit="field"' (and ' data-lumee-multiline' for a textarea), printed inside the opening tag.
+     * '' for shoppers, so the storefront's HTML doesn't change.
+     */
+    public function editable(string $field, bool $multiline = false): string
+    {
+        if (! $this->preview || ! preg_match('/^[a-z0-9_]{1,40}$/', $field)) {
+            return '';
+        }
+
+        return ' data-lumee-edit="'.$field.'"'.($multiline ? ' data-lumee-multiline' : '');
     }
 
     /** Blocks of a campaign landing page (null = the theme has none for it yet). */
@@ -317,8 +346,33 @@ class ThemeContext
         }
         $vars['--page-width'] = ['1440' => '1440px', 'full' => '100%'][(string) $this->raw('style.page_width')] ?? '1200px';
         $vars += self::SECTION_PADS;
+        $vars = self::withNeutralNames($vars);
 
         return implode(' ', array_map(fn ($k, $v) => "$k: $v;", array_keys($vars), $vars));
+    }
+
+    /**
+     * Neutral variable names (phase 3) next to the old jewellery-flavoured ones, with the same literal values
+     * (not var() aliases: custom properties inherit computed values, so an alias would stop following a scheme).
+     * New CSS uses the neutral names; existing CSS keeps the old ones.
+     */
+    public const NEUTRAL_VARS = [
+        '--color-bg' => '--ivory', '--color-text' => '--ink', '--color-text-muted' => '--ink-muted',
+        '--color-primary' => '--rose-gold-500', '--color-primary-dark' => '--rose-gold-700', '--color-primary-light' => '--rose-gold-100',
+        '--color-accent' => '--gem-blush', '--color-surface-muted' => '--surface-muted', '--color-border' => '--border',
+        '--color-on-primary' => '--on-primary', '--color-on-accent' => '--on-accent', '--font-heading' => '--font-display',
+    ];
+
+    /** $vars plus the neutral name of every old one it sets (same value). */
+    private static function withNeutralNames(array $vars): array
+    {
+        foreach (self::NEUTRAL_VARS as $new => $old) {
+            if (array_key_exists($old, $vars)) {
+                $vars[$new] = $vars[$old];
+            }
+        }
+
+        return $vars;
     }
 
     /** Block spacing steps (block settings "padding_top" / "padding_bottom"); smaller on phones (styleCss). */
@@ -444,6 +498,7 @@ class ThemeContext
                 '--rose-gold-300' => Color::mix($button, $bg, 0.5), '--rose-gold-100' => Color::mix($button, $bg, 0.8), '--rose-gold-50' => Color::mix($button, $bg, 0.9),
                 '--gradient-metal' => $button, '--on-primary' => $on,
             ];
+            $vars = self::withNeutralNames($vars) + ['--color-surface' => $bg];
             $css[] = ".blk.scheme-$n { ".implode(' ', array_map(fn ($k, $v) => "$k: $v;", array_keys($vars), $vars)).' }';
         }
         $css[] = '.blk[class*="scheme-"] > [data-section-id] { background: var(--ivory); color: var(--ink); }';

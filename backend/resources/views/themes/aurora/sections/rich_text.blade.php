@@ -1,8 +1,8 @@
 <section class="section" data-section-id="{{ $section['id'] }}">
     <div class="wrap rich-text" style="text-align: {{ $s['align'] === 'left' ? 'left' : 'center' }}">
-        @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
-        @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
-        @if ($s['text'])<div class="prose">{{ $s['text'] }}</div>@endif
+        @if ($s['eyebrow'])<div class="eyebrow"{!! $theme->editable('eyebrow') !!}>{{ $s['eyebrow'] }}</div>@endif
+        @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
+        @if ($s['text'])<div class="prose"{!! $theme->editable('text', true) !!}>{{ $s['text'] }}</div>@endif
     </div>
 </section>
 

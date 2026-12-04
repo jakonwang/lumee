@@ -47,6 +47,27 @@ class ThemeService
     /** Section ids the header / footer regions use (sections never get them). */
     public const RESERVED_IDS = ['header', 'footer'];
 
+    /** Templates that can have alternate versions ("product.gift", "collection.bridal"). */
+    public const VARIANT_BASES = ['product', 'collection'];
+
+    /** The part after the dot of an alternate template's key ("default" is reserved for the base template). */
+    public const VARIANT_SUFFIX = '/^[a-z0-9][a-z0-9_-]{0,29}$/';
+
+    /** Alternate templates per base. */
+    public const MAX_VARIANTS = 20;
+
+    /** "product.gift" → ['product', 'gift']; null when it isn't a valid alternate template key. */
+    public static function variantKey(string $key): ?array
+    {
+        $parts = explode('.', $key, 2);
+        if (count($parts) !== 2) {
+            return null;
+        }
+        [$base, $suffix] = $parts;
+
+        return in_array($base, self::VARIANT_BASES, true) && $suffix !== 'default' && preg_match(self::VARIANT_SUFFIX, $suffix) ? [$base, $suffix] : null;
+    }
+
     public function schema(string $theme): array
     {
         $schema = config("themes.$theme") ?? throw new InvalidArgumentException("Unknown theme [$theme]");
@@ -76,7 +97,7 @@ class ThemeService
         }
 
         return ['settings' => $this->fieldDefaults($schema['settings']), 'sections' => $sections,
-            'templates' => $this->templateDefaults($theme), 'pages' => (object) [], 'regions' => $this->emptyRegions($schema)];
+            'templates' => $this->templateDefaults($theme), 'template_names' => (object) [], 'pages' => (object) [], 'regions' => $this->emptyRegions($schema)];
     }
 
     /** Default blocks of the product / collection / cart templates (ids prefixed with the template). */
@@ -98,7 +119,8 @@ class ThemeService
         return array_map(fn ($type) => $this->newSection($theme, $type, "p{$pageId}-$type"), $this->schema($theme)['templates']['page']['default'] ?? ['hero']);
     }
 
-    public function newSection(string $theme, string $type, ?string $id = null): array
+    /** A new section: field defaults ("new_default" where a field has one, unless $fresh is false: a saved config's gap). */
+    public function newSection(string $theme, string $type, ?string $id = null, bool $fresh = true): array
     {
         $def = $this->schema($theme)['sections'][$type] ?? throw new InvalidArgumentException("Unknown section [$type]");
 
@@ -106,9 +128,22 @@ class ThemeService
             'id' => $id ?? $type.'-'.Str::lower(Str::random(6)),
             'type' => $type,
             'enabled' => true,
-            'settings' => SectionBlocks::fieldDefaults($def['fields']),
+            'settings' => $fresh ? self::newSettings($def['fields']) : SectionBlocks::fieldDefaults($def['fields']),
             'blocks' => SectionBlocks::defaults($def),
         ];
+    }
+
+    /** A new section's values: the field defaults, with "new_default" where a field has one (saved sections keep "default"). */
+    private static function newSettings(array $fields): array
+    {
+        $values = SectionBlocks::fieldDefaults($fields);
+        foreach ($fields as $key => $f) {
+            if (array_key_exists('new_default', $f) && array_key_exists($key, $values)) {
+                $values[$key] = $f['new_default'];
+            }
+        }
+
+        return $values;
     }
 
     /** {header: {blocks: []}, footer: {blocks: []}} for the theme's regions. */
@@ -166,8 +201,33 @@ class ThemeService
                 continue;
             }
             $raw = $input['templates'][$key] ?? null;
-            $templates[$key] = is_array($raw) ? $this->sanitizeList($schema, $key, $raw, $mediaIds, $usedIds)
-                : array_map(fn ($type) => $this->newSection($theme, $type, $this->freeId("$key-$type", $usedIds)), $t['default']);
+            if (is_array($raw)) {
+                $templates[$key] = $this->sanitizeList($schema, $key, $raw, $mediaIds, $usedIds);
+
+                continue;
+            }
+            $templates[$key] = [];   // saved before this template: its default blocks, today's look
+            foreach ($t['default'] as $type) {
+                $templates[$key][] = $this->newSection($theme, $type, $this->freeId("$key-$type", $usedIds), false);
+            }
+        }
+
+        // Alternate templates ("product.gift"): cleaned like their base, at most 20 per base, in the order given
+        $names = [];
+        $perBase = [];
+        $rawNames = is_array($input['template_names'] ?? null) || is_object($input['template_names'] ?? null) ? (array) $input['template_names'] : [];
+        foreach ((array) ($input['templates'] ?? []) as $key => $raw) {
+            $variant = is_string($key) ? self::variantKey($key) : null;
+            if (! $variant || ! is_array($raw) || ! isset($schema['templates'][$variant[0]]) || isset($templates[$key])) {
+                continue;
+            }
+            [$base, $suffix] = $variant;
+            if (($perBase[$base] = ($perBase[$base] ?? 0) + 1) > self::MAX_VARIANTS) {
+                continue;
+            }
+            $templates[$key] = $this->sanitizeList($schema, $base, $raw, $mediaIds, $usedIds);
+            $name = is_string($rawNames[$key] ?? null) ? self::plainName($rawNames[$key]) : '';
+            $names[$key] = $name !== '' ? $name : $suffix;
         }
 
         // Campaign landing pages: blocks per page id
@@ -186,7 +246,48 @@ class ThemeService
             $regions[$name] = ['blocks' => SectionBlocks::sanitize($def, $raw, $coerce)];
         }
 
-        return ['settings' => $settings, 'sections' => $sections, 'templates' => $templates, 'pages' => (object) $pages, 'regions' => $regions];
+        return ['settings' => $settings, 'sections' => $sections, 'templates' => $templates, 'template_names' => (object) $names,
+            'pages' => (object) $pages, 'regions' => $regions];
+    }
+
+    /** An alternate template's name: plain text, one line, at most 60 characters. */
+    private static function plainName(string $name): string
+    {
+        $name = preg_replace('/\p{C}/u', '', strip_tags($name)) ?? '';
+
+        return trim(Str::limit(trim($name), 60, ''));
+    }
+
+    /**
+     * One section from outside a config (the saved-sections library): {type, settings, blocks} cleaned against the
+     * theme's schema as if it were placed on the first page its type can go on. Null when the type is unknown here,
+     * or is a template's own content (product info, the product grid, the bag).
+     */
+    public function sanitizeSection(string $theme, array $raw, bool $checkMedia = true): ?array
+    {
+        $schema = $this->schema($theme);
+        $type = is_string($raw['type'] ?? null) ? $raw['type'] : null;
+        $def = $type !== null ? ($schema['sections'][$type] ?? null) : null;
+        $fixed = array_filter(array_column($schema['templates'], 'fixed'));
+        if (! $def || in_array($type, $fixed, true) || ! $def['on']) {
+            return null;
+        }
+        $mediaIds = $checkMedia ? $this->existingMediaIds($raw) : null;
+        $this->collectionIds = $checkMedia ? \App\Models\Collection::pluck('id')->all() : null;
+        $this->lineIds = $checkMedia ? \App\Models\ProductLine::pluck('id')->all() : null;
+        $this->productIds = $checkMedia ? $this->existingProductIds($raw) : null;
+        $usedIds = [];
+        $place = $def['on'][0];
+        // sanitizeList puts a template's fixed block back; a place without one keeps just this section
+        $schema['templates'][$place]['fixed'] = null;
+        $one = ['type' => $type, 'enabled' => true, 'settings' => is_array($raw['settings'] ?? null) ? $raw['settings'] : []];
+        if (is_array($raw['blocks'] ?? null)) {
+            $one['blocks'] = $raw['blocks'];   // without a list: the type's default blocks
+        }
+        $list = $this->sanitizeList($schema, $place, [$one], $mediaIds, $usedIds);
+        $s = $list[0] ?? null;
+
+        return $s ? ['type' => $s['type'], 'settings' => $s['settings'], 'blocks' => $s['blocks']] : null;
     }
 
     /** One list of blocks for a place (home, page, product, collection, cart). */

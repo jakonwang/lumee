@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Template library: ready-made store designs by industry (backend config/theme_presets.php).
- * Each card is a miniature of the design (its colours, fonts and hero copy); "预览" opens the real
+ * Each card is an SVG wireframe of the design's home page (ThemeWireframe; the older coloured miniature when
+ * the server sends none); "预览" opens the real
  * storefront with this design on the store's own products (signed preview link — nothing is saved),
  * and "使用" adds it to the theme library as an editable theme. Publishing stays on the 主题 page.
  */
@@ -12,6 +13,8 @@ import {
   ChevronBackOutline, ChevronForwardOutline, DesktopOutline, EyeOutline, OpenOutline, PhonePortraitOutline, SearchOutline, SparklesOutline,
 } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
+import type { Wireframe } from '@/api/theme'
+import ThemeWireframe from '@/components/theme/ThemeWireframe.vue'
 import { t } from '@/i18n'
 
 interface Preset {
@@ -31,6 +34,8 @@ interface Preset {
   announcement: string
   blocks: string[]
   preview_url: string
+  /** The home page as a wireframe (contract K6) */
+  wireframe?: Wireframe | null
 }
 
 const router = useRouter()
@@ -224,7 +229,11 @@ async function use(p: Preset) {
       </div>
       <div class="grid">
         <article v-for="p in recommendedPresets" :key="'r' + p.key" class="card">
-          <button type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+          <button v-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+            <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
+            <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
+          </button>
+          <button v-else type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
             <span class="m-ann">{{ p.announcement }}</span>
             <span class="m-head"><span class="m-logo">LOGO</span><span class="m-nav"><i /><i /><i /></span></span>
             <span class="m-hero">
@@ -262,7 +271,11 @@ async function use(p: Preset) {
     <div v-else-if="!filtered.length" class="empty">{{ t('没有找到匹配的模板') }}</div>
     <div v-else class="grid">
       <article v-for="p in filtered" :key="p.key" class="card">
-        <button type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+        <button v-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+          <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
+          <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
+        </button>
+        <button v-else type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
           <span class="m-ann">{{ p.announcement }}</span>
           <span class="m-head"><span class="m-logo">LOGO</span><span class="m-nav"><i /><i /><i /></span></span>
           <span class="m-hero">
@@ -375,6 +388,8 @@ async function use(p: Preset) {
 
 /* Miniature storefront in the template's own colours and fonts */
 .mini { position: relative; display: flex; flex-direction: column; width: 100%; aspect-ratio: 4 / 3.3; padding: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--tx); font-family: var(--bf); cursor: pointer; overflow: hidden; text-align: center; }
+.mini.wf { display: block; background: #F3F4F3; }
+.mini.wf :deep(svg) { width: 100%; }
 .m-ann { display: block; background: var(--p); color: var(--bg); font-size: 7px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid color-mix(in srgb, var(--tx) 10%, transparent); }
 .m-logo { font-family: var(--hf); font-size: 10px; letter-spacing: .2em; }

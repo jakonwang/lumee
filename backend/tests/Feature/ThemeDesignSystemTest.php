@@ -174,7 +174,8 @@ class ThemeDesignSystemTest extends TestCase
     public function test_maison_defaults_and_presets_render_without_chinese(): void
     {
         $defaults = app(ThemeService::class)->defaults('maison');
-        $this->assertSame('hero', $defaults['sections'][0]['type']);
+        // Phase 3: a new Maison store starts with its own editorial slideshow (was the shared hero)
+        $this->assertSame('editorial_slideshow', $defaults['sections'][0]['type']);
         $bands = array_column(array_column($defaults['sections'], 'settings'), 'color_scheme');
         $this->assertContains('s3', $bands);   // the ink materials band, when the block exists
         $this->assertSame('1440', $defaults['settings']['style']['page_width']);

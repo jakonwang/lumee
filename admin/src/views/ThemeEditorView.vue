@@ -9,6 +9,7 @@ import {
   AddOutline, ArrowBackOutline, EyeOutline, EyeOffOutline, TrashOutline, ReorderTwoOutline, TimeOutline, SparklesOutline, CheckmarkDoneOutline, CalendarOutline,
   DesktopOutline, PhonePortraitOutline, OpenOutline, ChevronForwardOutline, CopyOutline, ArrowUndoOutline, ArrowRedoOutline, FlaskOutline,
   ArrowUpOutline, ArrowDownOutline, TabletPortraitOutline, ExpandOutline, ContractOutline, RefreshOutline, AlertCircleOutline, ChevronDownOutline,
+  BookmarkOutline,
 } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import FieldInput from '@/components/theme/FieldInput.vue'
@@ -17,11 +18,17 @@ import VersionsDrawer from '@/components/theme/VersionsDrawer.vue'
 import ThemeSchedulesDrawer from '@/components/theme/ThemeSchedulesDrawer.vue'
 import AiDesignPanel from '@/components/theme/AiDesignPanel.vue'
 import SectionPicker from '@/components/theme/SectionPicker.vue'
+import StyleSwitcher from '@/components/theme/StyleSwitcher.vue'
+import TemplateVariantsMenu from '@/components/theme/TemplateVariantsMenu.vue'
 import {
-  type Block, type MediaItem, type PickerItem, type PreviewCss, type RegionName, type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type Section,
-  newSection, fieldVisible, groupFields, schemeColors, previewCss, LIVE_SETTING_GROUPS,
+  type Block, type MediaItem, type PickerItem, type PreviewCss, type RegionName, type SavedSection, type StyleKit, type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type Section,
+  newSection, fieldVisible, groupFields, schemeColors, previewCss, saveSection, LIVE_SETTING_GROUPS,
 } from '@/api/theme'
-import { blockTitle, canRemoveBlock, changedSectionIds, cloneBlocks, defaultBlocks, hasBlocks, type BlockHost } from '@/components/theme/blocks'
+import {
+  applyStyleSettings, blockTitle, canRemoveBlock, changedSectionIds, cloneBlocks, defaultBlocks, hasBlocks, sectionFromSaved, sectionId, type BlockHost,
+} from '@/components/theme/blocks'
+import { createVariant, deleteVariant, isVariantBase, renameVariant, variantCount, type VariantBase } from '@/components/theme/templateVariants'
+import { addInlinePending, applyInlineEdit, settleInlinePending, skipInlineEdited, type InlinePending } from '@/components/theme/inlineEdit'
 import { t } from '@/i18n'
 
 const message = useMessage()
@@ -44,6 +51,8 @@ const hasUnpublished = ref(false)
 // Library theme being edited (may not be the live one until it's published)
 const themeId = computed(() => Number(route.params.id))
 const themeName = ref('')
+/** The theme template key (aurora, maison…): saved sections are kept per theme */
+const themeKey = ref('')
 const isActive = ref(false)
 // ?ai=… (a weekly suggestion from 装修效果) opens the AI assistant with that request filled in
 const aiRequest = typeof route.query.ai === 'string' ? route.query.ai : ''
@@ -88,7 +97,53 @@ const list = computed<Section[]>(() => {
 })
 /** The block that is always on this page (product info, product grid, the bag): can't be removed, copied or hidden */
 const fixedType = computed(() => schema.value?.templates?.[placeKind.value]?.fixed ?? null)
-const placeOptions = computed(() => places.value.map((p) => ({ label: p.label, value: p.key })))
+/** The place selector: alternate templates are grouped under their page (product, collection) */
+const placeOptions = computed(() => {
+  const out: ({ label: string; value: string } | { type: 'group'; label: string; key: string; children: { label: string; value: string }[] })[] = []
+  for (const p of places.value) {
+    if (p.variant) continue
+    const variants = places.value.filter((v) => v.variant?.base === p.key)
+    if (variants.length) out.push({ type: 'group', label: p.label, key: `g-${p.key}`, children: [{ label: p.label, value: p.key }, ...variants.map((v) => ({ label: v.label, value: v.key }))] })
+    else out.push({ label: p.label, value: p.key })
+  }
+  // Templates whose base isn't listed (shouldn't happen) still show
+  for (const v of places.value) if (v.variant && !places.value.some((p) => !p.variant && p.key === v.variant!.base)) out.push({ label: v.label, value: v.key })
+  return out
+})
+
+// ── Alternate product / collection templates (contract K3): only on the main site ──
+const variantBase = computed<VariantBase | null>(() => (isVariantBase(placeKind.value) ? placeKind.value : null))
+const showVariantsMenu = computed(() => !!variantBase.value && !market.value && !!config.value)
+const variantBusy = ref(false)
+/** After creating / copying / deleting a template: save the draft now, then go to `next` once the server lists it */
+async function saveAndGo(next: string) {
+  variantBusy.value = true
+  try {
+    await saveDraft()
+    if (saveState.value === 'saved' && next !== place.value && places.value.some((p) => p.key === next)) switchPlace(next)
+  } finally {
+    variantBusy.value = false
+  }
+}
+function newVariant(name: string, copyCurrent: boolean) {
+  const base = variantBase.value
+  if (!base || !config.value || market.value) return
+  const r = createVariant(config.value, base, name, copyCurrent ? place.value : 'default')
+  if (!r.ok) { message.warning(r.reason); return }
+  saveAndGo(r.key)
+}
+function renameCurrentVariant(name: string) {
+  if (!config.value || market.value || !placeInfo.value?.variant) return
+  if (renameVariant(config.value, place.value, name)) saveAndGo(place.value)
+}
+function deleteCurrentVariant() {
+  const v = placeInfo.value?.variant
+  if (!config.value || market.value || !v) return
+  const key = place.value
+  switchPlace(v.base)   // leave the template first, so its list isn't created again
+  deleteVariant(config.value, key)
+  saveAndGo(v.base)
+}
 function switchPlace(key: string) {
   proposalUrl.value = null
   place.value = key
@@ -103,20 +158,10 @@ function allBlocks(c: ThemeConfig | null): Section[] {
   return [...c.sections, ...Object.values(c.templates ?? {}).flat(), ...Object.values(c.pages ?? {}).flat()]
 }
 
-// ── Style kits: a regional starting look (shapes, spacing, fonts, background / accent colours) ──
-const kits = computed(() => Object.entries(schema.value?.kits ?? {}).map(([key, k]) => ({ key, ...k })))
-function applyKit(key: string) {
-  const kit = schema.value?.kits?.[key]
-  if (!kit || !config.value || !schema.value) return
-  for (const [path, want] of Object.entries(kit.settings)) {
-    const [g, k] = path.split('.') as [string, string]
-    const field = schema.value.settings[g]?.fields[k]
-    if (!field || !config.value.settings[g]) continue
-    // Fonts: the first the theme offers; other selects must be one of their options
-    const candidates = Array.isArray(want) ? want : [want]
-    const value = field.type === 'select' ? candidates.find((v) => field.options && v in field.options) : candidates[0]
-    if (value !== undefined) config.value.settings[g]![k] = value
-  }
+// ── Theme styles (schema.styles) and style kits (a regional starting look): StyleSwitcher ──
+function applyKit(kit: StyleKit) {
+  if (!config.value || !schema.value) return
+  applyStyleSettings(schema.value, config.value, kit.settings)
   message.success(t('已套用「{0}」，可以继续微调；不满意可以撤销', [kit.name]))
 }
 
@@ -305,6 +350,7 @@ function selectRegion(r: RegionName) {
 function normalize(c: ThemeConfig | null) {
   if (!c) return
   c.regions ??= { header: { blocks: [] }, footer: { blocks: [] } }
+  if (!c.template_names || Array.isArray(c.template_names)) c.template_names = {}
   for (const r of REGIONS) {
     c.regions[r] ??= { blocks: [] }
     c.regions[r].blocks ??= []
@@ -383,6 +429,7 @@ const addOpen = ref(false)
 
 function apply(data: ThemeResponse) {
   themeName.value = data.name
+  themeKey.value = data.theme
   isActive.value = data.live
   normalize(data.config)
   normalize(data.base)
@@ -488,6 +535,7 @@ function reloadPreview(struct?: string, snap?: ThemeConfig) {
   const src = proposalUrl.value ?? previewUrl.value
   if (!src) return
   cancelRefresh()
+  inlinePending = []
   previewedStruct = struct ?? structKey(config.value)
   previewedSnap = snap ?? (config.value ? JSON.parse(JSON.stringify(config.value)) as ThemeConfig : null)
   lastLive = liveKey(config.value)
@@ -506,6 +554,7 @@ function onFrameReady(win: MessageEventSource | null) {
   if (!frames.value.some((x) => !x.ready)) { clearTimeout(frameTimer); frameError.value = false }
   postSelection()
   postSectionMeta()
+  post({ type: 'lumee:inline-edit-enable', enabled: inlineEnabled.value })
   // Styling changed while this frame was loading: bring it up to date
   if (liveCss && liveCss.key === liveKey(config.value) && !proposalUrl.value) post({ type: 'lumee:css', ...liveCss.data })
   else if (liveKey(config.value) !== lastLive) scheduleLiveCss()
@@ -515,6 +564,23 @@ function postSelection(scroll = true) {
   if (!selectedId.value) return
   post({ type: 'lumee:select-section', id: selectedId.value, scroll })
   if (selectedBlockId.value) post({ type: 'lumee:select-block', sectionId: selectedId.value, blockId: selectedBlockId.value, scroll })
+}
+
+// ── Inline text editing in the preview (contract K5) ──
+/** Typing in the preview: not while a market follows the main site's sections, nor on an AI proposal */
+const inlineEnabled = computed(() => !!schema.value && !!config.value && !followsMain.value && !proposalUrl.value)
+watch(inlineEnabled, (enabled) => post({ type: 'lumee:inline-edit-enable', enabled }))
+/** Fields typed into in the preview that it already shows (skipped by the next section refresh) */
+let inlinePending: InlinePending[] = []
+function onInlineEdit(d: unknown) {
+  if (!inlineEnabled.value) return
+  const r = applyInlineEdit(config.value, place.value, schema.value, d)
+  if (!r.ok || !r.sectionId) return
+  inlinePending = addInlinePending(inlinePending, r)
+  tab.value = 'sections'
+  if (selectedId.value !== r.sectionId) selectedId.value = r.sectionId
+  selectedBlockId.value = r.blockId ?? null
+  if (r.blockId) expanded.value[r.sectionId] = true
 }
 
 // ── Single-section refresh: after a save, only the sections that changed are rendered again and swapped in ──
@@ -530,8 +596,11 @@ function updatePreview(sent: string, snap: ThemeConfig) {
   const ready = frameWindows()
   if (liveFailed || proposalUrl.value || !previewedSnap || ready.length !== 1 || frames.value.some((f) => !f.ready)) return reloadPreview(sent, snap)
   const from = refreshing ? refreshing.snap : previewedSnap
-  const changed = changedSectionIds(from, snap, place.value)
-  if (changed === 'structure') return reloadPreview(sent, snap)
+  const diff = changedSectionIds(from, snap, place.value)
+  if (diff === 'structure') return reloadPreview(sent, snap)
+  // Text typed into the preview is already there: don't render that section again (the caret would jump)
+  const changed = skipInlineEdited(diff, from, snap, place.value, inlinePending)
+  inlinePending = settleInlinePending(inlinePending, snap, place.value)
   const ids = new Set([...changed, ...(refreshing?.ids ?? [])])
   if (ids.size > 3) return reloadPreview(sent, snap)
   if (!ids.size) {
@@ -787,6 +856,7 @@ function settle() {
 }
 function restore(snap: string) {
   restoring = true
+  inlinePending = []   // the preview shows what was typed; the restored text renders again
   lastSnap = snap
   config.value = JSON.parse(snap)
   if (selectedId.value && !selectedRegion.value && !list.value.some((s) => s.id === selectedId.value)) selectedId.value = null
@@ -829,6 +899,48 @@ function addSection(type: string) {
   select(s.id)
 }
 
+/** Insert a section from the store library (K4): new ids, after the selected section */
+function insertSaved(saved: SavedSection) {
+  if (!schema.value || !config.value || followsMain.value) return
+  const type = saved.section?.type ?? saved.type
+  const def = schema.value.sections[type]
+  if (!def || !def.on?.includes(placeKind.value)) { message.warning(t('当前页面不能使用这个模块')); return }
+  if (!canAdd(type)) { message.warning(addReason(type) || t('已达到数量上限')); return }
+  addOpen.value = false
+  const s = sectionFromSaved(saved)
+  if (s.blocks.length) expanded.value[s.id] = true
+  const at = selected.value ? list.value.indexOf(selected.value) + 1 : list.value.length
+  list.value.splice(at, 0, s)
+  select(s.id)
+  message.success(t('已插入「{0}」', [saved.name]))
+}
+
+/** 「收藏模块」: keep a copy of the section (settings and blocks) in the store library */
+function saveToLibrary(s: Section) {
+  if (s.type === fixedType.value || fixedTypes.value.has(s.type)) return
+  const name = ref(schema.value?.sections[s.type]?.label ?? s.type)
+  dialog.create({
+    title: t('收藏模块'),
+    content: () => h('div', { style: 'display: grid; gap: 8px' }, [
+      h('p', { style: 'margin: 0; font-size: 13px; color: var(--ink-muted); line-height: 1.6' }, t('收藏后可以在「添加模块 › 已收藏」里插入到其他页面，文字、图片和子内容都会保留。')),
+      h(NInput, { value: name.value, maxlength: 80, autofocus: true, placeholder: t('收藏名称'), 'onUpdate:value': (v: string) => { name.value = v } }),
+    ]),
+    positiveText: t('收藏'),
+    negativeText: t('取消'),
+    onPositiveClick: async () => {
+      const v = name.value.trim()
+      if (!v) return false
+      try {
+        await saveSection(v, themeKey.value, JSON.parse(JSON.stringify({ type: s.type, settings: s.settings, blocks: s.blocks ?? [] })))
+        message.success(t('已收藏「{0}」', [v]))
+      } catch (e) {
+        message.error(errorMessage(e))
+        return false
+      }
+    },
+  })
+}
+
 function removeSection(id: string) {
   if (!config.value) return
   const i = list.value.findIndex((s) => s.id === id)
@@ -852,7 +964,7 @@ function duplicateSection(s: Section) {
     message.warning(t('这个模块已达到数量上限'))
     return
   }
-  const copy: Section = { ...JSON.parse(JSON.stringify(s)), id: `${s.type}-${Math.random().toString(36).slice(2, 8)}`, blocks: cloneBlocks(s.blocks) }
+  const copy: Section = { ...JSON.parse(JSON.stringify(s)), id: sectionId(s.type), blocks: cloneBlocks(s.blocks) }
   list.value.splice(list.value.indexOf(s) + 1, 0, copy)
   select(copy.id)
 }
@@ -928,6 +1040,7 @@ function onMessage(e: MessageEvent) {
   if (e.data.type === 'lumee:section-action' && typeof e.data.id === 'string' && typeof e.data.action === 'string') {
     onSectionAction(e.data.id, e.data.action)
   }
+  if (e.data.type === 'lumee:inline-edit') onInlineEdit(e.data)
   if (e.data.type === 'lumee:preview-ready') onFrameReady(e.source)
 }
 
@@ -1031,6 +1144,11 @@ onBeforeRouteLeave(async () => {
         <div class="place-pick">
           <span>{{ t('正在装修') }}</span>
           <NSelect :value="place" :options="placeOptions" size="small" :aria-label="t('装修哪个页面')" @update:value="switchPlace" />
+          <TemplateVariantsMenu
+            v-if="showVariantsMenu && variantBase" :base="variantBase" :variant="placeInfo?.variant ?? null"
+            :count="variantCount(config, variantBase)" :current-label="placeInfo?.variant?.name ?? placeInfo?.label ?? ''" :busy="variantBusy"
+            @create="(n) => newVariant(n, false)" @duplicate="(n) => newVariant(n, true)" @rename="renameCurrentVariant" @delete="deleteCurrentVariant"
+          />
         </div>
         <div v-if="experiment" class="market-note">
           {{ t('「{0}」A/B 测试进行中：一半访客看到的是测试开始时的草稿。', [experiment.name]) }}
@@ -1120,6 +1238,11 @@ onBeforeRouteLeave(async () => {
               <template #icon><NIcon><ArrowBackOutline /></NIcon></template>
             </NButton>
             <span class="panel-title">{{ selectedDef.label }}</span>
+            <NTooltip v-if="selected.type !== fixedType && !fixedTypes.has(selected.type)"><template #trigger>
+              <NButton text :aria-label="t('收藏模块')" @click="saveToLibrary(selected)">
+                <template #icon><NIcon><BookmarkOutline /></NIcon></template>
+              </NButton>
+            </template>{{ t('收藏模块') }}</NTooltip>
             <template v-if="!followsMain && selected.type !== fixedType">
               <NTooltip><template #trigger>
                 <NButton text :aria-label="t('复制模块')" @click="duplicateSection(selected)">
@@ -1272,7 +1395,7 @@ onBeforeRouteLeave(async () => {
                 <template #icon><NIcon><AddOutline /></NIcon></template>
                 {{ t('添加模块') }}
               </NButton>
-              <SectionPicker v-model:show="addOpen" :items="addOptions" @pick="addSection" />
+              <SectionPicker v-model:show="addOpen" :items="addOptions" :schema="schema" :place-kind="placeKind" :add-reason="addReason" @pick="addSection" @pick-saved="insertSaved" />
               <p class="hint">{{ followsMain ? t('在右侧预览中点击模块也可以直接编辑。') : t('拖动或用箭头调整顺序；在右侧预览中点击模块，或用模块上的工具条直接操作。') }}</p>
             </div>
           </NTabPane>
@@ -1289,12 +1412,7 @@ onBeforeRouteLeave(async () => {
 
           <NTabPane name="settings" :tab="t('主题设置')">
             <div class="panel-body">
-              <div v-if="kits.length" class="kits">
-                <div class="kits-title">{{ t('风格包') }}<span>{{ t('按地区一键套用版式、字体和配色（保留品牌主色）') }}</span></div>
-                <button v-for="k in kits" :key="k.key" type="button" class="kit" @click="applyKit(k.key)">
-                  <strong>{{ k.name }}</strong><span>{{ k.description }}</span>
-                </button>
-              </div>
+              <StyleSwitcher :schema="schema" :config="config" @apply="applyKit" />
               <NCollapse :default-expanded-names="['colors']" accordion>
                 <NCollapseItem v-for="[gkey, group] in settingsGroups" :key="gkey" :title="group.label" :name="gkey">
                   <div v-for="(field, key) in group.fields" v-show="fieldVisible(field, config.settings[gkey])" :key="gkey + key" class="fwrap" :class="{ over: settingOver(gkey, key) }">
@@ -1440,13 +1558,6 @@ onBeforeRouteLeave(async () => {
 .issue-msg { flex: 1; }
 .check-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .place-pick { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--ink-muted); white-space: nowrap; }
-.kits { display: grid; gap: 6px; margin-bottom: 16px; }
-.kits-title { font-size: 13px; font-weight: 600; display: grid; gap: 2px; margin-bottom: 2px; }
-.kits-title span { font-size: 12px; font-weight: 400; color: var(--ink-muted); }
-.kit { display: grid; gap: 2px; text-align: start; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font: inherit; color: var(--ink); }
-.kit:hover { border-color: var(--brand-300); background: var(--brand-50); }
-.kit strong { font-size: 13px; font-weight: 600; }
-.kit span { font-size: 12px; color: var(--ink-muted); line-height: 1.4; }
 .mk-note.home-note { margin: 0; border-radius: 0; padding: 8px 16px; }
 .mk-note { margin: -4px 0 10px; padding: 6px 10px; border-radius: 6px; background: #fffbeb; color: #92400e; font-size: 12px; line-height: 1.5; }
 .market-note { padding: 10px 16px; font-size: 12.5px; line-height: 1.5; background: var(--brand-50); color: var(--brand-700); border-bottom: 1px solid var(--border); }

@@ -826,5 +826,9 @@
     "No results for “:q”": "Aucun résultat pour « :q »",
     "See all results for “:q”": "Voir tous les résultats pour « :q »",
     "Close search": "Fermer la recherche",
-    "Search suggestions": "Suggestions de recherche"
+    "Search suggestions": "Suggestions de recherche",
+    "Play": "Lecture",
+    "Slide :n of :total": "Diapositive :n sur :total",
+    "Scroll left": "Défiler vers la gauche",
+    "Scroll right": "Défiler vers la droite"
 }

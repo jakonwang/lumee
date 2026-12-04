@@ -34,7 +34,12 @@ export interface CollectionDetail {
   rules?: CollectionRule[]
   rules_match?: 'all' | 'any'
   smart?: boolean
+  /** The theme's alternate collection template ("holiday" = templates["collection.holiday"]); null = the default */
+  template_suffix?: string | null
 }
+
+/** What the collection editor sends on save (the template field; the rest is built in the view) */
+export interface CollectionSavePayload { template_suffix?: string | null }
 
 // Small shared cache: several screens (theme editor fields, product editor) need the list
 let cache: Promise<CollectionSummary[]> | null = null

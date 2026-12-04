@@ -143,5 +143,45 @@
     footer.site .currency-form select, footer.site .field { border-radius: 0; background: transparent; color: var(--ivory); border-color: color-mix(in srgb, var(--ivory) 25%, transparent); }
     footer.site .currency-form option { color: #111; }
     footer.site :focus-visible { outline-color: var(--gold); }
+
+    /* Editorial sections (phase 3: editorial hero, offset collage, image band, editorial slideshow, editorial product
+       page). New rules only, on the new classes, in the neutral colour names (they follow the block's colour scheme). */
+    .edh-heading { font-weight: 300; letter-spacing: -.03em; line-height: .96; }
+    .edh.hs-xl .edh-heading { font-size: clamp(52px, 7.6vw, 124px); }
+    .edh.hs-l .edh-heading { font-size: clamp(42px, 5.4vw, 84px); }
+    .edh-heading::after { content: ''; display: block; width: 56px; height: 1px; margin-top: clamp(20px, 2.4vw, 32px); background: color-mix(in srgb, var(--color-accent) 70%, transparent); }
+    .edh.l-overlap .edh-heading::after { display: none; }
+    .edh-eyebrow::before, .oc-eyebrow::before, .oc-eyebrow::after, .ib-eyebrow::before { background: color-mix(in srgb, var(--color-accent) 70%, transparent); }
+    .edh-caption { color: var(--color-accent); font-size: 10px; letter-spacing: .34em; }
+    .edh-second { border-color: var(--color-surface, var(--color-bg)); box-shadow: none; }
+    .edh-text { font-size: 16px; line-height: 1.9; }
+    .edh-link, .eds-link { font-size: 10.5px; letter-spacing: .32em; padding-bottom: 8px; }
+    .edh-link:hover { color: var(--color-text); border-color: var(--color-accent); }
+
+    .eds-heading { font-weight: 300; letter-spacing: -.02em; }
+    .eds-progress { height: 2px; background: color-mix(in srgb, var(--color-text) 62%, transparent); }
+    .eds-fill { background: var(--color-accent); }
+    .eds-counter { font-size: 10.5px; letter-spacing: .32em; }
+    .eds-btn { border-radius: 0; width: 44px; height: 44px; }
+
+    .oc-title { font-family: var(--font-body); font-size: 10.5px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase; line-height: 1.6; }
+    .oc-caption { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--color-text-muted); }
+    .oc-heading { font-weight: 300; }
+    .oc-img, .ib-media, .edh-main, .edh-second, .eds-media { border-radius: 0; }
+
+    .ib-heading { font-weight: 300; }
+    .ib-arrow { border-radius: 0; border-color: color-mix(in srgb, var(--color-text) 14%, transparent); }
+    .ib-cap { font-size: 10px; letter-spacing: .26em; text-transform: uppercase; }
+    /* The strip fades out at its trailing edge */
+    .ib-track { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent); }
+    [dir="rtl"] .ib-track { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 72px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 72px), transparent); }
+
+    @media (min-width: 861px) {
+        .pdp.pdp-editorial h1.display { font-weight: 300; font-size: clamp(36px, 3.8vw, 60px); line-height: 1.04; letter-spacing: -.02em; }
+        .pdp.pdp-editorial h1.display::after { content: ''; display: block; width: 48px; height: 1px; margin-top: 22px; background: color-mix(in srgb, var(--color-accent) 70%, transparent); }
+        .pdp.pdp-editorial .price { font-size: 17px; letter-spacing: .06em; }
+        .pdp.pdp-editorial :is(.perks, .desc, .pdp-cmp), .pdp.pdp-editorial .pdp-acc, .pdp.pdp-editorial .pdp-acc:not(.pdp-acc + .pdp-acc) { border-color: color-mix(in srgb, var(--color-text) 12%, transparent); }
+        .pdp.pdp-editorial .pdp-acc summary { font-size: 10.5px; letter-spacing: .26em; }
+    }
 </style>
 @endpush

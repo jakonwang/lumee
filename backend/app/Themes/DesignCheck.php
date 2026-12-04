@@ -72,13 +72,16 @@ class DesignCheck
             }
         }
         foreach ($this->places($config) as $place => $list) {
+            // An alternate template's blocks are named with it: "商品页 · Gift box · …"
+            $variant = ThemeService::variantKey((string) $place);
+            $prefix = $variant ? self::variantLabel($variant, $config).' · ' : '';
             foreach ($list as $s) {
                 if (! $s['enabled']) {
                     continue;
                 }
                 foreach ($schema['sections'][$s['type']]['fields'] ?? [] as $k => $f) {
                     if (in_array($f['type'], ['text', 'textarea'], true) && ! preg_match('/^code\d$/', $k)) {
-                        $texts[] = ["sections.{$s['id']}.$k", $place, $s['id'], __($schema['sections'][$s['type']]['label']).' · '.__($f['label']), (string) ($s['settings'][$k] ?? '')];
+                        $texts[] = ["sections.{$s['id']}.$k", $place, $s['id'], $prefix.__($schema['sections'][$s['type']]['label']).' · '.__($f['label']), (string) ($s['settings'][$k] ?? '')];
                     }
                 }
                 // Items inside the block (slides, questions, quotes…): "sections.{id}.blocks.{item}.{field}"
@@ -90,7 +93,7 @@ class DesignCheck
                     foreach ($bdef['fields'] ?? [] as $k => $f) {
                         if (in_array($f['type'], ['text', 'textarea', 'richtext'], true)) {
                             $value = $f['type'] === 'richtext' ? self::plain((string) ($b['settings'][$k] ?? '')) : (string) ($b['settings'][$k] ?? '');
-                            $texts[] = ["sections.{$s['id']}.blocks.{$b['id']}.$k", $place, $s['id'], __($schema['sections'][$s['type']]['label']).' · '.__($bdef['label']).' · '.__($f['label']), $value];
+                            $texts[] = ["sections.{$s['id']}.blocks.{$b['id']}.$k", $place, $s['id'], $prefix.__($schema['sections'][$s['type']]['label']).' · '.__($bdef['label']).' · '.__($f['label']), $value];
                             // Also known by the section's block list (market override) and the numbered field it came from (translations)
                             $legacy = SectionBlocks::legacyKey((array) config("themes.{$row->theme}.sections.{$s['type']}"), (string) $b['id'], (string) $k);
                             $aliases["sections.{$s['id']}.blocks.{$b['id']}.$k"] = array_filter(["sections.{$s['id']}.blocks", $legacy ? "sections.{$s['id']}.$legacy" : null]);
@@ -275,7 +278,16 @@ class DesignCheck
         return $issues;
     }
 
-    /** Block lists by place: home, product / collection / cart, page:{id}. */
+    /** "商品页 · Gift box" / "分类页 · Bridal" for an alternate template [base, suffix]. */
+    public static function variantLabel(array $variant, array $config): string
+    {
+        [$base, $suffix] = $variant;
+        $name = (string) (((array) ($config['template_names'] ?? []))["$base.$suffix"] ?? $suffix);
+
+        return $base === 'product' ? __('商品页 · :name', ['name' => $name]) : __('分类页 · :name', ['name' => $name]);
+    }
+
+    /** Block lists by place: home, product / collection / cart (and their alternate versions "product.gift"), page:{id}. */
     private function places(array $config): array
     {
         $out = ['home' => $config['sections']];

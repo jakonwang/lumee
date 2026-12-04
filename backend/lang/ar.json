@@ -839,5 +839,9 @@
     "No results for “:q”": "لا توجد نتائج لـ “:q”",
     "See all results for “:q”": "عرض كل النتائج لـ “:q”",
     "Close search": "إغلاق البحث",
-    "Search suggestions": "اقتراحات البحث"
+    "Search suggestions": "اقتراحات البحث",
+    "Play": "تشغيل",
+    "Slide :n of :total": "الشريحة :n من :total",
+    "Scroll left": "التمرير لليسار",
+    "Scroll right": "التمرير لليمين"
 }

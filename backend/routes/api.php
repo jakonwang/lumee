@@ -373,6 +373,11 @@ Route::prefix('admin')->group(function () {
                 Route::post('theme/media/import', [\App\Http\Controllers\Admin\ThemeMediaController::class, 'import'])->middleware('throttle:media');
                 Route::patch('theme/media/{id}', [\App\Http\Controllers\Admin\ThemeMediaController::class, 'update'])->whereNumber('id');
                 Route::get('theme/links', [\App\Http\Controllers\Admin\ThemeLinksController::class, 'index']);   // link picker
+                Route::get('theme/template-variants', [ThemeController::class, 'templateVariants']);   // alternate templates (product.gift…) and how many use each
+                Route::get('theme/saved-sections', [\App\Http\Controllers\Admin\ThemeSavedSectionController::class, 'index']);   // saved sections library
+                Route::post('theme/saved-sections', [\App\Http\Controllers\Admin\ThemeSavedSectionController::class, 'store'])->middleware('throttle:theme-save');
+                Route::patch('theme/saved-sections/{id}', [\App\Http\Controllers\Admin\ThemeSavedSectionController::class, 'update'])->whereNumber('id');
+                Route::delete('theme/saved-sections/{id}', [\App\Http\Controllers\Admin\ThemeSavedSectionController::class, 'destroy'])->whereNumber('id');
                 Route::post('theme/generate', [ThemeController::class, 'generate'])->middleware('throttle:10,1');   // automatic design (draft)
                 Route::get('theme/check', [ThemeController::class, 'check']);
                 Route::get('theme/schedules', [ThemeController::class, 'schedules']);

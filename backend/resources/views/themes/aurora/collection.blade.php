@@ -18,5 +18,5 @@
 
 @section('content')
     {{-- Blocks of the collection page template (theme editor › 分类页); the product grid is always there --}}
-    @include($theme->view('partials.blocks'), ['blocks' => $theme->templateSections('collection')])
+    @include($theme->view('partials.blocks'), ['blocks' => $theme->templateSections('collection', data_get($collection, 'template_suffix'))])
 @endsection

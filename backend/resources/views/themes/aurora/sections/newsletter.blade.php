@@ -15,9 +15,9 @@
             </div>
         @endif
         <div class="newsletter" data-reveal>
-            @if ($s['incentive'] ?? '')<div class="eyebrow nl-incentive">{{ $s['incentive'] }}</div>@endif
-            @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
-            @if ($s['text'])<p class="prose">{{ $s['text'] }}</p>@endif
+            @if ($s['incentive'] ?? '')<div class="eyebrow nl-incentive"{!! $theme->editable('incentive') !!}>{{ $s['incentive'] }}</div>@endif
+            @if ($s['heading'])<h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2>@endif
+            @if ($s['text'])<p class="prose"{!! $theme->editable('text', true) !!}>{{ $s['text'] }}</p>@endif
             @if (session('newsletter_status'))
                 <p class="nl-done" role="status">{{ session('newsletter_status') }}</p>
             @else
@@ -30,7 +30,7 @@
                 </form>
                 @error('email')<p class="nl-error">{{ $message }}</p>@enderror
             @endif
-            @if ($s['disclaimer'] ?? '')<p class="nl-disclaimer">{{ $s['disclaimer'] }}</p>@endif
+            @if ($s['disclaimer'] ?? '')<p class="nl-disclaimer"{!! $theme->editable('disclaimer') !!}>{{ $s['disclaimer'] }}</p>@endif
         </div>
     </div>
 </section>

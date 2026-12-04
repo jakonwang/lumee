@@ -89,6 +89,8 @@ export interface ProductDetail {
   options: ProductOption[]
   variants: Variant[]
   stock_alerts?: number
+  /** The theme's alternate product template ("gift" = templates["product.gift"]); null = the default template */
+  template_suffix?: string | null
 }
 
 /** Stable key for a combination of option values, used to keep edits when options change. */

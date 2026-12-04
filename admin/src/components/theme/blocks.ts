@@ -2,7 +2,7 @@
  * Section / region blocks in the theme editor (contract C1): creating, limits, moving, titles, and which
  * sections of the preview need rendering again after a save. Pure functions, unit-tested.
  */
-import { fieldDefaults, stripHtml, LIVE_SETTING_GROUPS, type Block, type BlockDef, type Section, type ThemeConfig } from '@/api/theme'
+import { fieldDefaults, stripHtml, LIVE_SETTING_GROUPS, type Block, type BlockDef, type Field, type SavedSection, type Section, type StyleKit, type ThemeConfig, type ThemeSchema } from '@/api/theme'
 import { t } from '@/i18n'
 
 /** What can hold blocks: a section type or a header / footer region */
@@ -15,6 +15,28 @@ export interface BlockHost {
 
 export const DEFAULT_MAX_BLOCKS = 12
 const ID_RE = /^[a-z0-9_-]{1,40}$/
+
+/**
+ * The value a new section / block starts with: `new_default` when the field has one (contract K2: only for
+ * sections created from now on), otherwise `default`; a deep copy, null when neither is set
+ */
+export function fieldDefault(field: Pick<Field, 'default' | 'new_default'>): unknown {
+  const v = field.new_default !== undefined ? field.new_default : field.default
+  return v === undefined ? null : JSON.parse(JSON.stringify(v))
+}
+
+/** A new section id `{type}-{6 random}` */
+export function sectionId(type: string): string {
+  return `${type.replace(/[^a-z0-9_-]/g, '').slice(0, 33) || 'section'}-${randomSuffix()}`
+}
+
+/** A section from the store library (K4), ready to insert: deep copy, new section and block ids, enabled */
+export function sectionFromSaved(saved: Pick<SavedSection, 'section'>): Section {
+  const src = JSON.parse(JSON.stringify(saved.section ?? {})) as SavedSection['section']
+  const type = String(src.type ?? '')
+  const blocks = cloneBlocks(Array.isArray(src.blocks) ? src.blocks : []).map((b) => ({ ...b, enabled: b.enabled !== false, settings: b.settings ?? {} }))
+  return { id: sectionId(type), type, enabled: true, settings: src.settings && typeof src.settings === 'object' ? src.settings : {}, blocks: ensureBlockIds(blocks) }
+}
 
 export function hasBlocks(host: BlockHost | null | undefined): boolean {
   return !!host?.blocks && Object.keys(host.blocks).length > 0
@@ -183,4 +205,55 @@ export function changedSectionIds(prev: ThemeConfig | null | undefined, next: Th
   })
   if (ids.size > 3) return 'structure'
   return [...ids]
+}
+
+
+// ── Theme styles and style kits (K6): "group.field" => value, or a list of candidates (the first the theme offers) ──
+
+/** The value a style would set on this field, or undefined when the field doesn't take any of its candidates */
+function styleValue(field: Field, want: string | string[]): unknown {
+  const candidates = Array.isArray(want) ? want : [want]
+  if (field.type === 'select') return candidates.find((v) => !!field.options && v in field.options)
+  return candidates[0]
+}
+
+/** Apply a style's settings that exist in the schema (selects only to one of their options); returns how many were set */
+export function applyStyleSettings(schema: ThemeSchema, config: ThemeConfig, settings: StyleKit['settings']): number {
+  let n = 0
+  for (const [path, want] of Object.entries(settings ?? {})) {
+    const [g, k] = path.split('.')
+    const field = g && k ? schema.settings?.[g]?.fields?.[k] : undefined
+    if (!field) continue
+    const value = styleValue(field, want)
+    if (value === undefined) continue
+    config.settings[g!] ??= {}
+    config.settings[g!]![k!] = value
+    n++
+  }
+  return n
+}
+
+/** Is this style the current look: every setting it can apply equals the current value (and it applies at least one) */
+export function styleIsActive(schema: ThemeSchema | null | undefined, config: ThemeConfig | null | undefined, settings: StyleKit['settings']): boolean {
+  if (!schema || !config) return false
+  let n = 0
+  for (const [path, want] of Object.entries(settings ?? {})) {
+    const [g, k] = path.split('.')
+    const field = g && k ? schema.settings?.[g]?.fields?.[k] : undefined
+    if (!field) continue
+    const value = styleValue(field, want)
+    if (value === undefined) continue
+    n++
+    const current = config.settings?.[g!]?.[k!]
+    if (String(current ?? '').toLowerCase() !== String(value ?? '').toLowerCase()) return false
+  }
+  return n > 0
+}
+
+/** Up to four colours of a style, for its swatch dots ("colors.*" settings) */
+export function styleDots(settings: StyleKit['settings']): string[] {
+  return Object.entries(settings ?? {})
+    .filter(([k, v]) => k.startsWith('colors.') && typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v))
+    .map(([, v]) => v as string)
+    .slice(0, 4)
 }

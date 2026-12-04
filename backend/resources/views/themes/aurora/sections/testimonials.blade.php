@@ -23,7 +23,7 @@
 <section class="section testimonials-section{{ $tmLayout !== 'grid' ? ' tm-'.$tmLayout : '' }}" data-section-id="{{ $section['id'] }}">
     <div class="wrap">
         @if ($s['heading'])
-            <div class="section-head"><h2 class="display">{{ $s['heading'] }}</h2></div>
+            <div class="section-head"><h2 class="display"{!! $theme->editable('heading') !!}>{{ $s['heading'] }}</h2></div>
         @endif
         @if ($tmLayout === 'quote_carousel')
             @if ($quotes->isNotEmpty())
@@ -33,7 +33,7 @@
                             <figure class="tm-slide" data-block-id="{{ $q['id'] }}" role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} / {{ $quotes->count() }}">
                                 @if ($q['rating'] >= 1)<div class="stars" role="img" aria-label="{{ __(':rating out of 5 stars', ['rating' => $q['rating']]) }}">{{ $stars($q['rating']) }}</div>@endif
                                 <blockquote class="display">“{{ $q['quote'] }}”</blockquote>
-                                @if ($q['author'])<figcaption>{{ $q['author'] }}@if ($q['product_title']) · <a href="{{ $q['product_url'] }}">{{ $q['product_title'] }}</a>@endif</figcaption>@endif
+                                @if ($q['author'])<figcaption{!! $q['block'] ? $theme->editable('author') : '' !!}>{{ $q['author'] }}@if ($q['product_title']) · <a href="{{ $q['product_url'] }}">{{ $q['product_title'] }}</a>@endif</figcaption>@endif
                             </figure>
                         @endforeach
                     </div>
@@ -60,7 +60,7 @@
                         @endif
                         <div class="tm-body">
                             @if ($q['rating'] >= 1)<div class="stars" role="img" aria-label="{{ __(':rating out of 5 stars', ['rating' => $q['rating']]) }}">{{ $stars($q['rating']) }}</div>@endif
-                            <blockquote>{{ $q['quote'] }}</blockquote>
+                            <blockquote{!! $q['block'] ? $theme->editable('quote', true) : '' !!}>{{ $q['quote'] }}</blockquote>
                             @if ($q['author'])<figcaption>— {{ $q['author'] }}@if ($q['product_title']) · <a href="{{ $q['product_url'] }}">{{ $q['product_title'] }}</a>@endif</figcaption>@endif
                         </div>
                     </figure>
@@ -71,7 +71,7 @@
             @foreach ($quotes as $q)
                 <figure class="testimonial" data-block-id="{{ $q['id'] }}">
                     <div class="stars" aria-hidden="true">★★★★★</div>
-                    <blockquote>{{ $q['quote'] }}</blockquote>
+                    <blockquote{!! $q['block'] ? $theme->editable('quote', true) : '' !!}>{{ $q['quote'] }}</blockquote>
                     @if ($q['author'])<figcaption>— {{ $q['author'] }}</figcaption>@endif
                 </figure>
             @endforeach

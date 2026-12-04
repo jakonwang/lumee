@@ -826,5 +826,9 @@
     "No results for “:q”": "「:q」の検索結果はありません",
     "See all results for “:q”": "「:q」の検索結果をすべて見る",
     "Close search": "検索を閉じる",
-    "Search suggestions": "検索候補"
+    "Search suggestions": "検索候補",
+    "Play": "再生",
+    "Slide :n of :total": ":total 枚中 :n 枚目",
+    "Scroll left": "左にスクロール",
+    "Scroll right": "右にスクロール"
 }
