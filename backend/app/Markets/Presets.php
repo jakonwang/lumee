@@ -45,14 +45,14 @@ final class Presets
         ],
         'sea' => [
             'name' => '东南亚', 'rounding' => '1', 'duty_mode' => 'included',
-            'payments' => ['card', 'grabpay', 'paynow', 'promptpay', 'paypal'],
+            'payments' => ['card', 'grabpay', 'paynow', 'promptpay', 'momo', 'zalopay', 'paypal'],
             'text' => [
                 'en' => ['Fast shipping · Easy returns · Pay your way', "Fast shipping across the region\nEasy returns\nCard, e-wallet and local bank payments"],
                 'th' => ['จัดส่งรวดเร็ว · คืนสินค้าง่าย · ชำระเงินได้หลายช่องทาง', "จัดส่งรวดเร็วทั่วประเทศ\nคืนสินค้าง่าย\nบัตร พร้อมเพย์ และวอลเล็ต"],
                 'id' => ['Pengiriman cepat · Retur mudah · Bayar sesukamu', "Pengiriman cepat ke seluruh Indonesia\nRetur mudah\nKartu, e-wallet, dan transfer bank"],
                 'vi' => ['Giao hàng nhanh · Đổi trả dễ dàng · Thanh toán linh hoạt', "Giao hàng nhanh toàn quốc\nĐổi trả dễ dàng\nThẻ, ví điện tử và thanh toán khi nhận hàng (COD)"],
             ],
-            'tips' => ['东南亚移动端占绝大多数，9.9、10.10、11.11、12.12 是全年最重要的大促。', '新加坡常用 PayNow，泰国 PromptPay，马来西亚和新加坡 GrabPay；印尼、菲律宾、越南大量使用电子钱包（越南常用 MoMo、ZaloPay）和货到付款。', '印尼盾、越南盾价格建议取整到千（价格尾数选「取整到 1,000」）。'],
+            'tips' => ['东南亚移动端占绝大多数，9.9、10.10、11.11、12.12 是全年最重要的大促。', '新加坡常用 PayNow，泰国 PromptPay，马来西亚和新加坡 GrabPay；越南用 MoMo、ZaloPay（在「收款」里开启，越南盾订单可用）；印尼、菲律宾、越南大量使用电子钱包和货到付款。', '印尼盾、越南盾价格建议取整到千（价格尾数选「取整到 1,000」）。'],
         ],
         'me' => [
             'name' => '中东（阿联酋、沙特等）', 'rounding' => '1', 'duty_mode' => 'included', 'cod' => true,
@@ -97,7 +97,7 @@ final class Presets
 
     public static function forList(): array
     {
-        $names = ['card' => 'Card', 'paypal' => 'PayPal'] + array_map(fn ($m) => $m[0], \App\Payments\PaymentSettings::STRIPE_METHODS);
+        $names = ['card' => 'Card', 'paypal' => 'PayPal', 'momo' => 'MoMo', 'zalopay' => 'ZaloPay'] + array_map(fn ($m) => $m[0], \App\Payments\PaymentSettings::STRIPE_METHODS);
 
         return collect(self::ALL)->map(fn ($p, $k) => ['key' => $k, 'name' => $p['name'], 'rounding' => $p['rounding'],
             'duty_mode' => $p['duty_mode'], 'payments' => array_map(fn ($m) => $names[$m] ?? $m, $p['payments']), 'tips' => $p['tips']])->values()->all();

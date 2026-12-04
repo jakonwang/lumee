@@ -19,6 +19,8 @@ final class PaymentSettings
         'paypal' => ['enabled' => true],
         'airwallex' => ['enabled' => true],
         'razorpay' => ['enabled' => true],
+        'momo' => ['enabled' => true],
+        'zalopay' => ['enabled' => true],
         'manual' => ['enabled' => true, 'label' => 'Bank transfer', 'instructions' => ''],
         'test' => ['enabled' => true],
     ];
@@ -102,6 +104,8 @@ final class PaymentSettings
             'paypal' => ['enabled' => (bool) ($data['paypal']['enabled'] ?? false)],
             'airwallex' => ['enabled' => (bool) ($data['airwallex']['enabled'] ?? false)],
             'razorpay' => ['enabled' => (bool) ($data['razorpay']['enabled'] ?? false)],
+            'momo' => ['enabled' => (bool) ($data['momo']['enabled'] ?? false)],
+            'zalopay' => ['enabled' => (bool) ($data['zalopay']['enabled'] ?? false)],
             'manual' => [
                 'enabled' => (bool) ($data['manual']['enabled'] ?? false),
                 'label' => trim((string) ($data['manual']['label'] ?? '')) ?: self::DEFAULTS['manual']['label'],

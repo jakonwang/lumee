@@ -1668,5 +1668,9 @@
   "收藏的模块已达上限（100 个），请先删除一些。": "You can save up to 100 sections. Delete some first.",
   "这个模块不能收藏：当前主题没有这种模块，或它是页面固定内容。": "This section can't be saved: the theme doesn't have it, or it is a page's fixed content.",
   "请填写名称": "Enter a name",
-  "+ :count more": "+ :count more"
+  "+ :count more": "+ :count more",
+  "找不到这笔订单的 MoMo 付款记录，无法自动退款": "No MoMo payment found for this order, so it can’t be refunded automatically",
+  "MoMo 退款失败：": "MoMo refund failed: ",
+  "找不到这笔订单的 ZaloPay 付款记录，无法自动退款": "No ZaloPay payment found for this order, so it can’t be refunded automatically",
+  "ZaloPay 退款失败：": "ZaloPay refund failed: "
 }

@@ -28,6 +28,8 @@ class PaymentSettingsController extends Controller
             'paypal.enabled' => ['boolean'],
             'airwallex.enabled' => ['boolean'],
             'razorpay.enabled' => ['boolean'],
+            'momo.enabled' => ['boolean'],
+            'zalopay.enabled' => ['boolean'],
             'manual.enabled' => ['boolean'],
             'manual.label' => ['nullable', 'string', 'max:60'],
             'manual.instructions' => ['nullable', 'string', 'max:2000'],
@@ -62,6 +64,8 @@ class PaymentSettingsController extends Controller
                 'paypal' => $configured->has('paypal'),
                 'airwallex' => $configured->has('airwallex'),
                 'razorpay' => $configured->has('razorpay'),
+                'momo' => $configured->has('momo'),
+                'zalopay' => $configured->has('zalopay'),
                 'manual' => true,
                 'test' => $configured->has('test'),
             ],
@@ -69,6 +73,8 @@ class PaymentSettingsController extends Controller
             'paypal_currency_ok' => app(\App\Payments\PayPalGateway::class)->supportsCurrency($current->getOrFail()->currency),
             'currency' => $current->getOrFail()->currency,
             'razorpay_currency_ok' => $current->getOrFail()->currency === 'INR',
+            // MoMo / ZaloPay take dong: a VND store, or a Vietnam market (VND) next to the main store
+            'vnd_ok' => in_array('VND', [$current->getOrFail()->baseCurrency(), ...\App\Models\Market::pluck('currency')->all()], true),
             'stripe_methods' => collect(PaymentSettings::STRIPE_METHODS)->map(fn ($m, $key) => [
                 // Usable when the store currency or any market's currency takes it (OXXO in a Mexico market…)
                 'key' => $key, 'name' => $m[0], 'currencies' => $m[1],

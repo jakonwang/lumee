@@ -37,16 +37,23 @@ const statusTags = {
 const statusTag = computed(() => statusTags[connect.value?.status ?? 'not_connected'])
 const loading = ref(true)
 const saving = ref(false)
-const available = reactive({ stripe: false, paypal: false, airwallex: false, razorpay: false, manual: true, test: false })
+const available = reactive({ stripe: false, paypal: false, airwallex: false, razorpay: false, momo: false, zalopay: false, manual: true, test: false })
 const stripeMethods = ref<{ key: string; name: string; currencies: string[]; supported: boolean }[]>([])
 const paypalCurrencyOk = ref(true)
 const razorpayCurrencyOk = ref(true)
+const vndOk = ref(true)
+const vnGateways = computed(() => [
+  { key: 'momo' as const, name: 'MoMo', note: t('越南最常用的电子钱包：跳转到 MoMo 页面扫码或在 App 里付款。只用于越南盾（VND）订单（越南盾店铺或越南市场）。退款原路退回。') },
+  { key: 'zalopay' as const, name: 'ZaloPay', note: t('越南买家可用 ZaloPay 钱包、银行卡或银行 App 付款。只用于越南盾（VND）订单（越南盾店铺或越南市场）。退款原路退回。') },
+])
 const currency = ref('')
 const form = reactive({
   stripe: { enabled: true, methods: [] as string[] },
   paypal: { enabled: true },
   airwallex: { enabled: true },
   razorpay: { enabled: true },
+  momo: { enabled: true },
+  zalopay: { enabled: true },
   manual: { enabled: true, label: 'Bank transfer', instructions: '' },
   test: { enabled: true },
 })
@@ -56,6 +63,7 @@ interface Payload {
   available: typeof available
   paypal_currency_ok: boolean
   razorpay_currency_ok?: boolean
+  vnd_ok?: boolean
   stripe_methods: { key: string; name: string; currencies: string[]; supported: boolean }[]
   currency: string
   stripe_connect: Connect
@@ -69,6 +77,9 @@ function apply(data: Payload) {
   form.airwallex.enabled = data.settings.airwallex.enabled
   form.razorpay.enabled = data.settings.razorpay?.enabled ?? true
   razorpayCurrencyOk.value = data.razorpay_currency_ok ?? false
+  form.momo.enabled = data.settings.momo?.enabled ?? true
+  form.zalopay.enabled = data.settings.zalopay?.enabled ?? true
+  vndOk.value = data.vnd_ok ?? false
   stripeMethods.value = data.stripe_methods
   paypalCurrencyOk.value = data.paypal_currency_ok
   currency.value = data.currency
@@ -283,6 +294,22 @@ onMounted(async () => {
         </NAlert>
         <NAlert v-else-if="form.razorpay.enabled && !razorpayCurrencyOk" type="warning" :bordered="false" style="margin-top: 12px">
           {{ t('Razorpay 只支持卢比（INR），店铺货币是 {0}，结账页不会显示 Razorpay。', [currency]) }}
+        </NAlert>
+      </NCard>
+
+      <NCard v-for="g in vnGateways" :key="g.key" size="small">
+        <div class="gw">
+          <div>
+            <div class="gw-name">{{ g.name }} <NTag size="tiny" :bordered="false">{{ t('越南') }}</NTag></div>
+            <div class="muted">{{ g.note }}</div>
+          </div>
+          <NSwitch v-model:value="form[g.key].enabled" :disabled="!available[g.key]" />
+        </div>
+        <NAlert v-if="!available[g.key]" type="info" :bordered="false" style="margin-top: 12px">
+          <PlatformKeysMissing :provider="g.name" />
+        </NAlert>
+        <NAlert v-else-if="form[g.key].enabled && !vndOk" type="warning" :bordered="false" style="margin-top: 12px">
+          {{ t('{0} 只收越南盾（VND）。店铺货币是 {1}，也没有越南盾的市场，结账页不会显示它。', [g.name, currency]) }}
         </NAlert>
       </NCard>
 

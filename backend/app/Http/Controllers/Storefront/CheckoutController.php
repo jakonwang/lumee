@@ -18,7 +18,9 @@ use App\Payments\CashOnDeliveryGateway;
 use App\Payments\GatewayRegistry;
 use App\Payments\PaymentSettings;
 use App\Payments\PayPalGateway;
+use App\Payments\MomoGateway;
 use App\Payments\RazorpayGateway;
+use App\Payments\ZaloPayGateway;
 use App\Pricing\PriceLists;
 use App\Returns\Returns;
 use App\Risk\RiskAnalyzer;
@@ -335,6 +337,46 @@ class CheckoutController extends Controller
             && $request->query('razorpay_payment_link_id') === $order->payment_reference) {
             try {
                 $paid = $razorpay->confirm($order);
+            } catch (RuntimeException) {
+                $paid = false;
+            }
+        }
+
+        return $paid
+            ? redirect("/orders/{$order->token}?paid=1")
+            : redirect("/orders/{$order->token}")->with('error', __('We could not confirm your payment yet. If you were charged, this page will update shortly.'));
+    }
+
+    /** Back from MoMo: the signed result (or, without one, MoMo's answer when asked) decides. */
+    public function momoReturn(Request $request, MomoGateway $momo): RedirectResponse
+    {
+        $token = (string) $request->query('order');
+        $order = Str::isUuid($token) ? Order::where('token', $token)->first() : null;
+        abort_unless($order, 404);
+        $paid = false;
+        try {
+            $paid = MomoGateway::validResult($request->query())
+                ? $momo->applyResult($order, $request->query())
+                : ($order->payment_gateway === 'momo' && $momo->confirm($order));
+        } catch (RuntimeException) {
+            $paid = false;
+        }
+
+        return $paid
+            ? redirect("/orders/{$order->token}?paid=1")
+            : redirect("/orders/{$order->token}")->with('error', __('We could not confirm your payment yet. If you were charged, this page will update shortly.'));
+    }
+
+    /** Back from ZaloPay: a valid checksum says the buyer finished; ZaloPay's own answer marks the order paid. */
+    public function zalopayReturn(Request $request, ZaloPayGateway $zalopay): RedirectResponse
+    {
+        $token = (string) $request->query('order');
+        $order = Str::isUuid($token) ? Order::where('token', $token)->first() : null;
+        abort_unless($order, 404);
+        $paid = false;
+        if ($order->payment_gateway === 'zalopay' && (! $request->has('checksum') || ZaloPayGateway::validRedirect($request->query()))) {
+            try {
+                $paid = $zalopay->confirm($order);
             } catch (RuntimeException) {
                 $paid = false;
             }

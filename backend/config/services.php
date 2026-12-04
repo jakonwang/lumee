@@ -60,6 +60,22 @@ return [
         'key_secret' => env('RAZORPAY_KEY_SECRET'),
     ],
 
+    // MoMo e-wallet, Vietnam (https://business.momo.vn → Integration info). VND orders. env: test | live
+    'momo' => [
+        'partner_code' => env('MOMO_PARTNER_CODE'),
+        'access_key' => env('MOMO_ACCESS_KEY'),
+        'secret_key' => env('MOMO_SECRET_KEY'),
+        'env' => env('MOMO_ENV', 'test'),
+    ],
+
+    // ZaloPay, Vietnam (https://merchant.zalopay.vn → app_id, key1, key2). VND orders. env: sandbox | live
+    'zalopay' => [
+        'app_id' => env('ZALOPAY_APP_ID'),
+        'key1' => env('ZALOPAY_KEY1'),
+        'key2' => env('ZALOPAY_KEY2'),
+        'env' => env('ZALOPAY_ENV', 'sandbox'),
+    ],
+
     // Package tracking (https://api.17track.net — API key from the 17TRACK dashboard).
     // Webhook URL to set there: https://<platform host>/webhooks/17track
     'seventeen_track' => [

@@ -25,7 +25,7 @@ class PlatformSettingsController extends Controller
                 'key' => $gkey,
                 'label' => $group['label'],
                 'webhook_url' => $group['webhook'] ? $base.$group['webhook'] : null,
-                'ready' => in_array($gkey, ['stripe', 'paypal', 'airwallex', 'razorpay'], true) ? $configured->has($gkey) : null,
+                'ready' => in_array($gkey, ['stripe', 'paypal', 'airwallex', 'razorpay', 'momo', 'zalopay'], true) ? $configured->has($gkey) : null,
                 'fields' => collect($group['fields'])->map(function ($field, $key) {
                     $value = config($key);
                     $secret = $field['type'] === 'secret';

@@ -831,5 +831,9 @@
     "Slide :n of :total": ":total 枚中 :n 枚目",
     "Scroll left": "左にスクロール",
     "Scroll right": "右にスクロール",
-    "+ :count more": "+ 他 :count 件"
+    "+ :count more": "+ 他 :count 件",
+    "MoMo e-wallet": "MoMo ウォレット",
+    "ZaloPay (wallet, cards & bank apps)": "ZaloPay（ウォレット・カード・銀行アプリ）",
+    "MoMo only accepts payments in Vietnamese dong. Please choose another payment method.": "MoMo はベトナムドンでのお支払いのみ対応しています。別のお支払い方法をお選びください。",
+    "ZaloPay only accepts payments in Vietnamese dong. Please choose another payment method.": "ZaloPay はベトナムドンでのお支払いのみ対応しています。別のお支払い方法をお選びください。"
 }

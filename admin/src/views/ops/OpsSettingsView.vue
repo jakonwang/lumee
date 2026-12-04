@@ -23,13 +23,15 @@ const saving = ref<string | null>(null)
 const draft = reactive<Record<string, string | boolean | null>>({})
 
 const titles: Record<string, string> = {
-  stripe: t('Stripe（信用卡 / 借记卡）'), paypal: 'PayPal', airwallex: t('Airwallex 空中云汇'), razorpay: t('Razorpay（印度）'), services: t('其他服务'),
+  stripe: t('Stripe（信用卡 / 借记卡）'), paypal: 'PayPal', airwallex: t('Airwallex 空中云汇'), razorpay: t('Razorpay（印度）'), momo: t('MoMo（越南）'), zalopay: t('ZaloPay（越南）'), services: t('其他服务'),
 }
 const notes: Record<string, string> = {
   stripe: t('在 Stripe 后台 → 开发者 → API 密钥 获取 Secret key；在 Webhooks 中添加下面的地址，再把签名密钥填进来。'),
   paypal: t('在 developer.paypal.com → Apps & Credentials 创建应用获取 Client ID 和 Secret；在应用的 Webhooks 中添加下面的地址，填入 Webhook ID。'),
   airwallex: t('在 Airwallex 后台 → 设置 → 开发者 → API 密钥 获取；在 Webhooks 中添加下面的地址，再把密钥填进来。'),
   razorpay: t('在 Razorpay 后台 → Account & Settings → API Keys 获取。仅适用于以印度卢比（INR）结算的店铺。'),
+  momo: t('在 MoMo 商户后台 business.momo.vn → 集成信息 获取 Partner code、Access key、Secret key。付款结果会回调到各店铺自己的 /webhooks/momo，无需另外配置。仅适用于越南盾（VND）订单。'),
+  zalopay: t('在 ZaloPay 商户后台 merchant.zalopay.vn 获取 App ID、Key1、Key2。付款结果会回调到各店铺自己的 /webhooks/zalopay，无需另外配置。仅适用于越南盾（VND）订单。'),
   services: t('物流追踪、AI、选品雷达、获客雷达、Google 登录使用的平台级密钥。店铺自己填写的密钥优先。'),
 }
 

@@ -844,5 +844,9 @@
     "Slide :n of :total": "Slide :n de :total",
     "Scroll left": "Rolar para a esquerda",
     "Scroll right": "Rolar para a direita",
-    "+ :count more": "+ mais :count"
+    "+ :count more": "+ mais :count",
+    "MoMo e-wallet": "Carteira MoMo",
+    "ZaloPay (wallet, cards & bank apps)": "ZaloPay (carteira, cartões e apps de banco)",
+    "MoMo only accepts payments in Vietnamese dong. Please choose another payment method.": "O MoMo só aceita pagamentos em dong vietnamita. Escolha outra forma de pagamento.",
+    "ZaloPay only accepts payments in Vietnamese dong. Please choose another payment method.": "O ZaloPay só aceita pagamentos em dong vietnamita. Escolha outra forma de pagamento."
 }

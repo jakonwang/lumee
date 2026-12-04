@@ -4382,5 +4382,13 @@
   "收藏后可以在「添加模块 › 已收藏」里插入到其他页面，文字、图片和子内容都会保留。": "Saved sections can be inserted on other pages from Add section › Saved, with their text, images and blocks.",
   "收藏名称": "Name",
   "收藏": "Save",
-  "已收藏「{0}」": "Saved “{0}”"
+  "已收藏「{0}」": "Saved “{0}”",
+  "越南": "Vietnam",
+  "越南最常用的电子钱包：跳转到 MoMo 页面扫码或在 App 里付款。只用于越南盾（VND）订单（越南盾店铺或越南市场）。退款原路退回。": "Vietnam’s most-used e-wallet: buyers scan a QR code on MoMo’s page or pay in the app. VND orders only (a VND store or a Vietnam market). Refunds go back to the original payment method.",
+  "越南买家可用 ZaloPay 钱包、银行卡或银行 App 付款。只用于越南盾（VND）订单（越南盾店铺或越南市场）。退款原路退回。": "Buyers in Vietnam pay with the ZaloPay wallet, cards or their bank app. VND orders only (a VND store or a Vietnam market). Refunds go back to the original payment method.",
+  "{0} 只收越南盾（VND）。店铺货币是 {1}，也没有越南盾的市场，结账页不会显示它。": "{0} only takes VND. Your store currency is {1} and no market sells in VND, so it won’t show at checkout.",
+  "MoMo（越南）": "MoMo (Vietnam)",
+  "ZaloPay（越南）": "ZaloPay (Vietnam)",
+  "在 MoMo 商户后台 business.momo.vn → 集成信息 获取 Partner code、Access key、Secret key。付款结果会回调到各店铺自己的 /webhooks/momo，无需另外配置。仅适用于越南盾（VND）订单。": "Get the Partner code, Access key and Secret key in the MoMo merchant portal (business.momo.vn → Integration info). Payment results are sent to each shop’s own /webhooks/momo, so there is nothing else to set up. VND orders only.",
+  "在 ZaloPay 商户后台 merchant.zalopay.vn 获取 App ID、Key1、Key2。付款结果会回调到各店铺自己的 /webhooks/zalopay，无需另外配置。仅适用于越南盾（VND）订单。": "Get the App ID, Key1 and Key2 in the ZaloPay merchant portal (merchant.zalopay.vn). Payment results are sent to each shop’s own /webhooks/zalopay, so there is nothing else to set up. VND orders only."
 }

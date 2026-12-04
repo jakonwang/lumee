@@ -25,7 +25,7 @@ class ExpireUnpaidOrders extends Command
 
     protected $description = 'Cancel online-payment orders that were never paid, releasing their stock';
 
-    public const ONLINE = ['stripe', 'paypal', 'airwallex', 'razorpay'];
+    public const ONLINE = ['stripe', 'paypal', 'airwallex', 'razorpay', 'momo', 'zalopay'];
 
     public const HOURS = 24;
 

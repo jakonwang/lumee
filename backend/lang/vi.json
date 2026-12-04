@@ -844,5 +844,9 @@
     "Slide :n of :total": "Slide :n / :total",
     "Scroll left": "Cuộn sang trái",
     "Scroll right": "Cuộn sang phải",
-    "+ :count more": "+ :count mục khác"
+    "+ :count more": "+ :count mục khác",
+    "MoMo e-wallet": "Ví MoMo",
+    "ZaloPay (wallet, cards & bank apps)": "ZaloPay (ví, thẻ & ứng dụng ngân hàng)",
+    "MoMo only accepts payments in Vietnamese dong. Please choose another payment method.": "MoMo chỉ nhận thanh toán bằng đồng Việt Nam. Vui lòng chọn phương thức thanh toán khác.",
+    "ZaloPay only accepts payments in Vietnamese dong. Please choose another payment method.": "ZaloPay chỉ nhận thanh toán bằng đồng Việt Nam. Vui lòng chọn phương thức thanh toán khác."
 }

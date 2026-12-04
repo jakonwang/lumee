@@ -9,9 +9,9 @@ class GatewayRegistry
     /** @var array<string, PaymentGateway> */
     private array $gateways;
 
-    public function __construct(StripeGateway $stripe, PayPalGateway $paypal, AirwallexGateway $airwallex, RazorpayGateway $razorpay, ManualGateway $manual, TestGateway $test, TermsGateway $terms, CashOnDeliveryGateway $cod)
+    public function __construct(StripeGateway $stripe, PayPalGateway $paypal, AirwallexGateway $airwallex, RazorpayGateway $razorpay, MomoGateway $momo, ZaloPayGateway $zalopay, ManualGateway $manual, TestGateway $test, TermsGateway $terms, CashOnDeliveryGateway $cod)
     {
-        foreach ([$stripe, $paypal, $airwallex, $razorpay, $test, $manual, $terms, $cod] as $g) {
+        foreach ([$stripe, $paypal, $airwallex, $razorpay, $momo, $zalopay, $test, $manual, $terms, $cod] as $g) {
             $this->gateways[$g->key()] = $g;
         }
     }
@@ -43,11 +43,11 @@ class GatewayRegistry
             ->when(CashOnDeliveryGateway::settings() !== null, fn ($c) => $c->put('cod', $this->gateways['cod']));
     }
 
-    /** Store-specific limits: PayPal currencies; with Stripe Connect, a store needs a ready account. */
+    /** Store-specific limits: PayPal / Razorpay / MoMo / ZaloPay currencies; with Stripe Connect, a store needs a ready account. */
     public function usableBy(PaymentGateway $g, \App\Models\Store $store): bool
     {
-        if ($g instanceof PayPalGateway || $g instanceof RazorpayGateway) {
-            return $g->supportsCurrency($store->currency);
+        if ($g instanceof PayPalGateway || $g instanceof RazorpayGateway || $g instanceof MomoGateway || $g instanceof ZaloPayGateway) {
+            return $g->supportsCurrency($store->currency);   // the market's currency inside a market (Vietnam: VND)
         }
         if ($g instanceof StripeGateway && app(StripeConnect::class)->enabled()) {
             return app(StripeConnect::class)->ready($store);

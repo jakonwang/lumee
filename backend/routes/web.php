@@ -64,6 +64,8 @@ $storefront = function () {
         Route::get('/checkout/airwallex/return', [CheckoutController::class, 'airwallexReturn'])->middleware('throttle:checkout');
         Route::get('/checkout/airwallex/{token}', [CheckoutController::class, 'airwallexHandoff'])->whereUuid('token');
         Route::get('/checkout/razorpay/return', [CheckoutController::class, 'razorpayReturn'])->middleware('throttle:checkout');
+        Route::get('/checkout/momo/return', [CheckoutController::class, 'momoReturn'])->middleware('throttle:checkout');
+        Route::get('/checkout/zalopay/return', [CheckoutController::class, 'zalopayReturn'])->middleware('throttle:checkout');
         Route::get('/checkout/paypal/return', [CheckoutController::class, 'paypalReturn'])->middleware('throttle:checkout');
         Route::get('/subscriptions/{token}', [\App\Http\Controllers\Storefront\SubscriptionController::class, 'show'])->whereUuid('token');
         Route::post('/subscriptions/{token}', [\App\Http\Controllers\Storefront\SubscriptionController::class, 'update'])->whereUuid('token')->middleware('throttle:20,1');
@@ -181,6 +183,9 @@ Route::get('/auth/google/callback', [\App\Http\Controllers\Storefront\GoogleLogi
 // Payment provider webhooks (no CSRF, no store context — see controller)
 Route::post('/webhooks/stripe', StripeWebhookController::class);
 Route::post('/webhooks/airwallex', \App\Http\Controllers\Webhooks\AirwallexWebhookController::class)->middleware('throttle:120,1');
+// MoMo / ZaloPay call back on the shop's own host (the URL goes with each payment)
+Route::post('/webhooks/momo', \App\Http\Controllers\Webhooks\MomoWebhookController::class)->middleware('throttle:120,1');
+Route::post('/webhooks/zalopay', \App\Http\Controllers\Webhooks\ZaloPayWebhookController::class)->middleware('throttle:120,1');
 Route::post('/webhooks/17track', \App\Http\Controllers\Webhooks\TrackingWebhookController::class)->middleware('throttle:600,1');
 
 // Caddy on-demand TLS: may this host get a certificate? (see docs/https.md)

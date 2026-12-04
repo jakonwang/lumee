@@ -42,6 +42,19 @@ class PlatformSettings
             'services.razorpay.key_id' => ['label' => 'Key ID', 'type' => 'text', 'env' => 'RAZORPAY_KEY_ID'],
             'services.razorpay.key_secret' => ['label' => 'Key secret', 'type' => 'secret', 'env' => 'RAZORPAY_KEY_SECRET'],
         ]],
+        // Payment results come back to each shop's own /webhooks/momo and /webhooks/zalopay (sent with every payment)
+        'momo' => ['label' => 'MoMo', 'webhook' => null, 'fields' => [
+            'services.momo.partner_code' => ['label' => 'Partner code', 'type' => 'text', 'env' => 'MOMO_PARTNER_CODE'],
+            'services.momo.access_key' => ['label' => 'Access key', 'type' => 'text', 'env' => 'MOMO_ACCESS_KEY'],
+            'services.momo.secret_key' => ['label' => 'Secret key', 'type' => 'secret', 'env' => 'MOMO_SECRET_KEY'],
+            'services.momo.env' => ['label' => 'Environment', 'type' => 'select', 'env' => 'MOMO_ENV', 'options' => ['test', 'live']],
+        ]],
+        'zalopay' => ['label' => 'ZaloPay', 'webhook' => null, 'fields' => [
+            'services.zalopay.app_id' => ['label' => 'App ID', 'type' => 'text', 'env' => 'ZALOPAY_APP_ID'],
+            'services.zalopay.key1' => ['label' => 'Key1', 'type' => 'secret', 'env' => 'ZALOPAY_KEY1'],
+            'services.zalopay.key2' => ['label' => 'Key2', 'type' => 'secret', 'env' => 'ZALOPAY_KEY2'],
+            'services.zalopay.env' => ['label' => 'Environment', 'type' => 'select', 'env' => 'ZALOPAY_ENV', 'options' => ['sandbox', 'live']],
+        ]],
         'services' => ['label' => 'Other services', 'webhook' => null, 'fields' => [
             'services.seventeen_track.key' => ['label' => '17TRACK API key', 'type' => 'secret', 'env' => 'SEVENTEEN_TRACK_KEY'],
             'services.anthropic.key' => ['label' => 'Anthropic API key', 'type' => 'secret', 'env' => 'ANTHROPIC_API_KEY'],
