@@ -34,7 +34,7 @@
 @endpush
 @push('scripts')
 <script>
-document.querySelectorAll('.ptabs').forEach(function (box) {
+lumeeSection('.ptabs', function (box) {   // root-scoped: runs again when the editor re-renders the block
     var tabs = box.querySelectorAll('[role="tab"]');
     tabs.forEach(function (t) {
         t.addEventListener('click', function () {

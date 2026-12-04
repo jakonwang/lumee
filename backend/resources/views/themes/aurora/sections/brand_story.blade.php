@@ -13,7 +13,7 @@
         @if ($pos !== 'full' && $media)
             <div class="bstory-media">
                 @if ($img)
-                    <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" loading="lazy">
+                    <img {{ \App\Media\Img::attrs($img, 'half') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif loading="lazy">
                 @else
                     <div class="bstory-ph"><img src="{{ $theme->placeholderUrl() }}" alt=""></div>
                 @endif

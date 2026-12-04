@@ -1,15 +1,30 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listCollections } from '@/api/collections'
 import { listProductLines, lineOptions as toLineOptions } from '@/api/productLines'
 import { NInput, NSelect, NSlider, NInputNumber, NSwitch, NColorPicker, NButton, NSpin, NDatePicker, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import type { Field, SchemeColors } from '@/api/theme'
+import { updateMedia, type Field, type MediaItem, type SchemeColors } from '@/api/theme'
+import LinkPicker from './LinkPicker.vue'
+import RichTextInput from './RichTextInput.vue'
+import CssInput from './CssInput.vue'
+import MediaLibraryModal from './MediaLibraryModal.vue'
+import FocalPointEditor from './FocalPointEditor.vue'
+import { t } from '@/i18n'
 
-const props = defineProps<{ field: Field; mediaUrls: Record<number, string>; schemes?: Record<string, SchemeColors> }>()
-const value = defineModel<unknown>({ required: true })
-const emit = defineEmits<{ uploaded: [id: number, url: string] }>()
+const props = defineProps<{
+  field: Field
+  mediaUrls: Record<number, string>
+  schemes?: Record<string, SchemeColors>
+  /** Theme editor: pictures come from the media library and have alt text and a focal point */
+  library?: boolean
+  mediaItems?: Record<number, MediaItem>
+}>()
+/** header / paragraph fields have no value */
+const value = defineModel<unknown>()
+const emit = defineEmits<{ uploaded: [id: number, url: string]; media: [item: MediaItem] }>()
 const message = useMessage()
+const display = computed(() => props.field.type === 'header' || props.field.type === 'paragraph')
 
 // "collection" fields pick one of the store's collections
 const collectionOptions = ref<{ value: number; label: string }[]>([])
@@ -80,7 +95,45 @@ const schemeOptions = computed(() => selectOptions.value.map((o) => ({ ...o, col
 const str = computed({ get: () => (value.value as string) ?? '', set: (v: string) => { value.value = v } })
 const num = computed({ get: () => Number(value.value ?? props.field.min ?? 0), set: (v: number | null) => { value.value = v ?? props.field.min } })
 const bool = computed({ get: () => Boolean(value.value), set: (v: boolean) => { value.value = v } })
-const imageUrl = computed(() => (typeof value.value === 'number' ? props.mediaUrls[value.value] : undefined))
+const imageUrl = computed(() => (typeof value.value === 'number' ? props.mediaItems?.[value.value]?.url ?? props.mediaUrls[value.value] : undefined))
+const imageItem = computed<MediaItem | null>(() => {
+  if (typeof value.value !== 'number') return null
+  return props.mediaItems?.[value.value] ?? (imageUrl.value ? { id: value.value, url: imageUrl.value } : null)
+})
+
+// Media library, alt text (saved on the picture, debounced) and focal point
+const libraryOpen = ref(false)
+const focalOpen = ref(false)
+function picked(item: MediaItem) {
+  emit('media', item)
+  emit('uploaded', item.id, item.url)
+  value.value = item.id
+}
+const alt = ref('')
+watch(imageItem, (m) => { alt.value = m?.alt ?? '' }, { immediate: true })
+let altTimer: ReturnType<typeof setTimeout> | undefined
+function onAlt(v: string) {
+  alt.value = v
+  clearTimeout(altTimer)
+  const item = imageItem.value
+  if (!item) return
+  altTimer = setTimeout(async () => {
+    try {
+      const saved = await updateMedia(item.id, { alt: v.slice(0, 255) })
+      emit('media', { ...item, ...saved })
+    } catch (e) {
+      message.error(errorMessage(e))
+    }
+  }, 600)
+}
+onBeforeUnmount(() => clearTimeout(altTimer))
+const focalLabel = computed(() => {
+  const m = imageItem.value
+  if (!m) return ''
+  const x = m.focal_x ?? 50
+  const y = m.focal_y ?? 50
+  return x === 50 && y === 50 && m.focal_mobile_x == null ? t('居中') : `${x}% ${y}%`
+})
 
 const input = ref<HTMLInputElement>()
 const uploading = ref(false)
@@ -94,6 +147,7 @@ async function onFile(e: Event) {
     body.append('file', file)
     const { data } = await http.post('/uploads/media', body)
     emit('uploaded', data.data.id, data.data.url)
+    emit('media', data.data as MediaItem)
     value.value = data.data.id
   } catch (err) {
     message.error(errorMessage(err))
@@ -104,14 +158,28 @@ async function onFile(e: Event) {
 </script>
 
 <template>
-  <div class="field">
+  <div v-if="display" class="field display">
+    <h4 v-if="field.type === 'header'" class="f-header">{{ field.label }}</h4>
+    <p v-else class="f-paragraph">{{ field.label }}</p>
+  </div>
+  <div v-else class="field">
     <label class="label">{{ field.label }}</label>
 
     <NInput v-if="field.type === 'text'" v-model:value="str" :maxlength="field.max" />
 
     <NInput v-else-if="field.type === 'textarea'" v-model:value="str" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" :maxlength="field.max" show-count />
 
-    <NInput v-else-if="field.type === 'url'" v-model:value="str" :placeholder="t('/products/xxx、#shop 或 https://…')" />
+    <LinkPicker v-else-if="field.type === 'url'" v-model="str" />
+
+    <RichTextInput v-else-if="field.type === 'richtext'" v-model="str" :max="field.max" :label="field.label" />
+
+    <div v-else-if="field.type === 'html'" class="html">
+      <NInput v-model:value="str" type="textarea" class="mono" :autosize="{ minRows: 5, maxRows: 16 }" :maxlength="field.max" show-count
+        :input-props="{ spellcheck: false, autocapitalize: 'off' }" />
+      <p class="hint-empty">{{ t('保存时会自动去掉不安全的代码') }}</p>
+    </div>
+
+    <CssInput v-else-if="field.type === 'css'" v-model="str" :max="field.max" :label="field.label" :scope="field.group === 'advanced' ? 'section' : 'theme'" />
 
     <NColorPicker v-else-if="field.type === 'color'" v-model:value="str" :modes="['hex']" :show-alpha="false"
       :swatches="['#0E8A5F', '#14A06E', '#B08A78', '#8A6655', '#C9B4E8', '#F2B5BC', '#9FD8E0', '#F2E19B', '#FDFBF9', '#3E3330', '#1F2933', '#FFFFFF']" />
@@ -151,6 +219,25 @@ async function onFile(e: Event) {
 
     <NSwitch v-else-if="field.type === 'checkbox'" v-model:value="bool" />
 
+    <div v-else-if="field.type === 'image' && library" class="image">
+      <div v-if="imageUrl" class="preview"><img :src="imageUrl" :alt="alt" /></div>
+      <div class="image-actions">
+        <NButton size="small" @click="libraryOpen = true">{{ t('选择图片') }}</NButton>
+        <NButton size="small" :disabled="uploading" @click="input?.click()">
+          <template v-if="uploading" #icon><NSpin :size="14" /></template>
+          {{ t('上传') }}
+        </NButton>
+        <NButton v-if="imageUrl" size="small" quaternary type="error" @click="value = null">{{ t('移除') }}</NButton>
+      </div>
+      <template v-if="imageItem">
+        <NInput :value="alt" size="small" class="alt" :maxlength="255" :placeholder="t('图片描述（alt，帮助搜索引擎和读屏软件）')" :aria-label="t('图片描述')" @update:value="onAlt" />
+        <button type="button" class="focal" @click="focalOpen = true">{{ t('设置焦点') }}<span>{{ focalLabel }}</span></button>
+      </template>
+      <input ref="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="onFile" />
+      <MediaLibraryModal v-model:show="libraryOpen" :selected="typeof value === 'number' ? value : null" @pick="picked" />
+      <FocalPointEditor v-model:show="focalOpen" :item="imageItem" @saved="(m) => emit('media', m)" />
+    </div>
+
     <div v-else-if="field.type === 'image'" class="image">
       <div v-if="imageUrl" class="preview"><img :src="imageUrl" alt="" /></div>
       <div class="image-actions">
@@ -175,7 +262,15 @@ async function onFile(e: Event) {
   background: repeating-conic-gradient(#f3eeea 0% 25%, #fff 0% 50%) 50% / 16px 16px;
 }
 .image .preview img { display: block; width: 100%; max-height: 160px; object-fit: contain; }
-.image-actions { display: flex; gap: 6px; }
+.image-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.alt { margin-top: 8px; }
+.focal { display: flex; justify-content: space-between; width: 100%; margin-top: 6px; padding: 5px 8px; border: 1px dashed var(--border); border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink); }
+.focal:hover { border-color: var(--brand-500, #12A06B); color: var(--brand-700); }
+.focal span { color: var(--ink-muted); }
+.mono :deep(textarea) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.field.display { margin-bottom: 12px; }
+.f-header { margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink); }
+.f-paragraph { margin: 0; font-size: 12px; line-height: 1.55; color: var(--ink-muted); }
 .schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
 .scheme { display: grid; gap: 4px; justify-items: center; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
 .scheme:hover { background: var(--brand-50); }

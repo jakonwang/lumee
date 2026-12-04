@@ -96,6 +96,25 @@ class ThemePreviewCssTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html);
     }
 
+    public function test_returns_the_cleaned_theme_custom_css(): void
+    {
+        $settings = $this->settings($this->a);
+        $this->assertSame('', $settings['custom']['css']);
+        $this->assertSame('', $this->as($this->a)->postJson('/api/admin/theme/preview-css', ['settings' => $settings])->assertOk()->json('custom_css'));
+
+        $settings['custom']['css'] = ".hero { color: #123456 } </style><script>alert(1)</script> @import url(https://evil.example/x.css); .x { background: url(javascript:alert(1)); width: expression(alert(1)) } .y { color: red";
+        $css = $this->as($this->a)->postJson('/api/admin/theme/preview-css', ['settings' => $settings])->assertOk()->json('custom_css');
+
+        $this->assertStringContainsString('.hero { color: #123456 }', $css);
+        $this->assertStringNotContainsString('<', $css);
+        $this->assertStringNotContainsString('@import', $css);
+        $this->assertStringNotContainsString('javascript', $css);
+        $this->assertStringNotContainsString('expression(', $css);
+        $this->assertStringNotContainsString('.y', $css);   // an unfinished rule is left out
+        // Nothing was saved
+        $this->assertSame('', $this->settings($this->a)['custom']['css']);
+    }
+
     public function test_requires_login_settings_and_own_theme(): void
     {
         $this->postJson('/api/admin/theme/preview-css', ['settings' => []])->assertUnauthorized();

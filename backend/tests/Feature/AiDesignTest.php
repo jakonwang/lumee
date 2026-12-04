@@ -84,10 +84,15 @@ class AiDesignTest extends TestCase
             'reply' => '做好了母亲节首页。', 'summary' => ['首屏改成母亲节'], 'kit' => 'latam_promo',
             'settings' => [['path' => 'colors.accent', 'value' => '#F7B6C2'], ['path' => 'header.logo', 'value' => '5']],
             'sections' => [
-                ['id' => '', 'type' => 'slideshow', 'enabled' => true, 'settings' => $this->pairs(['slide1_heading' => 'Regalos para mamá', 'slide1_text' => 'Collares que dicen te quiero.', 'slide1_link' => '/collections/necklaces', 'slide1_image' => '12345'])],
+                ['id' => '', 'type' => 'slideshow', 'enabled' => true, 'settings' => [], 'blocks' => [
+                    ['type' => 'slide', 'settings' => $this->pairs(['heading' => 'Regalos para mamá', 'text' => 'Collares que dicen te quiero.', 'link' => '/collections/necklaces', 'image' => '12345'])],
+                ]],
                 ['id' => '', 'type' => 'featured_products', 'enabled' => true, 'settings' => $this->pairs(['heading' => 'Collares favoritos', 'collection' => $col])],
                 ['id' => '', 'type' => 'coupon_bar', 'enabled' => true, 'settings' => $this->pairs(['code1' => 'MAMA10', 'code2' => 'INVENTED'])],
-                ['id' => '', 'type' => 'hotspots', 'enabled' => true, 'settings' => $this->pairs(['point1_product' => $necklace, 'point2_product' => 999999])],
+                ['id' => '', 'type' => 'hotspots', 'enabled' => true, 'settings' => [], 'blocks' => [
+                    ['type' => 'point', 'settings' => $this->pairs(['product' => $necklace, 'x' => '40'])],
+                    ['type' => 'point', 'settings' => $this->pairs(['product' => 999999])],
+                ]],
                 ['id' => '', 'type' => 'main_product', 'enabled' => true, 'settings' => []],   // not a home-page block → dropped
             ],
         ];
@@ -116,10 +121,12 @@ class AiDesignTest extends TestCase
         $this->assertTrue($d['market']['own_sections']);
         $home = collect($d['config']['sections']);
         $this->assertSame(['slideshow', 'featured_products', 'coupon_bar', 'hotspots'], $home->pluck('type')->all());
-        $this->assertNull($home[0]['settings']['slide1_image']);                 // the AI can't set images
-        $this->assertSame('/collections/necklaces', $home[0]['settings']['slide1_link']);
+        $this->assertCount(1, $home[0]['blocks']);
+        $this->assertNull($home[0]['blocks'][0]['settings']['image']);                 // the AI can't set images
+        $this->assertSame('/collections/necklaces', $home[0]['blocks'][0]['settings']['link']);
         $this->assertSame(['MAMA10', ''], [$home[2]['settings']['code1'], $home[2]['settings']['code2']]);   // only real codes
-        $this->assertSame([$necklace, null], [$home[3]['settings']['point1_product'], $home[3]['settings']['point2_product']]);
+        $this->assertSame([$necklace, null], array_map(fn ($b) => $b['settings']['product'], $home[3]['blocks']));   // only listed products
+        $this->assertSame(40, $home[3]['blocks'][0]['settings']['x']);
         $this->assertSame('pill', $d['config']['settings']['style']['buttons']);   // the kit
         $this->assertSame('#F7B6C2', $d['config']['settings']['colors']['accent']);
         $this->assertNull($d['config']['settings']['header']['logo']);
@@ -195,13 +202,14 @@ class AiDesignTest extends TestCase
 
         $main = $this->as()->getJson('/api/admin/theme')->json();
         $this->answer = ['reply' => '', 'summary' => [], 'kit' => '', 'settings' => [], 'sections' => [
-            ['id' => '', 'type' => 'slideshow', 'enabled' => true, 'settings' => $this->pairs(['slide1_heading' => 'Holiday gifts'])],
+            ['id' => '', 'type' => 'slideshow', 'enabled' => true, 'settings' => $this->pairs(['slide1_heading' => 'Holiday gifts'])],   // a numbered field still lands on its slide
         ]];
         $r = $this->as()->postJson('/api/admin/theme/ai/propose', ['id' => $main['id'], 'place' => 'home', 'mode' => 'build', 'request' => 'Cozy holiday gifts', 'ai_banner' => true])->assertOk()->json();
         $d = $this->as()->postJson('/api/admin/theme/ai/apply', ['token' => $r['token']])->assertOk()->json();
-        $slide = $d['config']['sections'][0]['settings'];
-        $this->assertNotNull($slide['slide1_image']);
-        $this->assertNotNull($slide['slide1_mobile_image']);
+        $slide = $d['config']['sections'][0]['blocks'][0]['settings'];
+        $this->assertSame('Holiday gifts', $slide['heading']);
+        $this->assertNotNull($slide['image']);
+        $this->assertNotNull($slide['mobile_image']);
         Http::assertSent(fn ($req) => $req->url() === 'https://api.openai.com/v1/images/edits' && str_contains($req->body(), 'Keep the white product cards'));
         $this->assertSame(1, \App\Content\SceneImages::for(\App\Models\Store::find($this->a['store_id']))->status()['used']);
     }

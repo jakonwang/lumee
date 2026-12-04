@@ -30,7 +30,7 @@
 @endpush
 @push('scripts')
 <script>
-    document.querySelectorAll('.recent-viewed').forEach(function (box) {
+    lumeeSection('.recent-viewed', function (box) {   // root-scoped: runs again when the editor re-renders the block
         var handles = [];
         try { handles = JSON.parse(localStorage.getItem('lumee_recent') || '[]'); } catch (e) {}
         handles = handles.filter(function (h) { return h !== box.dataset.current; }).slice(0, Number(box.dataset.limit) || 6);

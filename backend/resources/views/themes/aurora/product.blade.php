@@ -227,7 +227,11 @@
     @include($theme->view('partials.blocks'), ['blocks' => $theme->templateSections('product')])
 
     <script>
-    (function () {
+    // Product info: gallery, viewer, buy bar and variant picker. Runs again when the editor re-renders the block
+    // (lumeeSection); every element is looked up afresh and may be missing (blocks can be hidden or reordered).
+    lumeeSection('.pdp', function () {
+        const offs = [];
+        const done = () => offs.forEach((f) => f());
         const variants = {!! $variantsJson !!};
         const t = {!! $jsStrings !!};
         // Display currency: same conversion + rounding as App\Currency\Presentment
@@ -302,6 +306,7 @@
             };
             const open = (key) => { const i = list.findIndex((p) => p.key === key); show(i < 0 ? 0 : i); lb.showModal(); };
             document.querySelectorAll('[data-open-lb]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); open(main && main.dataset.key); }));
+            document.querySelectorAll('.g-stack [data-lb-key]').forEach((b) => b.addEventListener('click', () => open(b.dataset.lbKey)));
             const box = document.getElementById('main-box');
             if (box && main) {
                 box.addEventListener('click', () => { if (!box.querySelector('iframe')) open(main.dataset.key); });
@@ -385,12 +390,14 @@
             if (price && sbPrice) sbPrice.textContent = price.textContent;
         }
         if (sticky && buyBox && 'IntersectionObserver' in window) {
-            new IntersectionObserver(([e]) => {
+            const stickyIo = new IntersectionObserver(([e]) => {
                 const show = !e.isIntersecting && e.boundingClientRect.top < 0;
                 sticky.classList.toggle('show', show);
                 sticky.setAttribute('aria-hidden', show ? 'false' : 'true');
                 document.getElementById('sb-add').tabIndex = show ? 0 : -1;
-            }).observe(buyBox);
+            });
+            stickyIo.observe(buyBox);
+            offs.push(() => stickyIo.disconnect());
             document.getElementById('sb-add').addEventListener('click', () => {
                 const add = document.getElementById('add');
                 // Options not complete yet: take the shopper back to the choices
@@ -401,14 +408,15 @@
         }
 
         const fieldsets = Array.from(document.querySelectorAll('.opt'));
-        if (!fieldsets.length) return;
+        if (!fieldsets.length || !$('#buy')) return done;
         document.documentElement.classList.add('js');
 
         const select = $('.variant-select');
         const hidden = document.createElement('input');
         hidden.type = 'hidden'; hidden.name = 'variant_id';
-        select.removeAttribute('name');
+        if (select) select.removeAttribute('name');
         $('#buy').appendChild(hidden);
+        const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
 
         function chosen() {
             const sel = {};
@@ -426,7 +434,8 @@
             // Mark values that would lead to no / sold-out variant given the other selections
             fieldsets.forEach((fs) => {
                 const name = fs.dataset.option;
-                fs.querySelector('[data-selected-label]').textContent = sel[name] || '';
+                const label = fs.querySelector('[data-selected-label]');
+                if (label) label.textContent = sel[name] || '';
                 fs.querySelectorAll('.pill').forEach((pill) => {
                     const val = pill.querySelector('input').value;
                     const ok = variants.some((x) => x.stock > 0 && x.options[name] === val &&
@@ -439,13 +448,13 @@
             if (!v) {
                 hidden.value = '';
                 document.dispatchEvent(new CustomEvent('lumee:variant', { detail: { id: null } }));
-                add.disabled = true; add.textContent = t.unavailable;
-                stock.className = 'stock out'; stock.textContent = t.comboUnavailable;
+                if (add) { add.disabled = true; add.textContent = t.unavailable; }
+                if (stock) { stock.className = 'stock out'; stock.textContent = t.comboUnavailable; }
                 syncSticky();
                 return;
             }
             hidden.value = v.id;
-            $('#price').textContent = fmt.format(v.price / 100);
+            setText('#price', fmt.format(v.price / 100));
             const inst = document.getElementById('installments');
             if (inst) {
                 const n = Number(inst.dataset.count);
@@ -454,16 +463,22 @@
                 if (ok) inst.textContent = inst.dataset[inst.dataset.interestFree === '1' ? 'free' : 'paid'].replace('__N__', n).replace('__A__', fmt.format(Math.ceil(v.price / n) / 100));
             }
             const onSale = v.compare && v.compare > v.price;
-            $('#was').textContent = onSale ? fmt.format(v.compare / 100) : '';
-            $('#save').textContent = onSale ? t.save.replace(':percent', Math.round(100 - v.price / v.compare * 100)) : '';
+            setText('#was', onSale ? fmt.format(v.compare / 100) : '');
+            setText('#save', onSale ? t.save.replace(':percent', Math.round(100 - v.price / v.compare * 100)) : '');
             const low = document.getElementById('lowest');
             if (low) { low.hidden = !(onSale && v.low); if (onSale && v.low) low.textContent = low.dataset.text.replace('__P__', fmt.format(v.low / 100)); }
-            add.disabled = v.stock <= 0;
-            add.textContent = v.stock <= 0 ? t.soldOut : v.pre ? t.preorder : t.add;
-            stock.className = 'stock ' + (v.pre && v.stock > 0 ? 'pre' : v.stock <= 0 ? 'out' : v.stock <= 5 ? 'low' : '');
-            stock.textContent = v.pre && v.stock > 0 ? t.preNote : v.stock <= 0 ? '● ' + t.soldOut : v.stock <= 5 ? t.onlyLeft.replace(':count', v.stock) : t.inStock;
-            qty.max = Math.max(1, Math.min(99, v.stock));
-            if (Number(qty.value) > Number(qty.max)) qty.value = qty.max;
+            if (add) {
+                add.disabled = v.stock <= 0;
+                add.textContent = v.stock <= 0 ? t.soldOut : v.pre ? t.preorder : t.add;
+            }
+            if (stock) {
+                stock.className = 'stock ' + (v.pre && v.stock > 0 ? 'pre' : v.stock <= 0 ? 'out' : v.stock <= 5 ? 'low' : '');
+                stock.textContent = v.pre && v.stock > 0 ? t.preNote : v.stock <= 0 ? '● ' + t.soldOut : v.stock <= 5 ? t.onlyLeft.replace(':count', v.stock) : t.inStock;
+            }
+            if (qty) {
+                qty.max = Math.max(1, Math.min(99, v.stock));
+                if (Number(qty.value) > Number(qty.max)) qty.value = qty.max;
+            }
             if (v.image) showImage(v.image);
             syncSticky();
             if (fromUser) history.replaceState(null, '', '?variant=' + v.id);
@@ -472,7 +487,8 @@
 
         fieldsets.forEach((fs) => fs.addEventListener('change', () => update(true)));
         update(false);
-    })();
+        return done;
+    });
         // Sale countdown
     document.querySelectorAll('.countdown[data-ends]').forEach(function (el) {
         const end = Date.parse(el.dataset.ends);

@@ -69,7 +69,7 @@ class DesignInsights
             'now' => $this->metrics($store, $m, $from, $to),
             'before' => $this->metrics($store, $m, $from->subDays($days), $from),
             'changes' => ThemeVersion::where('store_theme_id', $row->id)->where('market_id', $m?->id)->where('created_at', '>=', $from)
-                ->whereIn('source', ['publish', 'schedule', 'experiment'])->orderByDesc('id')->limit(10)->get(['id', 'source', 'note', 'created_at']),
+                ->whereIn('source', ['publish', 'schedule', 'experiment'])->whereNotIn('source', MarketThemes::DRAFT_SOURCES)->orderByDesc('id')   // published kind only, never draft checkpoints->limit(10)->get(['id', 'source', 'note', 'created_at']),
         ], $sites);
     }
 

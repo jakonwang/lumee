@@ -169,8 +169,10 @@ class ThemeBlocksTest extends TestCase
         $c = $d['config'];
         $c['sections'] = [$this->block($d, 'hotspots', ['point1_product' => $mine, 'point2_product' => $theirs], 'hs')];
         $r = $this->as()->putJson('/api/admin/theme', [...$c, 'id' => $d['id']])->assertOk()->json();
-        $this->assertSame($mine, $r['config']['sections'][0]['settings']['point1_product']);
-        $this->assertNull($r['config']['sections'][0]['settings']['point2_product']);
+        // Older numbered points become point blocks; another store's product is dropped
+        $points = array_map(fn ($b) => $b['settings']['product'], $r['config']['sections'][0]['blocks']);
+        $this->assertSame($mine, $points[0]);
+        $this->assertNotContains($theirs, $points);
     }
 
     public function test_collection_and_cart_pages_from_blocks(): void

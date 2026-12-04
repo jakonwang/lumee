@@ -2,6 +2,11 @@ import { http } from './http'
 import { t } from '@/i18n'
 
 export type FieldType = 'text' | 'textarea' | 'url' | 'color' | 'select' | 'range' | 'checkbox' | 'image' | 'collection' | 'line' | 'product' | 'datetime'
+  /** Sanitized HTML (rich text toolbar / raw HTML), sanitized CSS; header / paragraph = display only (no value) */
+  | 'richtext' | 'html' | 'css' | 'header' | 'paragraph'
+
+/** Field types that only show text in the editor and never hold a value */
+export const DISPLAY_FIELD_TYPES: FieldType[] = ['header', 'paragraph']
 
 export interface Field {
   type: FieldType
@@ -12,12 +17,24 @@ export interface Field {
   max?: number
   step?: number
   unit?: string
-  /** "style": shown in the block's "模块样式" group (color scheme, spacing, width) */
+  /** "style": shown in the block's "模块样式" group (color scheme, spacing, width); "advanced": the collapsed "高级" group (custom CSS) */
   group?: string
   /** "scheme": a color scheme picker (swatches from settings.schemes) */
   ui?: string
   /** Shown only when other fields of the same block / settings group have one of these values */
   visible_if?: Record<string, unknown[]>
+}
+
+/** A kind of block (repeatable item) inside a section or a header / footer region (contract C1) */
+export interface BlockDef {
+  label: string
+  /** At most this many of this type in one section */
+  limit?: number
+  /** Always present (can't be deleted or hidden) */
+  required?: boolean
+  /** The field whose value names the block in the editor tree */
+  title_field?: string
+  fields: Record<string, Field>
 }
 
 export interface SectionDef {
@@ -26,6 +43,23 @@ export interface SectionDef {
   /** Where the block may go: home, page (campaign pages), product, collection, cart */
   on: string[]
   fields: Record<string, Field>
+  /** Block types this section holds (none = no blocks) */
+  blocks?: Record<string, BlockDef>
+  min_blocks?: number
+  /** Default 12 */
+  max_blocks?: number
+  /** The blocks a new section starts with (settings partial; the rest are field defaults) */
+  default_blocks?: { type: string; settings?: Record<string, unknown> }[]
+}
+
+/** Header / footer: a settings group plus their own blocks (mega menus, extra footer columns) — contract C3 */
+export type RegionName = 'header' | 'footer'
+export interface RegionDef {
+  label: string
+  /** The settings group edited with the region (settings.header / settings.footer) */
+  settings_group: string
+  max_blocks: number
+  blocks: Record<string, BlockDef>
 }
 
 export interface StyleKit { name: string; description: string; settings: Record<string, string | string[]> }
@@ -39,6 +73,14 @@ export interface ThemeSchema {
   /** Page templates; "fixed" = the block that's always on the page (product info, product grid, the bag) */
   templates: Record<string, { label: string; fixed?: string; default: string[] }>
   kits?: Record<string, StyleKit>
+  regions?: Partial<Record<RegionName, RegionDef>>
+}
+
+export interface Block {
+  id: string
+  type: string
+  enabled: boolean
+  settings: Record<string, unknown>
 }
 
 export interface Section {
@@ -46,6 +88,8 @@ export interface Section {
   type: string
   enabled: boolean
   settings: Record<string, unknown>
+  /** Always present after the server sanitizes (empty for section types without blocks) */
+  blocks: Block[]
 }
 
 export interface ThemeConfig {
@@ -56,6 +100,8 @@ export interface ThemeConfig {
   templates: Record<string, Section[]>
   /** Campaign landing pages, by page id */
   pages: Record<string, Section[]>
+  /** Header / footer blocks */
+  regions: Record<RegionName, { blocks: Block[] }>
 }
 
 /** Something that can be designed: the home page, a page template or a landing page ("page:12") */
@@ -77,7 +123,7 @@ export interface ThemeResponse {
   themes: ThemeInfo[]
   schema: ThemeSchema
   config: ThemeConfig
-  media: { id: number; url: string }[]
+  media: MediaItem[]
   has_unpublished_changes: boolean
   published_at: string | null
   preview_url: string
@@ -121,7 +167,59 @@ export interface DesignPerformance {
   ai: { ready: boolean; used: number; quota: number; images: boolean }
 }
 
-export interface ThemeVersion { id: number; source: string; note: string | null; by: string | null; created_at: string }
+/** A saved version: published ones (one per publish) and draft checkpoints (source checkpoint = manual, autosave = automatic) */
+export interface ThemeVersion { id: number; source: string; kind?: 'published' | 'draft'; note: string | null; by: string | null; created_at: string }
+export type VersionKind = 'published' | 'draft'
+
+/** An uploaded theme picture: alt text and focal point (0–100 %; mobile null = same as desktop) */
+export interface MediaItem {
+  id: number
+  url: string
+  width?: number | null
+  height?: number | null
+  alt?: string | null
+  focal_x?: number
+  focal_y?: number
+  focal_mobile_x?: number | null
+  focal_mobile_y?: number | null
+  created_at?: string
+}
+/** A product photo that can be copied into the theme's pictures */
+export interface ProductImageItem { product_image_id: number; url: string; width: number | null; height: number | null; alt: string | null; product_title: string }
+export type MediaSource = 'uploads' | 'products'
+export interface MediaPage<T> { data: T[]; meta: { current_page: number; last_page: number } }
+export type MediaPatch = Partial<Pick<MediaItem, 'alt' | 'focal_x' | 'focal_y' | 'focal_mobile_x' | 'focal_mobile_y'>>
+
+export async function listMedia(source: 'uploads', q: string, page: number): Promise<MediaPage<MediaItem>>
+export async function listMedia(source: 'products', q: string, page: number): Promise<MediaPage<ProductImageItem>>
+export async function listMedia(source: MediaSource, q: string, page: number): Promise<MediaPage<MediaItem | ProductImageItem>> {
+  return (await http.get('/theme/media', { params: { source, q: q || undefined, page } })).data
+}
+export async function importProductImage(productImageId: number): Promise<MediaItem> {
+  return (await http.post<{ data: MediaItem }>('/theme/media/import', { product_image_id: productImageId })).data.data
+}
+export async function updateMedia(id: number, patch: MediaPatch): Promise<MediaItem> {
+  return (await http.patch<{ data: MediaItem }>(`/theme/media/${id}`, patch)).data.data
+}
+export async function uploadMedia(file: File): Promise<MediaItem> {
+  const body = new FormData()
+  body.append('file', file)
+  return (await http.post<{ data: MediaItem }>('/uploads/media', body)).data.data
+}
+
+/** Link search for url fields */
+export type LinkKind = 'static' | 'product' | 'collection' | 'line' | 'page' | 'blog' | 'landing'
+export interface LinkItem { kind: LinkKind; title: string; url: string }
+export async function searchLinks(q: string): Promise<LinkItem[]> {
+  return (await http.get<{ data: LinkItem[] }>('/theme/links', { params: { q: q || undefined } })).data.data
+}
+
+export async function listVersions(themeId: number, marketId: number | null, kind: VersionKind = 'published'): Promise<ThemeVersion[]> {
+  return (await http.get<{ data: ThemeVersion[] }>('/theme/versions', { params: { id: themeId, market: marketId ?? undefined, kind } })).data.data
+}
+export async function createCheckpoint(themeId: number, marketId: number | null, note: string): Promise<ThemeVersion> {
+  return (await http.post<{ data: ThemeVersion }>('/theme/checkpoints', { id: themeId, market: marketId ?? undefined, note: note.trim() || undefined })).data.data
+}
 
 /** One theme in the store's theme library */
 export interface LibraryTheme {
@@ -146,11 +244,31 @@ export interface ImportReport {
   notes: string[]
 }
 
+/** Default values of the fields that hold one (header / paragraph are display only) */
+export function fieldDefaults(fields: Record<string, Field>): Record<string, unknown> {
+  const settings: Record<string, unknown> = {}
+  for (const [k, f] of Object.entries(fields)) {
+    if (DISPLAY_FIELD_TYPES.includes(f.type)) continue
+    settings[k] = f.default === undefined ? null : JSON.parse(JSON.stringify(f.default))
+  }
+  return settings
+}
+
 export function newSection(schema: ThemeSchema, type: string): Section {
   const def = schema.sections[type]!
-  const settings: Record<string, unknown> = {}
-  for (const [k, f] of Object.entries(def.fields)) settings[k] = f.default ?? null
-  return { id: `${type}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, settings }
+  return { id: `${type}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, settings: fieldDefaults(def.fields), blocks: [] }
+}
+
+/** Fields of a section / block in the editor's three groups (content, "模块样式", "高级"), visible_if applied */
+export function groupFields(fields: Record<string, Field>, values: Record<string, unknown> | undefined) {
+  const out = { content: [] as [string, Field][], style: [] as [string, Field][], advanced: [] as [string, Field][] }
+  for (const [k, f] of Object.entries(fields ?? {})) {
+    if (!fieldVisible(f, values)) continue
+    if (f.group === 'style') out.style.push([k, f])
+    else if (f.group === 'advanced') out.advanced.push([k, f])
+    else out.content.push([k, f])
+  }
+  return out
 }
 
 /** Does the field's visible_if condition hold for these values (the same block's settings or settings group)? */
@@ -178,12 +296,12 @@ export function schemeColors(settings: ThemeConfig['settings'] | undefined): Rec
 }
 
 /** Live preview: the CSS the sent colors / fonts / style settings produce (nothing is saved) */
-export interface PreviewCss { css: string; variables: string; style: string; fonts_url: string }
+export interface PreviewCss { css: string; variables: string; style: string; fonts_url: string; custom_css?: string }
 export async function previewCss(id: number, settings: ThemeConfig['settings'], market?: number | null): Promise<PreviewCss> {
   return (await http.post<PreviewCss>('/theme/preview-css', { id, settings, market: market ?? undefined })).data
 }
 /** Settings groups whose changes only restyle the page (applied live in the preview without reloading it) */
-export const LIVE_SETTING_GROUPS = ['colors', 'typography', 'style', 'schemes']
+export const LIVE_SETTING_GROUPS = ['colors', 'typography', 'style', 'schemes', 'custom']
 
 // ── "添加模块" panel: categories, written here by block type (unknown types go to "页面") ──
 export const SECTION_CATEGORIES: { key: string; label: string }[] = [
@@ -198,14 +316,14 @@ export const SECTION_CATEGORIES: { key: string; label: string }[] = [
 ]
 const CATEGORY_OF: Record<string, string> = {
   hero: 'hero', slideshow: 'hero', line_hero: 'hero', promo_grid: 'hero',
-  featured_products: 'products', product_tabs: 'products', market_bestsellers: 'products', recently_viewed: 'products',
+  featured_products: 'products', featured_product: 'products', product_tabs: 'products', market_bestsellers: 'products', recently_viewed: 'products',
   related_products: 'products', frequently_bought: 'products', line_showcase: 'products',
   collection_list: 'collections', category_circles: 'collections', collection_banner: 'collections', gift_guide: 'collections',
   image_text: 'story', rich_text: 'story', brand_story: 'story', materials: 'story',
   features: 'trust', testimonials: 'trust', trust_bar: 'trust', stats_band: 'trust', certifications_bar: 'trust', press_logos: 'trust', product_reviews: 'trust',
   flash_sale: 'promo', coupon_bar: 'promo', marquee: 'promo', newsletter: 'promo', cart_upsell: 'promo',
   video: 'media', hotspots: 'media', ugc_wall: 'media',
-  faq: 'page', store_locator: 'page', product_specs: 'page', product_qa: 'page', shipping_eta: 'page',
+  faq: 'page', custom_html: 'page', store_locator: 'page', product_specs: 'page', product_qa: 'page', shipping_eta: 'page',
 }
 export function sectionCategory(type: string): string {
   return CATEGORY_OF[type] ?? 'page'
@@ -222,4 +340,60 @@ export function filterSections<T extends Pick<PickerItem, 'key' | 'label' | 'hin
     const text = `${i.label} ${i.hint} ${i.key}`.toLowerCase()
     return words.every((w) => text.includes(w))
   })
+}
+
+// ── Rich text: the client-side clean-up of the C2 allowlist (the server sanitizes again and is the authority) ──
+const RICH_TAGS = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'a', 'ul', 'ol', 'li', 'h2', 'h3', 'h4', 'blockquote'])
+const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'template', 'noscript', 'link', 'meta', 'title', 'head'])
+
+/** Is this href allowed in rich text: relative "/…", "#…", http(s), mailto:, tel: */
+export function safeHref(href: string): boolean {
+  const v = href.trim()
+  if (/^\/(?!\/)/.test(v) || v.startsWith('#')) return true
+  return /^(https?:\/\/|mailto:|tel:)/i.test(v)
+}
+
+/** Keep only the rich text allowlist: unknown tags are unwrapped, dangerous ones dropped with their content, attributes removed */
+export function cleanRichText(html: string): string {
+  if (!html) return ''
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
+  const walk = (parent: Node) => {
+    for (const node of Array.from(parent.childNodes)) {
+      if (node.nodeType === 8) { node.parentNode?.removeChild(node); continue }   // comments
+      if (node.nodeType !== 1) continue
+      const el = node as Element
+      const tag = el.tagName.toLowerCase()
+      if (DROP_WITH_CONTENT.has(tag)) { el.remove(); continue }
+      walk(el)
+      if (!RICH_TAGS.has(tag)) {
+        // div / span / font…: keep the text, drop the wrapper (a div becomes a paragraph break)
+        const frag = doc.createDocumentFragment()
+        while (el.firstChild) frag.appendChild(el.firstChild)
+        if (tag === 'div' && frag.childNodes.length) {
+          const p = doc.createElement('p')
+          p.appendChild(frag)
+          el.replaceWith(p)
+        } else el.replaceWith(frag)
+        continue
+      }
+      const href = el.getAttribute('href')
+      const target = el.getAttribute('target')
+      for (const a of Array.from(el.attributes)) el.removeAttribute(a.name)
+      if (tag === 'a') {
+        if (href && safeHref(href)) el.setAttribute('href', href.trim())
+        if (target === '_blank') { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer') }
+      }
+    }
+  }
+  walk(doc.body)
+  // Nested <p> from unwrapped divs: flatten
+  doc.body.querySelectorAll('p p').forEach((p) => p.replaceWith(...Array.from(p.childNodes)))
+  return doc.body.innerHTML.replace(/<p><\/p>/g, '').trim()
+}
+
+/** Plain text of rich text (block titles, summaries) */
+export function stripHtml(html: string): string {
+  return String(html ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<\/(p|li|h[1-6]|blockquote|div)>/gi, ' ').replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ').trim()
 }

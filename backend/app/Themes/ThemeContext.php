@@ -17,6 +17,8 @@ class ThemeContext
         public readonly string $theme = 'aurora',
         /** Values that came from the current market's own design (already in its language). @var array<string, true> */
         private readonly array $localized = [],
+        /** Alt text and focal points of the images: id => [alt, focal x, focal y, mobile focal x|null, mobile focal y|null] (0–100). */
+        private readonly array $mediaMeta = [],
     ) {}
 
     /**
@@ -75,25 +77,179 @@ class ThemeContext
         return isset($pages[(string) $pageId]) ? $this->prepare((array) $pages[(string) $pageId], false) : null;
     }
 
+    /**
+     * Shown sections with their shown blocks, texts in the shopper's language. Block texts are translated as
+     * "sections.{section}.blocks.{block}.{field}"; a block made from numbered fields also finds the translation
+     * saved for its old field ("sections.{section}.slide2_heading"). Translated rich text is cleaned again.
+     */
     private function prepare(array $list, bool $ownLanguage): array
     {
         // In the editor preview, hidden sections are still skipped — what you see is what gets published
         $l10n = app(\App\I18n\Localization::class);
         $sections = array_values(array_filter($list, fn ($s) => $s['enabled']));
         // Fields a market overrides are already in its language
-        if (! $l10n->translating() || $ownLanguage) {
-            return $sections;
-        }
+        $translate = $l10n->translating() && ! $ownLanguage;
 
-        return array_map(function ($s) use ($l10n) {
+        return array_map(function ($s) use ($l10n, $translate) {
+            $s['blocks'] = array_values(array_filter((array) ($s['blocks'] ?? []), fn ($b) => (bool) ($b['enabled'] ?? true)));
+            if (! $translate) {
+                return $s;
+            }
+            $def = $this->sectionDef((string) $s['type']);
             foreach ($s['settings'] as $key => $value) {
-                if (is_string($value) && $value !== '' && ! isset($this->localized["sections.{$s['id']}.$key"])) {
-                    $s['settings'][$key] = $l10n->pick('theme', $this->store->id, "sections.{$s['id']}.{$key}", $value);
+                $type = $def['fields'][$key]['type'] ?? null;
+                if (is_string($value) && $value !== '' && $key !== 'custom_css' && $type !== 'css' && ! isset($this->localized["sections.{$s['id']}.$key"])) {
+                    $s['settings'][$key] = self::cleanTranslated($type, $l10n->pick('theme', $this->store->id, "sections.{$s['id']}.{$key}", $value), $value);
+                }
+            }
+            if (isset($this->localized["sections.{$s['id']}.blocks"])) {
+                return $s;   // the market wrote these blocks itself
+            }
+            foreach ($s['blocks'] as $i => $b) {
+                $fields = $def['blocks'][$b['type']]['fields'] ?? [];
+                foreach ((array) $b['settings'] as $key => $value) {
+                    $type = $fields[$key]['type'] ?? null;
+                    if (! is_string($value) || $value === '' || ! in_array($type, self::TEXT_TYPES, true)) {
+                        continue;
+                    }
+                    $legacy = SectionBlocks::legacyKey($def, (string) $b['id'], (string) $key);
+                    if ($legacy !== null && isset($this->localized["sections.{$s['id']}.$legacy"])) {
+                        continue;
+                    }
+                    $t = $l10n->get('theme', $this->store->id, "sections.{$s['id']}.blocks.{$b['id']}.$key")
+                        ?? ($legacy !== null ? $l10n->get('theme', $this->store->id, "sections.{$s['id']}.$legacy") : null);
+                    if ($t !== null) {
+                        $s['blocks'][$i]['settings'][$key] = self::cleanTranslated($type, $t, $value);
+                    }
                 }
             }
 
             return $s;
         }, $sections);
+    }
+
+    /** Field types whose text is translated. */
+    private const TEXT_TYPES = ['text', 'textarea', 'richtext', 'html'];
+
+    /** A translation of rich text / HTML is cleaned like the original. */
+    private static function cleanTranslated(?string $type, mixed $value, mixed $original): mixed
+    {
+        if (! is_string($value) || $value === $original) {
+            return $value;
+        }
+
+        return match ($type) {
+            'richtext' => \App\Support\SafeHtml::richText($value),
+            'html' => \App\Support\SafeHtml::customHtml($value),
+            default => $value,
+        };
+    }
+
+    /** The theme's definition of a section type (config, without the fields every section gets). */
+    private function sectionDef(string $type): array
+    {
+        return (array) config("themes.{$this->theme}.sections.$type", []);
+    }
+
+    /**
+     * Shown blocks of the header or footer region, texts in the shopper's language
+     * ("regions.{name}.blocks.{block}.{field}"; not when the market wrote them itself).
+     */
+    public function region(string $name): array
+    {
+        $blocks = array_values(array_filter((array) ($this->config['regions'][$name]['blocks'] ?? []), fn ($b) => (bool) ($b['enabled'] ?? true)));
+        $l10n = app(\App\I18n\Localization::class);
+        if (! $l10n->translating() || isset($this->localized["regions.$name"])) {
+            return $blocks;
+        }
+        $defs = (array) config("themes.{$this->theme}.regions.$name.blocks", []);
+        foreach ($blocks as $i => $b) {
+            foreach ((array) $b['settings'] as $key => $value) {
+                $type = $defs[$b['type']]['fields'][$key]['type'] ?? null;
+                if (is_string($value) && $value !== '' && in_array($type, self::TEXT_TYPES, true)) {
+                    $t = $l10n->get('theme', $this->store->id, "regions.$name.blocks.{$b['id']}.$key");
+                    if ($t !== null) {
+                        $blocks[$i]['settings'][$key] = self::cleanTranslated($type, $t, $value);
+                    }
+                }
+            }
+        }
+
+        return $blocks;
+    }
+
+    /** The image's alt text (Media library), else $fallback. */
+    public function imageAlt(?int $id, string $fallback = ''): string
+    {
+        $alt = $id ? trim((string) ($this->mediaMeta[$id][0] ?? '')) : '';
+
+        return $alt !== '' ? $alt : $fallback;
+    }
+
+    /** "x% y%" of the image's focal point (phones: its own when set), null when centred or unknown. */
+    public function imagePosition(?int $id, bool $mobile = false): ?string
+    {
+        $m = $id ? ($this->mediaMeta[$id] ?? null) : null;
+        if (! $m) {
+            return null;
+        }
+        $x = self::pct($m[1] ?? 50);
+        $y = self::pct($m[2] ?? 50);
+        if ($mobile && ($m[3] ?? null) !== null && ($m[4] ?? null) !== null) {
+            [$x, $y] = [self::pct($m[3]), self::pct($m[4])];
+        }
+
+        return $x === 50 && $y === 50 ? null : "$x% $y%";
+    }
+
+    /**
+     * Declarations for an <img> style attribute: the focal point, and on phones its own one
+     * ("--focal-m", applied by the layout's CSS). '' when there's nothing to set. Only numbers 0–100.
+     */
+    public function focalStyle(?int $id): string
+    {
+        $m = $id ? ($this->mediaMeta[$id] ?? null) : null;
+        if (! $m) {
+            return '';
+        }
+        $out = [];
+        $desktop = $this->imagePosition($id);
+        if ($desktop !== null) {
+            $out[] = "object-position:$desktop";
+        }
+        if (($m[3] ?? null) !== null && ($m[4] ?? null) !== null) {
+            $mobile = self::pct($m[3]).'% '.self::pct($m[4]).'%';
+            if ($mobile !== ($desktop ?? '50% 50%')) {
+                $out[] = "--focal-m:$mobile";
+            }
+        }
+
+        return implode(';', $out);
+    }
+
+    private static function pct(mixed $v): int
+    {
+        return max(0, min(100, (int) $v));
+    }
+
+    /** The theme-wide custom CSS (settings.custom.css), cleaned: safe to print inside <style>. */
+    public function customCss(): string
+    {
+        $css = $this->raw('custom.css');
+
+        return is_string($css) && trim($css) !== '' ? CustomCss::normalize($css) : '';
+    }
+
+    /** A section's own CSS, limited to that section ([data-section-id="…"]); safe inside <style>. '' when none. */
+    public function sectionCss(array $section): string
+    {
+        $css = $section['settings']['custom_css'] ?? '';
+        $id = (string) ($section['id'] ?? '');
+        if (! is_string($css) || trim($css) === '' || ! preg_match('/^[a-z0-9_-]{1,40}$/', $id)) {
+            return '';
+        }
+
+        return CustomCss::scope($css, '[data-section-id="'.$id.'"]');
     }
 
     public function image(?int $id): ?string

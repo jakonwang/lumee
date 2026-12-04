@@ -260,7 +260,7 @@ class ThemeStorefrontPremiumTest extends TestCase
         $this->publish($d, $c);
         $html = $this->home();
         $this->assertStringContainsString('<section class="hero"', $html);
-        $this->assertStringContainsString('<header class="site">', $html);
+        $this->assertStringContainsString('<header class="site" data-section-id="header">', $html);   // no layout / sticky classes
         $this->assertStringNotContainsString('class="hero-actions"', $html);
     }
 }

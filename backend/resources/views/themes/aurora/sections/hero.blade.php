@@ -34,10 +34,10 @@
     @elseif (! $split && $img && $mobileImg)
         <picture>
             <source media="(max-width: 720px)" srcset="{{ \App\Media\Img::url($mobileImg, 960) }}">
-            <img class="hero-bg" {{ \App\Media\Img::attrs($img, 'hero') }} alt="" fetchpriority="high">
+            <img class="hero-bg" {{ \App\Media\Img::attrs($img, 'hero') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif fetchpriority="high">
         </picture>
     @elseif (! $split && $img)
-        <img class="hero-bg" {{ \App\Media\Img::attrs($img, 'hero') }} alt="" fetchpriority="high">
+        <img class="hero-bg" {{ \App\Media\Img::attrs($img, 'hero') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif fetchpriority="high">
     @endif
     <div class="wrap hero-inner">
         @if ($split)
@@ -45,7 +45,7 @@
                 @if ($img)
                     <picture>
                         @if ($mobileImg)<source media="(max-width: 720px)" srcset="{{ \App\Media\Img::url($mobileImg, 960) }}">@endif
-                        <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" fetchpriority="high">
+                        <img {{ \App\Media\Img::attrs($img, 'half') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif fetchpriority="high">
                     </picture>
                 @elseif ($collage->isNotEmpty())
                     <div class="hero-collage n-{{ $collage->count() }}" aria-label="{{ __('Best sellers') }}">

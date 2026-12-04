@@ -15,7 +15,7 @@ use ZipArchive;
  * Theme packages: export a library theme as a .zip (theme.json + its images) and read uploads back —
  * either a Lumée package (from this or another store) or a Shopify theme (converted).
  *
- * theme.json = { format: "lumee-theme", version: 1, name, theme, config: {settings, sections},
+ * theme.json = { format: "lumee-theme", version: 1, name, theme, config: {settings, sections, templates, pages, regions} (with blocks),
  *                images: {"<old media id>": "images/<file>"}, collections: {"<old id>": "<handle>"} }
  *
  * Uploads are read in memory by entry name (nothing is extracted to disk), with size limits per entry.
@@ -39,13 +39,14 @@ class ThemePackage
     /** Build the zip for a theme; returns the temp file path. */
     public function export(StoreTheme $row): string
     {
-        $config = $row->draft ?? $row->published ?? $this->themes->defaults($row->theme);
+        // Always the current shape (blocks, regions), also for a draft saved before them
+        $config = $this->themes->sanitize($row->theme, $row->draft ?? $row->published ?? $this->themes->defaults($row->theme), checkMedia: false);
         $zip = new ZipArchive;
         $path = tempnam(sys_get_temp_dir(), 'theme').'.zip';
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         $images = [];
-        $ids = $this->mediaIds($config);
+        $ids = $this->themes->collectImageIds($config, $row->theme);
         foreach (StoreMedia::whereIn('id', $ids)->get() as $m) {
             $bytes = rescue(fn () => Storage::disk($m->disk)->get($m->path), null, false);
             if ($bytes === null) {
@@ -56,7 +57,7 @@ class ThemePackage
             $images[(string) $m->id] = $file;
         }
 
-        $collectionIds = $this->collectionIds($config);
+        $collectionIds = $this->collectionIds($config, $row->theme);
         $collections = $collectionIds ? Collection::whereIn('id', $collectionIds)->pluck('handle', 'id')->mapWithKeys(fn ($h, $id) => [(string) $id => $h])->all() : [];
 
         $zip->addFromString('theme.json', json_encode([
@@ -155,7 +156,8 @@ class ThemePackage
         foreach ((array) ($pkg['collections'] ?? []) as $oldId => $handle) {
             $collections[(int) $oldId] = is_string($handle) ? Collection::where('handle', $handle)->value('id') : null;
         }
-        $config = $this->remap($config, $map, $collections);
+        // Packages from before blocks: into the current shape first, then this store's ids
+        $config = $this->remap($this->themes->sanitize($theme, $config, checkMedia: false), $theme, $map, $collections);
 
         $notes = [];
         $skipped && $notes[] = __(':p0 张图片无法读取，已跳过。', ['p0' => $skipped]);
@@ -239,14 +241,16 @@ class ThemePackage
         return StoreMedia::create(['disk' => $disk, 'path' => $path, 'width' => $info[0], 'height' => $info[1], 'size' => strlen($bytes)]);
     }
 
-    /** Swap old image / collection ids for this store's. Unknown ids become null. */
-    private function remap(array $config, array $media, array $collections): array
+    /** Swap old image / collection ids for this store's (by field type: settings, sections, blocks, regions). Unknown ids become null. */
+    private function remap(array $config, string $theme, array $media, array $collections): array
     {
-        $walk = function (array $values) use ($media, $collections) {
+        $schema = $this->themes->schema($theme);
+        $walk = function (array $values, array $fields) use ($media, $collections) {
             foreach ($values as $k => $v) {
-                if (in_array($k, ['image', 'logo'], true)) {
+                $type = $fields[$k]['type'] ?? null;
+                if ($type === 'image') {
                     $values[$k] = is_numeric($v) ? ($media[(int) $v] ?? null) : null;
-                } elseif (is_string($k) && str_starts_with($k, 'collection')) {
+                } elseif ($type === 'collection') {
                     $values[$k] = is_numeric($v) ? ($collections[(int) $v] ?? null) : null;
                 }
             }
@@ -254,36 +258,53 @@ class ThemePackage
             return $values;
         };
         foreach ((array) ($config['settings'] ?? []) as $g => $values) {
-            is_array($values) && $config['settings'][$g] = $walk($values);
+            is_array($values) && $config['settings'][$g] = $walk($values, $schema['settings'][$g]['fields'] ?? []);
         }
-        foreach ((array) ($config['sections'] ?? []) as $i => $s) {
-            if (is_array($s['settings'] ?? null)) {
-                $config['sections'][$i]['settings'] = $walk($s['settings']);
+        $list = function (array $sections) use ($walk, $schema) {
+            foreach ($sections as $i => $s) {
+                $def = $schema['sections'][$s['type'] ?? ''] ?? ['fields' => []];
+                $sections[$i]['settings'] = $walk((array) ($s['settings'] ?? []), $def['fields']);
+                foreach ((array) ($s['blocks'] ?? []) as $j => $b) {
+                    $sections[$i]['blocks'][$j]['settings'] = $walk((array) ($b['settings'] ?? []), $def['blocks'][$b['type'] ?? '']['fields'] ?? []);
+                }
+            }
+
+            return $sections;
+        };
+        $config['sections'] = $list((array) ($config['sections'] ?? []));
+        foreach ((array) ($config['templates'] ?? []) as $k => $sections) {
+            $config['templates'][$k] = $list((array) $sections);
+        }
+        $pages = [];
+        foreach ((array) ($config['pages'] ?? []) as $k => $sections) {
+            $pages[$k] = $list((array) $sections);
+        }
+        $config['pages'] = $pages;
+        foreach ((array) ($config['regions'] ?? []) as $name => $region) {
+            foreach ((array) ($region['blocks'] ?? []) as $j => $b) {
+                $config['regions'][$name]['blocks'][$j]['settings'] = $walk((array) ($b['settings'] ?? []), $schema['regions'][$name]['blocks'][$b['type'] ?? '']['fields'] ?? []);
             }
         }
 
         return $config;
     }
 
-    private function mediaIds(array $config): array
+    /** Collection ids of a (sanitized) config: collection fields of sections and their blocks. */
+    private function collectionIds(array $config, string $theme): array
     {
+        $schema = $this->themes->schema($theme);
         $ids = [];
-        array_walk_recursive($config, function ($v, $k) use (&$ids) {
-            if (in_array($k, ['image', 'logo'], true) && is_int($v)) {
-                $ids[] = $v;
+        foreach (ThemeService::allSections($config) as $s) {
+            $def = $schema['sections'][$s['type'] ?? ''] ?? ['fields' => []];
+            $sets = [[(array) ($s['settings'] ?? []), $def['fields']]];
+            foreach ((array) ($s['blocks'] ?? []) as $b) {
+                $sets[] = [(array) ($b['settings'] ?? []), $def['blocks'][$b['type'] ?? '']['fields'] ?? []];
             }
-        });
-
-        return array_values(array_unique($ids));
-    }
-
-    private function collectionIds(array $config): array
-    {
-        $ids = [];
-        foreach ($config['sections'] ?? [] as $s) {
-            foreach ($s['settings'] ?? [] as $k => $v) {
-                if (str_starts_with((string) $k, 'collection') && is_int($v)) {
-                    $ids[] = $v;
+            foreach ($sets as [$values, $fields]) {
+                foreach ($values as $k => $v) {
+                    if (($fields[$k]['type'] ?? null) === 'collection' && is_int($v)) {
+                        $ids[] = $v;
+                    }
                 }
             }
         }

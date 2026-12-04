@@ -39,15 +39,29 @@ class ThemeService
             'options' => ['contained' => '居中（页面宽度）', 'full' => '通栏'], 'default' => 'contained'],
     ];
 
+    /** Shown on every block, in the editor's collapsed "advanced" group: CSS that only applies to this block. */
+    public const SECTION_ADVANCED_FIELDS = [
+        'custom_css' => ['type' => 'css', 'label' => '自定义 CSS（只作用于本模块）', 'group' => 'advanced', 'max' => 5000, 'default' => ''],
+    ];
+
+    /** Section ids the header / footer regions use (sections never get them). */
+    public const RESERVED_IDS = ['header', 'footer'];
+
     public function schema(string $theme): array
     {
         $schema = config("themes.$theme") ?? throw new InvalidArgumentException("Unknown theme [$theme]");
         foreach ($schema['sections'] as $type => $def) {
             $schema['sections'][$type]['on'] = $def['on'] ?? self::DEFAULT_PLACEMENT;
             $schema['sections'][$type]['fields'] = [...$def['fields'], 'visibility' => self::VISIBILITY_FIELD]
-                + self::SECTION_STYLE_FIELDS;
+                + self::SECTION_STYLE_FIELDS + self::SECTION_ADVANCED_FIELDS;
+            if (! empty($def['blocks'])) {
+                $schema['sections'][$type]['min_blocks'] = $def['min_blocks'] ?? 0;
+                $schema['sections'][$type]['max_blocks'] = $def['max_blocks'] ?? SectionBlocks::DEFAULT_MAX;
+                $schema['sections'][$type]['default_blocks'] = $def['default_blocks'] ?? [];
+            }
         }
         $schema['templates'] ??= [];
+        $schema['regions'] ??= [];
 
         return $schema;
     }
@@ -62,7 +76,7 @@ class ThemeService
         }
 
         return ['settings' => $this->fieldDefaults($schema['settings']), 'sections' => $sections,
-            'templates' => $this->templateDefaults($theme), 'pages' => (object) []];
+            'templates' => $this->templateDefaults($theme), 'pages' => (object) [], 'regions' => $this->emptyRegions($schema)];
     }
 
     /** Default blocks of the product / collection / cart templates (ids prefixed with the template). */
@@ -92,8 +106,15 @@ class ThemeService
             'id' => $id ?? $type.'-'.Str::lower(Str::random(6)),
             'type' => $type,
             'enabled' => true,
-            'settings' => array_map(fn ($f) => $f['default'] ?? null, $def['fields']),
+            'settings' => SectionBlocks::fieldDefaults($def['fields']),
+            'blocks' => SectionBlocks::defaults($def),
         ];
+    }
+
+    /** {header: {blocks: []}, footer: {blocks: []}} for the theme's regions. */
+    private function emptyRegions(array $schema): array
+    {
+        return array_map(fn () => ['blocks' => []], $schema['regions'] ?? []);
     }
 
     /**
@@ -129,7 +150,9 @@ class ThemeService
         $settings = [];
         foreach ($schema['settings'] as $group => $def) {
             foreach ($def['fields'] as $key => $field) {
-                $settings[$group][$key] = $this->coerce($field, $input['settings'][$group][$key] ?? null, $mediaIds);
+                if (! SectionBlocks::isDisplay($field)) {
+                    $settings[$group][$key] = $this->coerce($field, $input['settings'][$group][$key] ?? null, $mediaIds);
+                }
             }
         }
 
@@ -155,7 +178,15 @@ class ThemeService
             }
         }
 
-        return ['settings' => $settings, 'sections' => $sections, 'templates' => $templates, 'pages' => (object) $pages];
+        // Header / footer regions: their own blocks (configs saved before them have none)
+        $regions = [];
+        $coerce = fn (array $f, mixed $v) => $this->coerce($f, $v, $mediaIds);
+        foreach ($schema['regions'] as $name => $def) {
+            $raw = $input['regions'][$name]['blocks'] ?? null;
+            $regions[$name] = ['blocks' => SectionBlocks::sanitize($def, $raw, $coerce)];
+        }
+
+        return ['settings' => $settings, 'sections' => $sections, 'templates' => $templates, 'pages' => (object) $pages, 'regions' => $regions];
     }
 
     /** One list of blocks for a place (home, page, product, collection, cart). */
@@ -175,15 +206,20 @@ class ThemeService
             }
 
             $id = is_string($raw['id'] ?? null) && preg_match('/^[a-z0-9_-]{1,40}$/', $raw['id']) && ! isset($usedIds[$raw['id']])
-                ? $raw['id'] : $type.'-'.Str::lower(Str::random(6));
+                && ! in_array($raw['id'], self::RESERVED_IDS, true)
+                ? $raw['id'] : $this->freeId($type.'-'.Str::lower(Str::random(6)), $usedIds);
             $usedIds[$id] = true;
 
+            $rawSettings = is_array($raw['settings'] ?? null) ? $raw['settings'] : [];
             $values = [];
             foreach ($def['fields'] as $key => $field) {
-                $values[$key] = $this->coerce($field, $raw['settings'][$key] ?? null, $mediaIds);
+                if (! SectionBlocks::isDisplay($field)) {
+                    $values[$key] = $this->coerce($field, $rawSettings[$key] ?? null, $mediaIds);
+                }
             }
 
-            $sections[] = ['id' => $id, 'type' => $type, 'enabled' => (bool) ($raw['enabled'] ?? true), 'settings' => $values];
+            $sections[] = ['id' => $id, 'type' => $type, 'enabled' => (bool) ($raw['enabled'] ?? true), 'settings' => $values,
+                'blocks' => $this->sanitizeBlocks($def, $raw, $rawSettings, $mediaIds)];
         }
 
         // A template's own content (product info, the product grid, the bag) is always there and shown
@@ -194,13 +230,28 @@ class ThemeService
                 $def = $schema['sections'][$fixed];
                 $id = $this->freeId("$place-$fixed", $usedIds);
                 array_unshift($sections, ['id' => $id, 'type' => $fixed, 'enabled' => true,
-                    'settings' => array_map(fn ($f) => $f['default'] ?? null, $def['fields'])]);
+                    'settings' => SectionBlocks::fieldDefaults($def['fields']), 'blocks' => SectionBlocks::defaults($def)]);
             } else {
                 $sections[$at]['enabled'] = true;
             }
         }
 
         return $sections;
+    }
+
+    /**
+     * A section's blocks: cleaned when it has a "blocks" list; built from its numbered fields when it was
+     * saved before blocks existed (old defaults of this theme for anything missing).
+     */
+    private function sanitizeBlocks(array $def, array $raw, array $rawSettings, ?array $mediaIds): array
+    {
+        if (empty($def['blocks'])) {
+            return [];
+        }
+        $coerce = fn (array $f, mixed $v) => $this->coerce($f, $v, $mediaIds);
+        $blocks = is_array($raw['blocks'] ?? null) ? $raw['blocks'] : SectionBlocks::migrate($def, $rawSettings, $coerce);
+
+        return SectionBlocks::sanitize($def, $blocks, $coerce);
     }
 
     private function freeId(string $id, array &$usedIds): string
@@ -224,7 +275,7 @@ class ThemeService
         if ($preview && $ref !== null && ($preset = self::presetRef($ref)) !== null) {
             $config = app(ThemePresets::class)->config($preset);
 
-            return new ThemeContext($store, $config, [], true, ThemePresets::theme($preset));
+            return new ThemeContext($store, $config, [], true, ThemePresets::theme($preset));   // already sanitized (blocks present)
         }
 
         $row = $ref !== null ? $this->rowForRef($store, $ref) : null;
@@ -263,10 +314,12 @@ class ThemeService
 
         $media = StoreMedia::withoutGlobalScope('store')
             ->where('store_id', $store->id)
-            ->whereIn('id', $this->collectImageIds($config))
-            ->get()->mapWithKeys(fn ($m) => [$m->id => $m->url()])->all();
+            ->whereIn('id', $this->collectImageIds($config, $theme))
+            ->get();
+        $urls = $media->mapWithKeys(fn ($m) => [$m->id => $m->url()])->all();
+        $meta = $media->mapWithKeys(fn ($m) => [$m->id => [(string) $m->alt, $m->focal_x ?? 50, $m->focal_y ?? 50, $m->focal_mobile_x, $m->focal_mobile_y]])->all();
 
-        return new ThemeContext($store, $config, $media, $preview, $theme, $localized);
+        return new ThemeContext($store, $config, $urls, $preview, $theme, $localized, $meta);
     }
 
     public function activeTheme(Store $store): string
@@ -393,7 +446,9 @@ class ThemeService
         $out = [];
         foreach ($groups as $group => $def) {
             foreach ($def['fields'] as $key => $field) {
-                $out[$group][$key] = $field['default'] ?? null;
+                if (! SectionBlocks::isDisplay($field)) {
+                    $out[$group][$key] = $field['default'] ?? null;
+                }
             }
         }
 
@@ -472,6 +527,19 @@ class ThemeService
 
                 return $this->productIds === null || in_array($id, $this->productIds, true) ? $id : null;
 
+            case 'richtext':
+                return is_string($value) ? \App\Support\SafeHtml::limit($value, $field['max'] ?? 4000) : ($default ?? '');
+
+            case 'html':
+                return is_string($value) ? \App\Support\SafeHtml::limit($value, $field['max'] ?? 20000, true) : ($default ?? '');
+
+            case 'css':
+                return is_string($value) ? CustomCss::clean($value, $field['max'] ?? 5000) : ($default ?? '');
+
+            case 'header':
+            case 'paragraph':
+                return null;
+
             case 'datetime':
                 // "2026-11-28T23:59" (store time zone); anything else → not set
                 return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $value) && strtotime($value) !== false ? $value : null;
@@ -480,12 +548,12 @@ class ThemeService
         return $default;
     }
 
-    /** Product ids referenced by "product" fields that belong to the current store. */
+    /** Product ids referenced by "product" fields (point1_product, a hotspot block's product, featured_product) that belong to the current store. */
     private function existingProductIds(array $input): array
     {
         $ids = [];
         array_walk_recursive($input, function ($v, $k) use (&$ids) {
-            if (is_numeric($v) && is_string($k) && str_ends_with($k, '_product')) {
+            if (is_numeric($v) && is_string($k) && ($k === 'product' || str_ends_with($k, '_product'))) {
                 $ids[] = (int) $v;
             }
         });
@@ -507,26 +575,56 @@ class ThemeService
         return $ids ? StoreMedia::whereIn('id', array_unique($ids))->pluck('id')->all() : [];
     }
 
-    private function collectImageIds(array $config): array
+    /** Media ids a config shows: image fields of the settings, sections, their blocks and the regions (by field type). */
+    public function collectImageIds(array $config, ?string $theme = null): array
     {
+        $schema = $theme !== null && config("themes.$theme") ? $this->schema($theme) : null;
         $ids = [];
-        foreach ($config['settings'] as $group) {
-            foreach ($group as $v) {
-                // logo is the only image setting today; any int could be an id, filtered by the query
-                if (is_int($v)) {
+        $isImage = fn (?array $f, string $k) => $f !== null ? $f['type'] === 'image' : (str_contains($k, 'image') || str_starts_with($k, 'logo'));
+        foreach ((array) ($config['settings'] ?? []) as $g => $group) {
+            foreach ((array) $group as $k => $v) {
+                if (is_int($v) && $isImage($schema ? ($schema['settings'][$g]['fields'][$k] ?? ['type' => '']) : null, (string) $k)) {
                     $ids[] = $v;
                 }
             }
         }
-        foreach (self::allSections($config) as $s) {
-            foreach ($s['settings'] as $k => $v) {
-                if (str_contains($k, 'image') && is_int($v)) {   // image, slide1_image, slide1_mobile_image…
-                    $ids[] = $v;
+        $blocks = function (array $list, ?array $defs) use (&$ids, $isImage) {
+            foreach ($list as $b) {
+                foreach ((array) ($b['settings'] ?? []) as $k => $v) {
+                    if (is_int($v) && $isImage($defs ? ($defs[$b['type'] ?? '']['fields'][$k] ?? ['type' => '']) : null, (string) $k)) {
+                        $ids[] = $v;
+                    }
                 }
             }
+        };
+        foreach (self::allSections($config) as $s) {
+            $def = $schema['sections'][$s['type'] ?? ''] ?? null;
+            $blocks([$s], $schema ? [$s['type'] ?? '' => $def ?? ['fields' => []]] : null);
+            $blocks((array) ($s['blocks'] ?? []), $schema ? ($def['blocks'] ?? []) : null);
+        }
+        foreach ((array) ($config['regions'] ?? []) as $name => $region) {
+            $blocks((array) ($region['blocks'] ?? []), $schema ? ($schema['regions'][$name]['blocks'] ?? []) : null);
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /** Every block of every section and region: [[section id or region name, block], …]. */
+    public static function allBlocks(array $config): array
+    {
+        $out = [];
+        foreach (self::allSections($config) as $s) {
+            foreach ((array) ($s['blocks'] ?? []) as $b) {
+                $out[] = [$s['id'] ?? null, $b];
+            }
+        }
+        foreach ((array) ($config['regions'] ?? []) as $name => $region) {
+            foreach ((array) ($region['blocks'] ?? []) as $b) {
+                $out[] = [$name, $b];
+            }
+        }
+
+        return $out;
     }
 
     /** Every block in a config: home, page templates and landing pages. */

@@ -1,11 +1,11 @@
-@php($items = collect(range(1, 5))->map(fn ($i) => ['q' => $s["q$i"] ?? '', 'a' => $s["a$i"] ?? ''])->filter(fn ($x) => $x['q'] !== ''))
+@php($items = collect($section['blocks'] ?? [])->map(fn ($b) => ['id' => $b['id'], 'q' => (string) ($b['settings']['question'] ?? ''), 'a' => (string) ($b['settings']['answer'] ?? '')])->filter(fn ($x) => $x['q'] !== ''))
 <section class="section" data-section-id="{{ $section['id'] }}">
     <div class="wrap faq">
         @if ($s['heading'])
             <div class="section-head"><h2 class="display">{{ $s['heading'] }}</h2></div>
         @endif
         @foreach ($items as $item)
-            <details class="faq-item" @if ($loop->first) open @endif>
+            <details class="faq-item" data-block-id="{{ $item['id'] }}" @if ($loop->first) open @endif>
                 <summary>{{ $item['q'] }}<span class="faq-icon" aria-hidden="true"></span></summary>
                 @if ($item['a'])<div class="prose">{{ $item['a'] }}</div>@endif
             </details>
@@ -27,5 +27,11 @@
     .faq-item[open] .faq-icon::after { transform: rotate(0); }
     .faq-item .prose { padding: 0 0 20px; }
 </style>
+@endpush
+@push('scripts')
+<script>
+// Editor: picking a question opens it
+lumeeSection('.faq', function () {}, { select: function (box, item) { if (item.tagName === 'DETAILS') item.open = true; } });
+</script>
 @endpush
 @endonce

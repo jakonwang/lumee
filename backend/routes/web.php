@@ -43,6 +43,10 @@ $storefront = function () {
         Route::get('/feeds/tiktok.csv', [\App\Http\Controllers\Storefront\FeedController::class, 'tiktok'])->middleware('throttle:60,1');
 
         Route::get('/cart', [CartController::class, 'show'])->name('store.cart');
+        // Cart drawer, search overlay and quick add (theme settings): fetched per shopper, never page-cached (unnamed routes)
+        Route::get('/cart.json', [CartController::class, 'json'])->middleware('throttle:120,1');
+        Route::get('/search/suggest', [ContentController::class, 'suggest'])->middleware('throttle:60,1');
+        Route::get('/products/{handle}/quick-add', [StorefrontController::class, 'quickAdd'])->middleware('throttle:60,1');
         Route::post('/currency', [ContentController::class, 'currency']);
         Route::post('/cart/add', [CartController::class, 'add'])->middleware('throttle:cart');
         Route::post('/cart/add-many', [CartController::class, 'addMany'])->middleware('throttle:cart');

@@ -143,12 +143,15 @@ class AutoDesigner
             switch ($type) {
                 case 'slideshow':
                     [$h1, $t1] = $event ? DesignCopy::event($lang, $event['key']) : [DesignCopy::get($lang, 'hero_heading'), DesignCopy::get($lang, 'hero_text')];
-                    $set = [...$set, 'slide1_image' => $banner['desktop'] ?? null, 'slide1_mobile_image' => $banner['mobile'] ?? null,
-                        'slide1_heading' => $h1, 'slide1_text' => $t1, 'slide1_button' => DesignCopy::get($lang, 'shop_now'), 'slide1_link' => '/collections/all',
-                        'slide2_heading' => DesignCopy::get($lang, $event ? 'hero_heading' : 'slide2_heading'), 'slide2_text' => DesignCopy::get($lang, $event ? 'hero_text' : 'slide2_text'),
-                        'slide2_button' => DesignCopy::get($lang, 'see_all'), 'slide2_link' => '/collections/all',
-                        'slide3_heading' => '', 'slide3_text' => '', 'slide3_button' => '', 'slide3_link' => '',
-                        'height' => $region === 'sea' ? 'small' : ($region === 'me' ? 'large' : 'medium'), 'overlay' => $banner ? 30 : 0];
+                    $set = [...$set, 'height' => $region === 'sea' ? 'small' : ($region === 'me' ? 'large' : 'medium'), 'overlay' => $banner ? 30 : 0];
+                    // Two slides: the event (or the brand line) with the composed banner, then "see everything"
+                    $s['blocks'] = [
+                        ['id' => 'slide-1', 'type' => 'slide', 'enabled' => true, 'settings' => ['image' => $banner['desktop'] ?? null, 'mobile_image' => $banner['mobile'] ?? null,
+                            'heading' => $h1, 'text' => $t1, 'button' => DesignCopy::get($lang, 'shop_now'), 'link' => '/collections/all']],
+                        ['id' => 'slide-2', 'type' => 'slide', 'enabled' => true, 'settings' => ['image' => null, 'mobile_image' => null,
+                            'heading' => DesignCopy::get($lang, $event ? 'hero_heading' : 'slide2_heading'), 'text' => DesignCopy::get($lang, $event ? 'hero_text' : 'slide2_text'),
+                            'button' => DesignCopy::get($lang, 'see_all'), 'link' => '/collections/all']],
+                    ];
                     break;
                 case 'marquee':
                     if (! $facts) {
@@ -196,10 +199,8 @@ class AutoDesigner
                         continue 2;
                     }
                     $set['auto'] = true;
-                    foreach ([1, 2, 3, 4] as $n) {
-                        $set["stat{$n}_value"] = '';
-                        $set["stat{$n}_label"] = '';
-                    }
+                    // Empty items: the real figures fill the first three, the fourth stays hidden
+                    $s['blocks'] = array_map(fn ($n) => ['id' => "stat-$n", 'type' => 'stat', 'enabled' => true, 'settings' => ['value' => '', 'label' => '']], [1, 2, 3, 4]);
                     $set['tone'] = $region === 'me' ? 'dark' : 'muted';
                     break;
                 case 'certifications_bar':

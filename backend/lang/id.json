@@ -825,5 +825,19 @@
     "Previous": "Sebelumnya",
     "Next": "Berikutnya",
     "Quick links": "Tautan cepat",
-    "Payment methods": "Metode pembayaran"
+    "Payment methods": "Metode pembayaran",
+    ":rating out of 5 stars": ":rating dari 5 bintang",
+    "View full details": "Lihat detail lengkap",
+    "Add :product to bag": "Tambahkan :product ke tas",
+    "Choose options for :product": "Pilih opsi untuk :product",
+    "Quick add": "Tambah cepat",
+    "View bag": "Lihat tas",
+    "Decrease quantity": "Kurangi jumlah",
+    "Increase quantity": "Tambah jumlah",
+    "Shipping and taxes calculated at checkout": "Ongkos kirim dan pajak dihitung saat checkout",
+    "Products": "Produk",
+    "No results for “:q”": "Tidak ada hasil untuk “:q”",
+    "See all results for “:q”": "Lihat semua hasil untuk “:q”",
+    "Close search": "Tutup pencarian",
+    "Search suggestions": "Saran pencarian"
 }

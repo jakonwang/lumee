@@ -3,7 +3,10 @@ import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { NMessageProvider } from 'naive-ui'
 import FieldInput from '../src/components/theme/FieldInput.vue'
-import { fieldVisible, filterSections, schemeColors, sectionCategory, SECTION_CATEGORIES, type PickerItem } from '../src/api/theme'
+import BlockTree from '../src/components/theme/BlockTree.vue'
+import RichTextInput from '../src/components/theme/RichTextInput.vue'
+import type { Block } from '../src/api/theme'
+import { cleanRichText, fieldVisible, filterSections, LIVE_SETTING_GROUPS, safeHref, schemeColors, sectionCategory, stripHtml, SECTION_CATEGORIES, type PickerItem } from '../src/api/theme'
 
 const items: PickerItem[] = [
   { key: 'hero', label: 'Hero image', hint: 'Big picture with a button', disabled: false, reason: '' },
@@ -82,3 +85,106 @@ describe('color schemes', () => {
     expect(value.value).toBe('s3')
   })
 })
+
+describe('phase 2 sections in the picker', () => {
+  it('featured_product is a product section; custom_html sits under page', () => {
+    expect(sectionCategory('featured_product')).toBe('products')
+    expect(sectionCategory('custom_html')).toBe('page')
+    const list: PickerItem[] = [
+      { key: 'featured_product', label: 'Featured product', hint: 'One product, large', disabled: false, reason: '' },
+      { key: 'custom_html', label: 'Custom HTML', hint: 'Your own HTML', disabled: false, reason: '' },
+    ]
+    expect(filterSections(list, '', 'products').map((i) => i.key)).toEqual(['featured_product'])
+    expect(filterSections(list, 'html', 'page').map((i) => i.key)).toEqual(['custom_html'])
+  })
+
+  it('theme custom CSS is a live settings group', () => {
+    expect(LIVE_SETTING_GROUPS).toContain('custom')
+  })
+})
+
+describe('rich text clean-up', () => {
+  it('removes scripts, styles, event handlers and javascript: links', () => {
+    const out = cleanRichText('<p onclick="alert(1)">Hi <script>alert(2)</script><b style="color:red">bold</b></p><style>p{}</style>'
+      + '<a href="javascript:alert(3)">x</a><a href=" JAVASCRIPT:alert(4)">y</a><img src=x onerror="alert(5)"><iframe src="https://evil"></iframe>')
+    expect(out).not.toMatch(/script|onclick|onerror|style|javascript|iframe|img/i)
+    expect(out).toContain('<p>Hi <b>bold</b></p>')
+    expect(out).toContain('<a>x</a>')
+  })
+
+  it('keeps the allowlist; safe links keep href, new-window links get rel', () => {
+    const out = cleanRichText('<h2 class="x">T</h2><ul><li><em>a</em></li></ul><a href="/products/ring" target="_blank" data-x="1">ring</a> <a href="mailto:hi@example.com" target="_self">mail</a>')
+    expect(out).toBe('<h2>T</h2><ul><li><em>a</em></li></ul><a href="/products/ring" target="_blank" rel="noopener noreferrer">ring</a> <a href="mailto:hi@example.com">mail</a>')
+  })
+
+  it('unwraps unknown tags and turns divs into paragraphs', () => {
+    expect(cleanRichText('<div>One</div><div><span style="x">Two</span></div>')).toBe('<p>One</p><p>Two</p>')
+    expect(cleanRichText('<font color="red">red</font>')).toBe('red')
+  })
+
+  it('safeHref and stripHtml', () => {
+    expect(safeHref('/a')).toBe(true)
+    expect(safeHref('#shop')).toBe(true)
+    expect(safeHref('https://x.com')).toBe(true)
+    expect(safeHref('tel:+123')).toBe(true)
+    expect(safeHref('//evil.com')).toBe(false)
+    expect(safeHref('data:text/html,x')).toBe(false)
+    expect(safeHref('javascript:x')).toBe(false)
+    expect(stripHtml('<p>A&nbsp;<b>b</b></p><p>c</p>')).toBe('A b c')
+  })
+})
+
+describe('RichTextInput', () => {
+  it('shows the cleaned HTML and the character count', () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(RichTextInput, { modelValue: '<p onclick="x()">Hello <b>there</b></p><script>bad()</script>', max: 100 }),
+    }))
+    expect(wrapper.find('[contenteditable="true"]').element.innerHTML).toBe('<p>Hello <b>there</b></p>')
+    expect(wrapper.findAll('.toolbar .tb').length).toBeGreaterThanOrEqual(7)
+    expect(wrapper.find('.count').text()).toContain('/ 100')
+  })
+})
+
+describe('BlockTree', () => {
+  const host = {
+    min_blocks: 1, max_blocks: 3,
+    blocks: {
+      question: { label: 'Question', title_field: 'question', fields: { question: { type: 'text' as const, label: 'Q', default: '' } } },
+      intro: { label: 'Intro', required: true, limit: 1, fields: {} },
+    },
+  }
+  function mountTree(blocks: Block[], locked = false) {
+    const opened: string[] = []
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(NMessageProvider, null, { default: () => h(BlockTree, { host, blocks, locked, onOpen: (id: string) => opened.push(id) }) }),
+    }))
+    return { wrapper, opened }
+  }
+
+  it('lists blocks by title; required blocks cannot be hidden or deleted', async () => {
+    const blocks: Block[] = [
+      { id: 'intro-1', type: 'intro', enabled: true, settings: {} },
+      { id: 'question-1', type: 'question', enabled: true, settings: { question: 'Do you ship?' } },
+    ]
+    const { wrapper, opened } = mountTree(blocks)
+    const rows = wrapper.findAll('li.blk')
+    expect(rows.map((r) => r.find('.b-main').text())).toEqual(['Intro 1', 'Do you ship?'])
+    expect(rows[0]!.find('.del').attributes('disabled')).toBeDefined()
+    expect(rows[1]!.find('.del').attributes('disabled')).toBeUndefined()
+    await rows[1]!.find('.b-main').trigger('click')
+    expect(opened).toEqual(['question-1'])
+    await rows[1]!.trigger('keydown', { key: 'ArrowUp', altKey: true })
+    expect(blocks.map((b) => b.id)).toEqual(['question-1', 'intro-1'])
+    await rows[0]!.find('.del').trigger('click')
+    expect(blocks).toHaveLength(2)
+  })
+
+  it('locked lists (market follows the main site) only allow opening and hiding', () => {
+    const blocks: Block[] = [{ id: 'question-1', type: 'question', enabled: true, settings: {} }]
+    const { wrapper } = mountTree(blocks, true)
+    expect(wrapper.find('.del').exists()).toBe(false)
+    expect(wrapper.find('.add').exists()).toBe(false)
+    expect(wrapper.find('li.blk').attributes('draggable')).toBe('false')
+  })
+})
+

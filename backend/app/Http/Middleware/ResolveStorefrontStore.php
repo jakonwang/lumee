@@ -67,6 +67,17 @@ class ResolveStorefrontStore
         $response = $next($request);
 
         if ($preview) {
+            // Theme editor: just one section of the page (?_section=id), swapped into the preview in place
+            $section = $request->query('_section');
+            if (is_string($section) && preg_match(\App\Themes\SectionSlicer::ID, $section)
+                && $response->getStatusCode() === 200 && ! $response->isRedirection()
+                && str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'text/html')) {
+                $slice = \App\Themes\SectionSlicer::slice((string) $response->getContent(), $section);
+                $response = response($slice ?? '', $slice === null ? 404 : 200, [
+                    'Content-Type' => 'text/html; charset=UTF-8',
+                    'X-Lumee-Section' => $section,
+                ]);
+            }
             $response->headers->set('Cache-Control', 'no-store');
             $response->headers->set('X-Robots-Tag', 'noindex');
         }

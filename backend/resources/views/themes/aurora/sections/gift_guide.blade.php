@@ -3,8 +3,9 @@
     sellers; with no product photos either, shoppers get a text tile and only the editor preview shows the empty frame.
 --}}
 @php
-    $tiles = collect([1, 2, 3, 4])->map(fn ($n) => [
-        'img' => $theme->image($s["tile{$n}_image"]), 'label' => $s["tile{$n}_label"], 'sub' => $s["tile{$n}_sub"], 'link' => $s["tile{$n}_link"] ?: '/collections/all',
+    $tiles = collect($section['blocks'] ?? [])->map(fn ($b) => [
+        'id' => $b['id'], 'image' => $b['settings']['image'] ?? null, 'img' => $theme->image($b['settings']['image'] ?? null),
+        'label' => (string) ($b['settings']['label'] ?? ''), 'sub' => (string) ($b['settings']['sub'] ?? ''), 'link' => ($b['settings']['link'] ?? '') ?: '/collections/all',
     ])->filter(fn ($t) => $t['label'] !== '')->values();
     $pills = ($s['style'] ?? 'tiles') === 'pills';
     if (! $pills && $tiles->contains(fn ($t) => ! $t['img'])) {
@@ -24,7 +25,7 @@
         @if ($pills)
             <div class="gg-pills" data-reveal>
                 @foreach ($tiles as $t)
-                    <a class="gg-pill" href="{{ $t['link'] }}">
+                    <a class="gg-pill" href="{{ $t['link'] }}" data-block-id="{{ $t['id'] }}">
                         <span class="gg-label">{{ $t['label'] }}</span>
                         @if ($t['sub'])<span class="gg-sub">{{ $t['sub'] }}</span>@endif
                     </a>
@@ -33,9 +34,9 @@
         @else
             <div class="gg-tiles n-{{ $tiles->count() }}">
                 @foreach ($tiles as $t)
-                    <a class="gg-tile {{ $t['img'] || $theme->preview ? '' : 'noimg' }}" href="{{ $t['link'] }}" data-reveal>
+                    <a class="gg-tile {{ $t['img'] || $theme->preview ? '' : 'noimg' }}" href="{{ $t['link'] }}" data-block-id="{{ $t['id'] }}" data-reveal>
                         @if ($t['img'])
-                            <div class="gg-img"><img {{ \App\Media\Img::attrs($t['img'], 'card') }} alt="" loading="lazy"></div>
+                            <div class="gg-img"><img {{ \App\Media\Img::attrs($t['img'], 'card') }} alt="{{ $theme->imageAlt($t['image']) }}" @if ($focal = $theme->focalStyle($t['image'])) style="{{ $focal }}" @endif loading="lazy"></div>
                         @elseif ($theme->preview)
                             <div class="gg-img gg-ph"><img src="{{ $theme->placeholderUrl() }}" alt=""></div>
                         @endif

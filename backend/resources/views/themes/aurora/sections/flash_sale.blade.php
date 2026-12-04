@@ -28,15 +28,17 @@
 @endpush
 @push('scripts')
 <script>
-document.querySelectorAll('.fs-timer').forEach(function (t) {
-    var ends = Date.parse(t.dataset.ends), box = t.closest('.flash-sale'), pad = function (n) { return String(n).padStart(2, '0'); };
+// Root-scoped so a block the editor re-renders gets its countdown back (timer cleared on unload)
+lumeeSection('.fs-timer', function (t) {
+    var ends = Date.parse(t.dataset.ends), box = t.closest('.flash-sale'), pad = function (n) { return String(n).padStart(2, '0'); }, timer;
     (function tick() {
         var left = Math.max(0, Math.floor((ends - Date.now()) / 1000));
         if (!left) { box.hidden = true; return; }
         var v = { d: Math.floor(left / 86400), h: Math.floor(left / 3600) % 24, m: Math.floor(left / 60) % 60, s: left % 60 };
         t.querySelectorAll('b').forEach(function (b) { b.textContent = pad(v[b.dataset.u]); });
-        setTimeout(tick, 1000);
+        timer = setTimeout(tick, 1000);
     })();
+    return function () { clearTimeout(timer); };
 });
 </script>
 @endpush

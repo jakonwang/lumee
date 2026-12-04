@@ -2,24 +2,26 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NDrawer, NDrawerContent, NEmpty, NIcon, NModal, NTabs, NTabPane, NCollapse, NCollapseItem, NTooltip, NSelect, NSpin, NTag, NInput,
+  NAlert, NButton, NIcon, NModal, NTabs, NTabPane, NCollapse, NCollapseItem, NTooltip, NSelect, NSpin, NTag, NInput,
   useMessage, useDialog,
 } from 'naive-ui'
 import {
   AddOutline, ArrowBackOutline, EyeOutline, EyeOffOutline, TrashOutline, ReorderTwoOutline, TimeOutline, SparklesOutline, CheckmarkDoneOutline, CalendarOutline,
   DesktopOutline, PhonePortraitOutline, OpenOutline, ChevronForwardOutline, CopyOutline, ArrowUndoOutline, ArrowRedoOutline, FlaskOutline,
-  ArrowUpOutline, ArrowDownOutline, TabletPortraitOutline, ExpandOutline, ContractOutline, RefreshOutline, AlertCircleOutline,
+  ArrowUpOutline, ArrowDownOutline, TabletPortraitOutline, ExpandOutline, ContractOutline, RefreshOutline, AlertCircleOutline, ChevronDownOutline,
 } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
-import { formatDate } from '@/api/orders'
 import FieldInput from '@/components/theme/FieldInput.vue'
+import BlockTree from '@/components/theme/BlockTree.vue'
+import VersionsDrawer from '@/components/theme/VersionsDrawer.vue'
 import ThemeSchedulesDrawer from '@/components/theme/ThemeSchedulesDrawer.vue'
 import AiDesignPanel from '@/components/theme/AiDesignPanel.vue'
 import SectionPicker from '@/components/theme/SectionPicker.vue'
 import {
-  type Field, type PickerItem, type PreviewCss, type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type ThemeVersion, type Section,
-  newSection, fieldVisible, schemeColors, previewCss, LIVE_SETTING_GROUPS,
+  type Block, type MediaItem, type PickerItem, type PreviewCss, type RegionName, type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type Section,
+  newSection, fieldVisible, groupFields, schemeColors, previewCss, LIVE_SETTING_GROUPS,
 } from '@/api/theme'
+import { blockTitle, canRemoveBlock, changedSectionIds, cloneBlocks, defaultBlocks, hasBlocks, type BlockHost } from '@/components/theme/blocks'
 import { t } from '@/i18n'
 
 const message = useMessage()
@@ -30,7 +32,12 @@ const dialog = useDialog()
 const loading = ref(true)
 const schema = ref<ThemeSchema | null>(null)
 const config = ref<ThemeConfig | null>(null)
-const mediaUrls = ref<Record<number, string>>({})
+/** Theme pictures by id (url, alt, focal point) */
+const mediaById = ref<Record<number, MediaItem>>({})
+const mediaUrls = computed<Record<number, string>>(() => Object.fromEntries(Object.values(mediaById.value).map((m) => [m.id, m.url])))
+function onMedia(item: MediaItem) {
+  mediaById.value[item.id] = { ...mediaById.value[item.id], ...item }
+}
 const previewUrl = ref('')
 const storefrontUrl = ref('')
 const hasUnpublished = ref(false)
@@ -179,33 +186,24 @@ function followMainHome() {
   })
 }
 
-// ── Version history (one per publish) ──
+// ── Version history: draft checkpoints / autosaves and published versions (VersionsDrawer) ──
 const showVersions = ref(false)
-const versions = ref<ThemeVersion[]>([])
-async function openVersions() {
-  showVersions.value = true
-  versions.value = (await http.get('/theme/versions', { params: { id: themeId.value, market: marketId.value ?? undefined } })).data.data
+async function saveIfNeeded() {
+  if (saveState.value !== 'saved') await saveDraft()
 }
-function restoreVersion(v: ThemeVersion) {
-  dialog.info({
-    title: t('恢复到 {0} 的版本？', [formatDate(v.created_at)]),
-    content: t('这个版本会放进草稿，确认无误后再点「发布」。'),
-    positiveText: t('恢复到草稿'),
-    negativeText: t('取消'),
-    onPositiveClick: async () => {
-      if (saveState.value === 'pending') await saveDraft()
-      const { data } = await http.post<ThemeResponse>(`/theme/versions/${v.id}/restore`)
-      skipNext = true
-      apply(data)
-      resetHistory()
-      selectedId.value = null
-      showVersions.value = false
-      reloadPreview()
-      message.success(t('已恢复到草稿，发布后生效'))
-    },
-  })
+function onVersionRestored(data: ThemeResponse) {
+  skipNext = true
+  apply(data)
+  resetHistory()
+  selectedId.value = null
+  reloadPreview()
 }
+/** The selected section, or "header" / "footer" for the pinned regions */
 const selectedId = ref<string | null>(null)
+/** The block being edited inside the selected section / region */
+const selectedBlockId = ref<string | null>(null)
+// A different section (or none) closes the block being edited; set the block after the section
+watch(selectedId, () => { selectedBlockId.value = null }, { flush: 'sync' })
 const device = ref<'desktop' | 'tablet' | 'mobile'>('desktop')
 // Full screen: the preview only (side panel hidden); Esc leaves it
 const fullscreen = ref(false)
@@ -216,9 +214,108 @@ const publishing = ref(false)
 
 const selected = computed(() => list.value.find((s) => s.id === selectedId.value) ?? null)
 const selectedDef = computed(() => (selected.value && schema.value ? schema.value.sections[selected.value.type] : null))
+
+// ── Header / footer: pinned at the top / bottom of every page's list; their settings group + their blocks ──
+const REGIONS: RegionName[] = ['header', 'footer']
+const regionShown = (r: RegionName) => !!schema.value && (!!schema.value.regions?.[r] || !!schema.value.settings[r])
+const regionLabel = (r: RegionName) => schema.value?.regions?.[r]?.label ?? schema.value?.settings[r]?.label ?? (r === 'header' ? t('页头') : t('页脚'))
+const regionGroup = (r: RegionName) => schema.value?.regions?.[r]?.settings_group ?? r
+const regionBlocks = (r: RegionName): Block[] => config.value?.regions?.[r]?.blocks ?? []
+/** Settings groups edited with the header / footer instead of in 主题设置 */
+const regionGroups = computed(() => new Set(REGIONS.filter(regionShown).map(regionGroup)))
+const settingsGroups = computed(() => Object.entries(schema.value?.settings ?? {}).filter(([g]) => !regionGroups.value.has(g)))
+const selectedRegion = computed<RegionName | null>(() => {
+  const id = selectedId.value
+  return (id === 'header' || id === 'footer') && regionShown(id) ? id : null
+})
+const regionFields = computed(() => {
+  const r = selectedRegion.value
+  const g = r ? regionGroup(r) : ''
+  return r && config.value ? groupFields(schema.value?.settings[g]?.fields ?? {}, config.value.settings[g]) : null
+})
+
+// ── Blocks of the selected section / region ──
+/** Which sections / regions show their blocks in the list */
+const expanded = ref<Record<string, boolean>>({})
+const blockHost = computed<BlockHost | null>(() => (selectedRegion.value ? schema.value?.regions?.[selectedRegion.value] ?? null : selectedDef.value))
+const blockList = computed<Block[] | null>(() => (selectedRegion.value ? regionBlocks(selectedRegion.value) : selected.value?.blocks ?? null))
+const selectedBlock = computed(() => blockList.value?.find((b) => b.id === selectedBlockId.value) ?? null)
+const selectedBlockDef = computed(() => (selectedBlock.value ? blockHost.value?.blocks?.[selectedBlock.value.type] ?? null : null))
+const selectedBlockTitle = computed(() => {
+  const b = selectedBlock.value
+  if (!b || !blockList.value) return ''
+  const n = blockList.value.filter((x) => x.type === b.type).indexOf(b) + 1
+  return blockTitle(selectedBlockDef.value ?? undefined, b, n)
+})
+const blockFields = computed(() => (selectedBlock.value && selectedBlockDef.value ? groupFields(selectedBlockDef.value.fields, selectedBlock.value.settings) : null))
+const parentLabel = computed(() => (selectedRegion.value ? regionLabel(selectedRegion.value) : selectedDef.value?.label ?? ''))
+function openBlock(sectionId: string, blockId: string) {
+  tab.value = 'sections'
+  if (selectedId.value !== sectionId) selectedId.value = sectionId
+  selectedBlockId.value = blockId
+  expanded.value[sectionId] = true
+  post({ type: 'lumee:select-section', id: sectionId })
+  post({ type: 'lumee:select-block', sectionId, blockId })
+}
+function closeBlock() {
+  selectedBlockId.value = null
+  if (selectedId.value) post({ type: 'lumee:select-section', id: selectedId.value })
+}
+function removeSelectedBlock() {
+  const list = blockList.value
+  const b = selectedBlock.value
+  if (!list || !b || followsMain.value || !canRemoveBlock(blockHost.value, list, b).ok) return
+  list.splice(list.indexOf(b), 1)
+  closeBlock()
+}
+const canRemoveSelectedBlock = computed(() => !!blockList.value && !!selectedBlock.value && canRemoveBlock(blockHost.value, blockList.value, selectedBlock.value).ok)
+/** In a market: the main site's version of the selected block (to mark and restore what the market changed) */
+const baseBlock = computed<Block | null>(() => {
+  if (!market.value || !base.value || !selectedBlock.value) return null
+  const list = selectedRegion.value ? base.value.regions?.[selectedRegion.value]?.blocks : allBlocks(base.value).find((x) => x.id === selectedId.value)?.blocks
+  return list?.find((b) => b.id === selectedBlockId.value) ?? null
+})
+function blockOver(k: string) {
+  return !!baseBlock.value && !!selectedBlock.value && !same(selectedBlock.value.settings[k], baseBlock.value.settings[k])
+}
+function restoreBlockField(k: string) {
+  if (selectedBlock.value && baseBlock.value) selectedBlock.value.settings[k] = JSON.parse(JSON.stringify(baseBlock.value.settings[k] ?? null))
+}
+/** In a market: has this section's / region's block list changed from the main site's? */
+function sectionBlocksOver(s: Section) {
+  if (!followsMain.value || !base.value) return false
+  const b = allBlocks(base.value).find((x) => x.id === s.id)
+  return !!b && !same(s.blocks, b.blocks)
+}
+function restoreSectionBlocks(s: Section) {
+  const b = allBlocks(base.value).find((x) => x.id === s.id)
+  if (b) s.blocks = JSON.parse(JSON.stringify(b.blocks ?? []))
+}
+function regionOver(r: RegionName) {
+  return !!market.value && !!base.value && !same(config.value?.regions?.[r]?.blocks, base.value.regions?.[r]?.blocks)
+}
+function restoreRegion(r: RegionName) {
+  if (config.value?.regions && base.value) config.value.regions[r] = { blocks: JSON.parse(JSON.stringify(base.value.regions?.[r]?.blocks ?? [])) }
+}
+function selectRegion(r: RegionName) {
+  selectedId.value = r
+  post({ type: 'lumee:select-section', id: r })
+}
+/** Old drafts / a backend without blocks yet: every list gets its blocks array, the config its regions */
+function normalize(c: ThemeConfig | null) {
+  if (!c) return
+  c.regions ??= { header: { blocks: [] }, footer: { blocks: [] } }
+  for (const r of REGIONS) {
+    c.regions[r] ??= { blocks: [] }
+    c.regions[r].blocks ??= []
+  }
+  for (const s of allBlocks(c)) s.blocks ??= []
+}
 const previewOrigin = computed(() => { try { return new URL(previewUrl.value).origin } catch { return '' } })
 
 const sectionHints: Record<string, string> = {
+  featured_product: t('大图展示一件商品：价格、规格和加入购物袋'),
+  custom_html: t('放一段自己的 HTML，如嵌入表单或第三方小部件（会自动去掉不安全的代码）'),
   gift_guide: t('按价位或送礼对象分组的礼物入口卡片'),
   promo_grid: t('一大两小或等分的图片促销格，适合活动和新品'),
   materials: t('材质与保养说明，如 925 银、18K 镀金、防过敏'),
@@ -233,8 +330,8 @@ const sectionHints: Record<string, string> = {
   features: t('三栏图标文字：包邮、退换、安全支付等'),
   faq: t('可折叠的常见问题，减少售前咨询'),
   video: t('嵌入 YouTube 或 Vimeo 视频'),
-  testimonials: t('展示三条顾客好评'),
-  slideshow: t('最多 3 张横幅轮播，每张可以单独设置手机图'),
+  testimonials: t('顾客好评：手动填写或自动展示高分评价'),
+  slideshow: t('多张横幅轮播，每张可以单独设置手机图'),
   category_circles: t('一排圆形分类入口，手机上可以左右滑动'),
   flash_sale: t('倒计时 + 打折商品，时间到了自动隐藏'),
   coupon_bar: t('展示可用的折扣码，点一下就复制'),
@@ -287,6 +384,8 @@ const addOpen = ref(false)
 function apply(data: ThemeResponse) {
   themeName.value = data.name
   isActive.value = data.live
+  normalize(data.config)
+  normalize(data.base)
   schema.value = data.schema
   config.value = data.config
   previewUrl.value = data.preview_url
@@ -302,7 +401,7 @@ function apply(data: ThemeResponse) {
   base.value = data.base
   aiStatus.value = data.ai
   ownSections.value = !!data.market?.own_sections
-  data.media.forEach((m) => { mediaUrls.value[m.id] = m.url })
+  data.media.forEach(onMedia)
 }
 
 async function load() {
@@ -341,7 +440,8 @@ async function saveDraft() {
   if (!config.value) return
   clearTimeout(timer)
   saveState.value = 'saving'
-  const sent = structKey(config.value)
+  const snap = JSON.parse(JSON.stringify(config.value)) as ThemeConfig
+  const sent = structKey(snap)
   try {
     const { data } = await http.put<ThemeResponse>('/theme', { ...config.value, id: themeId.value, market: marketId.value, own_sections: ownSections.value })
     hasUnpublished.value = data.has_unpublished_changes
@@ -350,8 +450,9 @@ async function saveDraft() {
     places.value = data.places
     previewUrl.value = placeInfo.value?.preview_url ?? data.preview_url
     saveState.value = 'saved'
-    // Only blocks / content / other settings need the page rendered again; live styling is already in the preview
-    if (sent !== previewedStruct || liveFailed) reloadPreview(sent)
+    // Only sections / content / other settings need rendering again; live styling is already in the preview
+    const shown = refreshing ? refreshing.sent : previewedStruct
+    if (sent !== shown || liveFailed) updatePreview(sent, snap)
   } catch (e) {
     saveState.value = 'error'
     message.error(t('草稿保存失败：') + errorMessage(e))
@@ -370,6 +471,8 @@ const frameLoading = computed(() => frames.value.some((f) => !f.ready))
 const FRAME_TIMEOUT = 10000
 /** What the preview shows (the part of the config that needs a reload), to skip reloads after live-only changes */
 let previewedStruct = ''
+/** The config the preview shows, to work out which sections changed */
+let previewedSnap: ThemeConfig | null = null
 function setFrameEl(key: number, el: unknown) {
   if (el instanceof HTMLIFrameElement) frameEls.set(key, el)
   else frameEls.delete(key)
@@ -381,10 +484,12 @@ function post(msg: Record<string, unknown>) {
   for (const w of frameWindows()) w.postMessage(msg, previewOrigin.value || '*')
 }
 
-function reloadPreview(struct?: string) {
+function reloadPreview(struct?: string, snap?: ThemeConfig) {
   const src = proposalUrl.value ?? previewUrl.value
   if (!src) return
+  cancelRefresh()
   previewedStruct = struct ?? structKey(config.value)
+  previewedSnap = snap ?? (config.value ? JSON.parse(JSON.stringify(config.value)) as ThemeConfig : null)
   lastLive = liveKey(config.value)
   liveFailed = false
   const shown = [...frames.value].reverse().find((f) => f.ready)
@@ -399,12 +504,60 @@ function onFrameReady(win: MessageEventSource | null) {
   f.ready = true
   frames.value = frames.value.filter((x) => x.key >= f.key)   // the new frame replaces the older ones
   if (!frames.value.some((x) => !x.ready)) { clearTimeout(frameTimer); frameError.value = false }
-  if (selectedId.value) select(selectedId.value)
+  postSelection()
   postSectionMeta()
   // Styling changed while this frame was loading: bring it up to date
   if (liveCss && liveCss.key === liveKey(config.value) && !proposalUrl.value) post({ type: 'lumee:css', ...liveCss.data })
   else if (liveKey(config.value) !== lastLive) scheduleLiveCss()
 }
+/** Highlight the selected section / block in the preview */
+function postSelection(scroll = true) {
+  if (!selectedId.value) return
+  post({ type: 'lumee:select-section', id: selectedId.value, scroll })
+  if (selectedBlockId.value) post({ type: 'lumee:select-block', sectionId: selectedId.value, blockId: selectedBlockId.value, scroll })
+}
+
+// ── Single-section refresh: after a save, only the sections that changed are rendered again and swapped in ──
+const REFRESH_TIMEOUT = 4000
+let refreshSeq = 0
+/** Refresh in flight: section ids not confirmed yet, and what the preview will show once they are */
+let refreshing: { nonce: number; ids: Set<string>; sent: string; snap: ThemeConfig; timer: ReturnType<typeof setTimeout> } | null = null
+function cancelRefresh() {
+  if (refreshing) clearTimeout(refreshing.timer)
+  refreshing = null
+}
+function updatePreview(sent: string, snap: ThemeConfig) {
+  const ready = frameWindows()
+  if (liveFailed || proposalUrl.value || !previewedSnap || ready.length !== 1 || frames.value.some((f) => !f.ready)) return reloadPreview(sent, snap)
+  const from = refreshing ? refreshing.snap : previewedSnap
+  const changed = changedSectionIds(from, snap, place.value)
+  if (changed === 'structure') return reloadPreview(sent, snap)
+  const ids = new Set([...changed, ...(refreshing?.ids ?? [])])
+  if (ids.size > 3) return reloadPreview(sent, snap)
+  if (!ids.size) {
+    cancelRefresh()
+    previewedStruct = sent
+    previewedSnap = snap
+    return
+  }
+  cancelRefresh()
+  const nonce = ++refreshSeq
+  refreshing = { nonce, ids, sent, snap, timer: setTimeout(() => { if (refreshing?.nonce === nonce) reloadPreview(sent, snap) }, REFRESH_TIMEOUT) }
+  for (const id of ids) post({ type: 'lumee:section-refresh', id, nonce })
+}
+function onSectionRefreshed(d: { id?: unknown; nonce?: unknown; ok?: unknown }) {
+  const r = refreshing
+  if (!r || d.nonce !== r.nonce || typeof d.id !== 'string') return
+  if (d.ok !== true) { reloadPreview(r.sent, r.snap); return }   // the double-buffered reload instead
+  r.ids.delete(d.id)
+  if (r.ids.size) return
+  cancelRefresh()
+  previewedStruct = r.sent
+  previewedSnap = r.snap
+  postSelection(false)   // the swapped-in section is highlighted again, the scroll position stays
+  postSectionMeta()
+}
+
 function openPreviewTab() {
   window.open(proposalUrl.value ?? previewUrl.value, '_blank', 'noopener')
 }
@@ -636,7 +789,8 @@ function restore(snap: string) {
   restoring = true
   lastSnap = snap
   config.value = JSON.parse(snap)
-  if (selectedId.value && !list.value.some((s) => s.id === selectedId.value)) selectedId.value = null
+  if (selectedId.value && !selectedRegion.value && !list.value.some((s) => s.id === selectedId.value)) selectedId.value = null
+  if (selectedBlockId.value && !blockList.value?.some((b) => b.id === selectedBlockId.value)) selectedBlockId.value = null
 }
 function undo() {
   settle()
@@ -667,6 +821,8 @@ function addSection(type: string) {
   addOpen.value = false
   if (!schema.value || !config.value || !canAdd(type) || followsMain.value) return
   const s = newSection(schema.value, type)
+  s.blocks = defaultBlocks(schema.value.sections[type])
+  if (s.blocks.length) expanded.value[s.id] = true
   // Insert after the selected section, or at the end
   const at = selected.value ? list.value.indexOf(selected.value) + 1 : list.value.length
   list.value.splice(at, 0, s)
@@ -696,7 +852,7 @@ function duplicateSection(s: Section) {
     message.warning(t('这个模块已达到数量上限'))
     return
   }
-  const copy: Section = { ...JSON.parse(JSON.stringify(s)), id: `${s.type}-${Math.random().toString(36).slice(2, 8)}` }
+  const copy: Section = { ...JSON.parse(JSON.stringify(s)), id: `${s.type}-${Math.random().toString(36).slice(2, 8)}`, blocks: cloneBlocks(s.blocks) }
   list.value.splice(list.value.indexOf(s) + 1, 0, copy)
   select(copy.id)
 }
@@ -727,16 +883,19 @@ function onSectionAction(id: string, action: string) {
   else if (action === 'delete') removeSection(id)
 }
 
-// Fields of the selected block: content fields, then its "模块样式" group (contract C3); visible_if hides fields (C4)
-const visibleFields = (fields: Record<string, Field>, values: Record<string, unknown> | undefined, style: boolean) =>
-  Object.entries(fields).filter(([, f]) => (f.group === 'style') === style && fieldVisible(f, values))
-const contentFields = computed(() => (selected.value && selectedDef.value ? visibleFields(selectedDef.value.fields, selected.value.settings, false) : []))
-const styleFields = computed(() => (selected.value && selectedDef.value ? visibleFields(selectedDef.value.fields, selected.value.settings, true) : []))
+// Fields of the selected section: content, then the "模块样式" and "高级" groups; visible_if hides fields
+const sectionFields = computed(() => (selected.value && selectedDef.value ? groupFields(selectedDef.value.fields, selected.value.settings) : null))
+const contentFields = computed(() => sectionFields.value?.content ?? [])
+const styleFields = computed(() => sectionFields.value?.style ?? [])
+const advancedFields = computed(() => sectionFields.value?.advanced ?? [])
 const schemes = computed(() => schemeColors(config.value?.settings))
 
-function sectionSummary(s: { type: string; settings: Record<string, unknown> }) {
-  const h = s.settings.heading || s.settings.eyebrow || s.settings.item1_title
-  return typeof h === 'string' && h ? h : ''
+function sectionSummary(s: Section) {
+  const h = s.settings.heading || s.settings.eyebrow
+  if (typeof h === 'string' && h) return h
+  const def = schema.value?.sections[s.type]
+  const first = (s.blocks ?? []).find((b) => b.enabled)
+  return first && def?.blocks?.[first.type]?.title_field ? blockTitle(def.blocks[first.type], first, 1) : ''
 }
 
 // Native drag-to-reorder
@@ -756,17 +915,22 @@ function onMessage(e: MessageEvent) {
   if (!frameWindows(false).some((w) => w === e.source)) return   // only our preview frames
   if (e.data.type === 'lumee:section-clicked' && typeof e.data.id === 'string') {
     tab.value = 'sections'
-    selectedId.value = e.data.id
+    const id = e.data.id as string
+    if (id === 'header' || id === 'footer') { if (regionShown(id)) selectedId.value = id }
+    else if (list.value.some((s) => s.id === id)) selectedId.value = id
   }
+  if (e.data.type === 'lumee:block-clicked' && typeof e.data.sectionId === 'string' && typeof e.data.blockId === 'string') {
+    const sid = e.data.sectionId as string
+    const known = sid === 'header' || sid === 'footer' ? regionShown(sid) : list.value.some((s) => s.id === sid)
+    if (known) openBlock(sid, e.data.blockId)
+  }
+  if (e.data.type === 'lumee:section-refreshed') onSectionRefreshed(e.data)
   if (e.data.type === 'lumee:section-action' && typeof e.data.id === 'string' && typeof e.data.action === 'string') {
     onSectionAction(e.data.id, e.data.action)
   }
   if (e.data.type === 'lumee:preview-ready') onFrameReady(e.source)
 }
 
-function onUploaded(id: number, url: string) {
-  mediaUrls.value[id] = url
-}
 
 onMounted(async () => {
   window.addEventListener('message', onMessage)
@@ -779,6 +943,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   clearTimeout(frameTimer)
   clearTimeout(cssTimer)
+  cancelRefresh()
   if (saveState.value === 'pending') saveDraft()
 })
 onBeforeRouteLeave(async () => {
@@ -843,7 +1008,7 @@ onBeforeRouteLeave(async () => {
           <NButton quaternary size="small" :aria-label="t('活动排期')" @click="showSchedules = true"><template #icon><NIcon><CalendarOutline /></NIcon></template></NButton>
         </template>{{ t('活动排期') }}</NTooltip>
         <NTooltip><template #trigger>
-          <NButton quaternary size="small" :aria-label="t('历史版本')" @click="openVersions"><template #icon><NIcon><TimeOutline /></NIcon></template></NButton>
+          <NButton quaternary size="small" :aria-label="t('历史版本')" @click="showVersions = true"><template #icon><NIcon><TimeOutline /></NIcon></template></NButton>
         </template>{{ t('历史版本') }}</NTooltip>
         <NTooltip v-if="isActive && hasUnpublished && !experiment"><template #trigger>
           <NButton quaternary size="small" :loading="testing" :aria-label="t('A/B 测试这个草稿')" @click="startTest"><template #icon><NIcon><FlaskOutline /></NIcon></template></NButton>
@@ -878,10 +1043,80 @@ onBeforeRouteLeave(async () => {
         <div v-if="market" class="market-note">
           {{ t('正在装修「{0}」站点（{1}）。没改过的内容跟随主站点，改过的会标出「本市场」。', [market.name, market.locale]) }}
         </div>
-        <!-- Editing one section -->
-        <template v-if="selected && selectedDef">
+        <!-- Editing one block (of a section or of the header / footer) -->
+        <template v-if="selectedBlock && selectedBlockDef && blockFields">
           <div class="panel-head">
-            <NButton text @click="selectedId = null">
+            <NButton text :aria-label="t('返回')" @click="closeBlock">
+              <template #icon><NIcon><ArrowBackOutline /></NIcon></template>
+            </NButton>
+            <nav class="crumb" :aria-label="t('位置')">
+              <button type="button" class="crumb-parent" @click="closeBlock">{{ parentLabel }}</button>
+              <span aria-hidden="true">›</span>
+              <span class="panel-title">{{ selectedBlockTitle }}</span>
+            </nav>
+            <NTooltip v-if="!followsMain"><template #trigger>
+              <NButton text type="error" :disabled="!canRemoveSelectedBlock" :aria-label="t('删除')" @click="removeSelectedBlock">
+                <template #icon><NIcon><TrashOutline /></NIcon></template>
+              </NButton>
+            </template>{{ canRemoveSelectedBlock ? t('删除') : canRemoveBlock(blockHost, blockList ?? [], selectedBlock).reason }}</NTooltip>
+          </div>
+          <div class="panel-body">
+            <p class="block-type">{{ selectedBlockDef.label }}</p>
+            <div v-for="[key, field] in blockFields.content" :key="selectedBlock.id + key" class="fwrap" :class="{ over: blockOver(key) }">
+              <FieldInput v-model="selectedBlock.settings[key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
+              <div v-if="blockOver(key)" class="over-bar">
+                <span>{{ t('本市场') }}</span>
+                <button type="button" @click="restoreBlockField(key)">{{ t('恢复主站点') }}</button>
+              </div>
+            </div>
+            <NCollapse v-for="g in [{ name: 'style', title: t('模块样式'), rows: blockFields.style }, { name: 'advanced', title: t('高级'), rows: blockFields.advanced }].filter((x) => x.rows.length)" :key="g.name" class="style-group">
+              <NCollapseItem :title="g.title" :name="g.name">
+                <div v-for="[key, field] in g.rows" :key="selectedBlock.id + key" class="fwrap">
+                  <FieldInput v-model="selectedBlock.settings[key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
+                </div>
+              </NCollapseItem>
+            </NCollapse>
+          </div>
+        </template>
+
+        <!-- Editing the header / footer: its settings group and its blocks -->
+        <template v-else-if="selectedRegion && regionFields && config">
+          <div class="panel-head">
+            <NButton text :aria-label="t('返回')" @click="selectedId = null">
+              <template #icon><NIcon><ArrowBackOutline /></NIcon></template>
+            </NButton>
+            <span class="panel-title">{{ regionLabel(selectedRegion) }}</span>
+          </div>
+          <div class="panel-body">
+            <div v-for="[key, field] in [...regionFields.content, ...regionFields.style, ...regionFields.advanced]" :key="selectedRegion + key" class="fwrap" :class="{ over: settingOver(regionGroup(selectedRegion), key) }">
+              <FieldInput v-model="config.settings[regionGroup(selectedRegion)]![key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
+              <div v-if="settingOver(regionGroup(selectedRegion), key)" class="over-bar">
+                <span>{{ t('本市场') }}</span>
+                <button type="button" @click="restoreSetting(regionGroup(selectedRegion), key)">{{ t('恢复主站点') }}</button>
+              </div>
+              <div v-else-if="overriddenBy(`settings.${regionGroup(selectedRegion)}.${key}`).length" class="mk-note">
+                {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`settings.${regionGroup(selectedRegion)}.${key}`).join('、')]) }}
+              </div>
+            </div>
+            <template v-if="hasBlocks(schema.regions?.[selectedRegion])">
+              <h4 class="sub-title">{{ selectedRegion === 'header' ? t('大图菜单和其他内容') : t('页脚栏目') }}</h4>
+              <div v-if="regionOver(selectedRegion)" class="over-bar">
+                <span>{{ t('本市场') }}</span>
+                <button type="button" @click="restoreRegion(selectedRegion)">{{ t('恢复主站点') }}</button>
+              </div>
+              <div v-else-if="overriddenBy(`regions.${selectedRegion}`).length" class="mk-note">
+                {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`regions.${selectedRegion}`).join('、')]) }}
+              </div>
+              <BlockTree :host="schema.regions![selectedRegion]!" :blocks="regionBlocks(selectedRegion)" :selected-id="selectedBlockId" @open="(b) => openBlock(selectedRegion!, b)" />
+              <p class="hint">{{ selectedRegion === 'header' ? t('大图菜单按标题对应到「导航菜单」里的同名一级菜单。') : t('这些栏目显示在页脚菜单栏之后。') }}</p>
+            </template>
+          </div>
+        </template>
+
+        <!-- Editing one section -->
+        <template v-else-if="selected && selectedDef">
+          <div class="panel-head">
+            <NButton text :aria-label="t('返回')" @click="selectedId = null">
               <template #icon><NIcon><ArrowBackOutline /></NIcon></template>
             </NButton>
             <span class="panel-title">{{ selectedDef.label }}</span>
@@ -898,7 +1133,7 @@ onBeforeRouteLeave(async () => {
           </div>
           <div class="panel-body">
             <div v-for="[key, field] in contentFields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, key) }">
-              <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
+              <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
               <div v-if="sectionOver(selected, key)" class="over-bar">
                 <span>{{ t('本市场') }}</span>
                 <button type="button" @click="restoreSectionField(selected, key)">{{ t('恢复主站点') }}</button>
@@ -907,10 +1142,32 @@ onBeforeRouteLeave(async () => {
                 {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`sections.${selected.id}.${key}`).join('、')]) }}
               </div>
             </div>
+            <template v-if="hasBlocks(selectedDef)">
+              <h4 class="sub-title">{{ t('子内容') }}</h4>
+              <div v-if="sectionBlocksOver(selected)" class="over-bar">
+                <span>{{ t('本市场') }}</span>
+                <button type="button" @click="restoreSectionBlocks(selected)">{{ t('恢复主站点') }}</button>
+              </div>
+              <div v-else-if="overriddenBy(`sections.${selected.id}.blocks`).length" class="mk-note">
+                {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`sections.${selected.id}.blocks`).join('、')]) }}
+              </div>
+              <BlockTree :host="selectedDef" :blocks="selected.blocks" :locked="followsMain" :selected-id="selectedBlockId" @open="(b) => openBlock(selected!.id, b)" />
+            </template>
             <NCollapse v-if="styleFields.length" class="style-group">
               <NCollapseItem :title="t('模块样式')" name="style">
                 <div v-for="[key, field] in styleFields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, key) }">
-                  <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
+                  <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
+                  <div v-if="sectionOver(selected, key)" class="over-bar">
+                    <span>{{ t('本市场') }}</span>
+                    <button type="button" @click="restoreSectionField(selected, key)">{{ t('恢复主站点') }}</button>
+                  </div>
+                </div>
+              </NCollapseItem>
+            </NCollapse>
+            <NCollapse v-if="advancedFields.length" class="style-group">
+              <NCollapseItem :title="t('高级')" name="advanced">
+                <div v-for="[key, field] in advancedFields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, key) }">
+                  <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
                   <div v-if="sectionOver(selected, key)" class="over-bar">
                     <span>{{ t('本市场') }}</span>
                     <button type="button" @click="restoreSectionField(selected, key)">{{ t('恢复主站点') }}</button>
@@ -920,7 +1177,6 @@ onBeforeRouteLeave(async () => {
             </NCollapse>
           </div>
         </template>
-
         <NTabs v-else v-model:value="tab" type="line" justify-content="space-evenly" class="tabs">
           <NTabPane name="sections" :tab="place === 'home' ? t('首页模块') : t('页面模块')">
             <div class="panel-body">
@@ -935,38 +1191,79 @@ onBeforeRouteLeave(async () => {
                 {{ t('这是本市场自己的首页，主站点首页的改动不会影响这里。') }}
                 <NButton size="tiny" quaternary style="margin-top: 8px" @click="followMainHome">{{ t('恢复跟随主站点') }}</NButton>
               </NAlert>
+              <ul v-if="regionShown('header')" class="sections pinned">
+                <li class="sec-item">
+                  <div class="sec fixed" :class="{ on: selectedId === 'header' }">
+                    <button type="button" class="sec-main" @click="selectRegion('header')">
+                      <span class="sec-name">{{ regionLabel('header') }}<NTag size="tiny" :bordered="false" style="margin-inline-start: 6px">{{ t('固定') }}</NTag></span>
+                    </button>
+                    <button v-if="hasBlocks(schema.regions?.header)" type="button" class="icon-btn" :aria-expanded="!!expanded.header" :aria-label="expanded.header ? t('收起子内容') : t('展开子内容')" @click="expanded.header = !expanded.header">
+                      <NIcon size="14"><ChevronDownOutline v-if="expanded.header" /><ChevronForwardOutline v-else /></NIcon>
+                    </button>
+                  </div>
+                  <div v-if="expanded.header && hasBlocks(schema.regions?.header)" class="sub">
+                    <BlockTree :host="schema.regions!.header!" :blocks="regionBlocks('header')" :selected-id="selectedId === 'header' ? selectedBlockId : null" @open="(b) => openBlock('header', b)" />
+                  </div>
+                </li>
+              </ul>
               <ul class="sections">
-                <li
-                  v-for="(s, i) in list"
-                  :key="s.id"
-                  class="sec"
-                  :class="{ off: !s.enabled, dragging: dragIndex === i, fixed: followsMain }"
-                  :draggable="!followsMain"
-                  @dragstart="dragIndex = i"
-                  @dragenter.prevent="onDragEnter(i)"
-                  @dragover.prevent
-                  @dragend="dragIndex = null"
-                >
-                  <NIcon v-if="!followsMain" class="grip" size="16"><ReorderTwoOutline /></NIcon>
-                  <button type="button" class="sec-main" @click="select(s.id)">
-                    <span class="sec-name">{{ schema.sections[s.type]?.label ?? s.type }}<NTag v-if="s.type === fixedType" size="tiny" :bordered="false" style="margin-inline-start: 6px">{{ t('固定') }}</NTag><NTag v-if="s.settings.visibility && s.settings.visibility !== 'all'" size="tiny" :bordered="false" type="info" style="margin-inline-start: 6px">{{ s.settings.visibility === 'mobile' ? t('仅手机') : t('仅电脑') }}</NTag></span>
-                    <span v-if="sectionSummary(s)" class="sec-sub">{{ sectionSummary(s) }}</span>
-                  </button>
-                  <span v-if="!followsMain" class="mv">
-                    <button type="button" class="icon-btn" :disabled="i === 0" :aria-label="t('上移')" :title="t('上移')" @click="moveSection(s.id, -1)">
-                      <NIcon size="14"><ArrowUpOutline /></NIcon>
+                <li v-for="(s, i) in list" :key="s.id" class="sec-item" @dragenter.prevent="onDragEnter(i)" @dragover.prevent>
+                  <div
+                    class="sec"
+                    :class="{ off: !s.enabled, dragging: dragIndex === i, fixed: followsMain, on: selectedId === s.id }"
+                    :draggable="!followsMain"
+                    @dragstart="dragIndex = i"
+                    @dragend="dragIndex = null"
+                  >
+                    <NIcon v-if="!followsMain" class="grip" size="16"><ReorderTwoOutline /></NIcon>
+                    <button type="button" class="sec-main" @click="select(s.id)">
+                      <span class="sec-name">{{ schema.sections[s.type]?.label ?? s.type }}<NTag v-if="s.type === fixedType" size="tiny" :bordered="false" style="margin-inline-start: 6px">{{ t('固定') }}</NTag><NTag v-if="s.settings.visibility && s.settings.visibility !== 'all'" size="tiny" :bordered="false" type="info" style="margin-inline-start: 6px">{{ s.settings.visibility === 'mobile' ? t('仅手机') : t('仅电脑') }}</NTag></span>
+                      <span v-if="sectionSummary(s)" class="sec-sub">{{ sectionSummary(s) }}</span>
                     </button>
-                    <button type="button" class="icon-btn" :disabled="i === list.length - 1" :aria-label="t('下移')" :title="t('下移')" @click="moveSection(s.id, 1)">
-                      <NIcon size="14"><ArrowDownOutline /></NIcon>
+                    <span v-if="!followsMain" class="mv">
+                      <button type="button" class="icon-btn" :disabled="i === 0" :aria-label="t('上移')" :title="t('上移')" @click="moveSection(s.id, -1)">
+                        <NIcon size="14"><ArrowUpOutline /></NIcon>
+                      </button>
+                      <button type="button" class="icon-btn" :disabled="i === list.length - 1" :aria-label="t('下移')" :title="t('下移')" @click="moveSection(s.id, 1)">
+                        <NIcon size="14"><ArrowDownOutline /></NIcon>
+                      </button>
+                    </span>
+                    <button v-if="s.type !== fixedType" type="button" class="icon-btn" :aria-label="s.enabled ? t('隐藏') : t('显示')" @click="s.enabled = !s.enabled">
+                      <NIcon size="16"><EyeOutline v-if="s.enabled" /><EyeOffOutline v-else /></NIcon>
                     </button>
-                  </span>
-                  <button v-if="s.type !== fixedType" type="button" class="icon-btn" :aria-label="s.enabled ? t('隐藏') : t('显示')" @click="s.enabled = !s.enabled">
-                    <NIcon size="16"><EyeOutline v-if="s.enabled" /><EyeOffOutline v-else /></NIcon>
-                  </button>
-                  <button v-if="!followsMain && s.type !== fixedType" type="button" class="icon-btn" :aria-label="t('复制模块')" @click="duplicateSection(s)">
-                    <NIcon size="15"><CopyOutline /></NIcon>
-                  </button>
-                  <NIcon class="chev" size="14"><ChevronForwardOutline /></NIcon>
+                    <button v-if="!followsMain && s.type !== fixedType" type="button" class="icon-btn" :aria-label="t('复制模块')" @click="duplicateSection(s)">
+                      <NIcon size="15"><CopyOutline /></NIcon>
+                    </button>
+                    <button v-if="hasBlocks(schema.sections[s.type])" type="button" class="icon-btn" :aria-expanded="!!expanded[s.id]" :aria-label="expanded[s.id] ? t('收起子内容') : t('展开子内容')" @click="expanded[s.id] = !expanded[s.id]">
+                      <NIcon size="14"><ChevronDownOutline v-if="expanded[s.id]" /><ChevronForwardOutline v-else /></NIcon>
+                    </button>
+                    <NIcon v-else class="chev" size="14"><ChevronForwardOutline /></NIcon>
+                  </div>
+                  <div v-if="expanded[s.id] && hasBlocks(schema.sections[s.type])" class="sub">
+                    <div v-if="overriddenBy(`sections.${s.id}.blocks`).length" class="mk-note">
+                      {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`sections.${s.id}.blocks`).join('、')]) }}
+                    </div>
+                    <div v-else-if="sectionBlocksOver(s)" class="over-bar">
+                      <span>{{ t('本市场') }}</span>
+                      <button type="button" @click="restoreSectionBlocks(s)">{{ t('恢复主站点') }}</button>
+                    </div>
+                    <BlockTree :host="schema.sections[s.type]!" :blocks="s.blocks" :locked="followsMain" :selected-id="selectedId === s.id ? selectedBlockId : null" @open="(b) => openBlock(s.id, b)" />
+                  </div>
+                </li>
+              </ul>
+              <ul v-if="regionShown('footer')" class="sections pinned">
+                <li class="sec-item">
+                  <div class="sec fixed" :class="{ on: selectedId === 'footer' }">
+                    <button type="button" class="sec-main" @click="selectRegion('footer')">
+                      <span class="sec-name">{{ regionLabel('footer') }}<NTag size="tiny" :bordered="false" style="margin-inline-start: 6px">{{ t('固定') }}</NTag></span>
+                    </button>
+                    <button v-if="hasBlocks(schema.regions?.footer)" type="button" class="icon-btn" :aria-expanded="!!expanded.footer" :aria-label="expanded.footer ? t('收起子内容') : t('展开子内容')" @click="expanded.footer = !expanded.footer">
+                      <NIcon size="14"><ChevronDownOutline v-if="expanded.footer" /><ChevronForwardOutline v-else /></NIcon>
+                    </button>
+                  </div>
+                  <div v-if="expanded.footer && hasBlocks(schema.regions?.footer)" class="sub">
+                    <BlockTree :host="schema.regions!.footer!" :blocks="regionBlocks('footer')" :selected-id="selectedId === 'footer' ? selectedBlockId : null" @open="(b) => openBlock('footer', b)" />
+                  </div>
                 </li>
               </ul>
               <p v-if="!list.length" class="hint">{{ t('这个页面还没有模块，添加一个吧。') }}</p>
@@ -999,9 +1296,9 @@ onBeforeRouteLeave(async () => {
                 </button>
               </div>
               <NCollapse :default-expanded-names="['colors']" accordion>
-                <NCollapseItem v-for="(group, gkey) in schema.settings" :key="gkey" :title="group.label" :name="gkey">
+                <NCollapseItem v-for="[gkey, group] in settingsGroups" :key="gkey" :title="group.label" :name="gkey">
                   <div v-for="(field, key) in group.fields" v-show="fieldVisible(field, config.settings[gkey])" :key="gkey + key" class="fwrap" :class="{ over: settingOver(gkey, key) }">
-                    <FieldInput v-model="config.settings[gkey]![key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
+                    <FieldInput v-model="config.settings[gkey]![key]" :field="field" :media-urls="mediaUrls" :media-items="mediaById" library :schemes="schemes" @media="onMedia" />
                     <div v-if="settingOver(gkey, key)" class="over-bar">
                       <span>{{ t('本市场') }}</span>
                       <button type="button" @click="restoreSetting(gkey, key)">{{ t('恢复主站点') }}</button>
@@ -1073,19 +1370,8 @@ onBeforeRouteLeave(async () => {
 
     <ThemeSchedulesDrawer v-model:show="showSchedules" :theme-id="themeId" :market-id="marketId" :market-name="market?.name ?? null" />
 
-    <NDrawer v-model:show="showVersions" :width="380" placement="right">
-      <NDrawerContent :title="market ? t('历史版本 · {0}', [market.name]) : t('历史版本 · 主站点')" closable>
-        <p class="hint" style="margin-top: 0">{{ t('每次发布都会保存一个版本（最近 30 个）。恢复的版本先放进草稿，发布后才会生效。') }}</p>
-        <NEmpty v-if="!versions.length" :description="t('还没有发布过')" style="padding: 30px 0" />
-        <div v-for="(v, i) in versions" :key="v.id" class="version">
-          <div>
-            <div class="v-title">{{ formatDate(v.created_at) }}<NTag v-if="i === 0" size="tiny" :bordered="false" type="success" style="margin-left: 6px">{{ t('当前线上') }}</NTag></div>
-            <div class="hint" style="margin: 2px 0 0">{{ v.by ?? '—' }}{{ v.note ? ' · ' + v.note : '' }}</div>
-          </div>
-          <NButton v-if="i > 0" size="tiny" secondary @click="restoreVersion(v)">{{ t('恢复') }}</NButton>
-        </div>
-      </NDrawerContent>
-    </NDrawer>
+    <VersionsDrawer v-model:show="showVersions" :theme-id="themeId" :market-id="marketId" :market-name="market?.name ?? null"
+      :before-action="saveIfNeeded" @restored="onVersionRestored" />
   </div>
 </template>
 
@@ -1115,11 +1401,23 @@ onBeforeRouteLeave(async () => {
 .panel-title { flex: 1; font-weight: 600; }
 .panel-body { padding: 16px; overflow-y: auto; }
 .sections { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.sec-item { display: grid; gap: 4px; }
 .sec {
   display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 6px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--surface); cursor: grab;
 }
 .sec:hover { border-color: var(--brand-300); background: var(--brand-50); }
+.sec.on { border-color: var(--brand-500, #12A06B); }
+.sections.pinned { margin-bottom: 6px; }
+.sections.pinned + .sections { margin-bottom: 6px; }
+.sections.pinned .sec { background: #F7FAF8; }
+.sub { margin: 0 0 4px 18px; padding-inline-start: 8px; border-inline-start: 1px solid var(--border); }
+.sub-title { margin: 6px 0 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+.crumb { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-muted); }
+.crumb .panel-title { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.crumb-parent { border: none; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--ink-muted); white-space: nowrap; }
+.crumb-parent:hover { color: var(--brand-700); text-decoration: underline; }
+.block-type { margin: 0 0 12px; font-size: 12px; color: var(--ink-muted); }
 .sec.dragging { opacity: .4; }
 .sec.off .sec-name, .sec.off .sec-sub { color: var(--ink-muted); text-decoration: line-through; }
 .grip { color: var(--ink-muted); flex: none; }
@@ -1159,8 +1457,6 @@ onBeforeRouteLeave(async () => {
 .fwrap.over { border-left: 2px solid var(--brand-500, #12A06B); padding-left: 10px; margin-left: -12px; }
 .over-bar { display: flex; align-items: center; gap: 8px; margin: -6px 0 12px; font-size: 12px; color: var(--brand-700); }
 .over-bar button { border: none; background: none; padding: 0; color: var(--ink-muted); text-decoration: underline; cursor: pointer; font: inherit; }
-.version { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.v-title { font-size: 14px; font-weight: 500; }
 .stage { background: #E9EFEC; padding: 20px; overflow: auto; display: flex; justify-content: center; min-height: 0; }
 .frame-wrap { position: relative; width: 100%; height: 100%; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px rgba(28, 38, 33, .12); transition: width .25s ease; }
 .frame-wrap.mobile { width: 390px; max-width: 100%; }

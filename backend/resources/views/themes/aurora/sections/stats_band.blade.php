@@ -2,14 +2,14 @@
 @php
     $statItems = [];
     $real = ($s['auto'] ?? false) ? app(\App\Themes\SectionData::class)->storeStats() : [];
-    foreach ([1, 2, 3, 4] as $n) {
-        $value = trim((string) ($s["stat{$n}_value"] ?? ''));
-        $label = trim((string) ($s["stat{$n}_label"] ?? ''));
-        if (! empty($real[$n - 1]['value'])) {
-            [$value, $label] = [$real[$n - 1]['value'], $real[$n - 1]['label']];
+    foreach (array_values($section['blocks'] ?? []) as $i => $b) {
+        $value = trim((string) ($b['settings']['value'] ?? ''));
+        $label = trim((string) ($b['settings']['label'] ?? ''));
+        if (! empty($real[$i]['value'])) {   // positions 1–3: the store's real figures
+            [$value, $label] = [$real[$i]['value'], $real[$i]['label']];
         }
         if ($value !== '') {
-            $statItems[] = ['value' => $value, 'label' => $label];
+            $statItems[] = ['id' => $b['id'], 'value' => $value, 'label' => $label];
         }
     }
 @endphp
@@ -19,7 +19,7 @@
         @if ($s['heading'])<h2 class="display stats-h">{{ $s['heading'] }}</h2>@endif
         <dl class="stats cols-{{ count($statItems) }}">
             @foreach ($statItems as $st)
-                <div class="stat"><dt>{{ $st['label'] }}</dt><dd class="display">{{ $st['value'] }}</dd></div>
+                <div class="stat" data-block-id="{{ $st['id'] }}"><dt>{{ $st['label'] }}</dt><dd class="display">{{ $st['value'] }}</dd></div>
             @endforeach
         </dl>
     </div>

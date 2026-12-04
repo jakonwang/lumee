@@ -1,11 +1,11 @@
 {{-- "As seen in": press logos (or names) with an optional quote --}}
 @php
     $pressItems = [];
-    foreach (range(1, 6) as $n) {
-        $logo = $theme->image($s["logo{$n}"] ?? null);
-        $name = trim((string) ($s["name{$n}"] ?? ''));
+    foreach ($section['blocks'] ?? [] as $b) {
+        $logo = $theme->image($b['settings']['logo'] ?? null);
+        $name = trim((string) ($b['settings']['name'] ?? ''));
         if ($logo || $name !== '') {
-            $pressItems[] = ['logo' => $logo, 'name' => $name, 'link' => $s["link{$n}"] ?? ''];
+            $pressItems[] = ['id' => $b['id'], 'logo_id' => $b['settings']['logo'] ?? null, 'logo' => $logo, 'name' => $name, 'link' => (string) ($b['settings']['link'] ?? '')];
         }
     }
 @endphp
@@ -19,10 +19,10 @@
         @if ($pressItems)
             <ul class="press-list {{ ($s['grayscale'] ?? true) ? 'gray' : '' }}">
                 @foreach ($pressItems as $p)
-                    <li>
+                    <li data-block-id="{{ $p['id'] }}">
                         @if ($p['link'])<a href="{{ $p['link'] }}" target="_blank" rel="noopener nofollow">@endif
                         @if ($p['logo'])
-                            <img src="{{ $p['logo'] }}" alt="{{ $p['name'] }}" loading="lazy">
+                            <img src="{{ $p['logo'] }}" alt="{{ $theme->imageAlt($p['logo_id'], $p['name']) }}" loading="lazy">
                         @else
                             <span class="press-name display">{{ $p['name'] }}</span>
                         @endif

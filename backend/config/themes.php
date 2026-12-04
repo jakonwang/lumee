@@ -194,18 +194,32 @@ $aurora = [
                 'label' => '服务亮点（三栏）',
                 'fields' => [
                     'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => ''],
+                ],
+                'blocks' => ['feature' => ['label' => '亮点', 'title_field' => 'title', 'fields' => [
+                    'title' => ['type' => 'text', 'label' => '标题', 'max' => 60, 'default' => ''],
+                    'text' => ['type' => 'text', 'label' => '说明', 'max' => 140, 'default' => ''],
+                ]]],
+                'max_blocks' => 6,
+                'legacy_blocks' => ['block' => 'feature', 'count' => 3, 'map' => ['title' => 'item{n}_title', 'text' => 'item{n}_text'], 'present_if' => [], 'fields' => [
                     'item1_title' => ['type' => 'text', 'label' => '第 1 栏标题', 'max' => 60, 'default' => 'Free Shipping'],
                     'item1_text' => ['type' => 'text', 'label' => '第 1 栏说明', 'max' => 140, 'default' => 'On all orders over $99, worldwide.'],
                     'item2_title' => ['type' => 'text', 'label' => '第 2 栏标题', 'max' => 60, 'default' => '30-Day Returns'],
                     'item2_text' => ['type' => 'text', 'label' => '第 2 栏说明', 'max' => 140, 'default' => 'Not in love? Send it back, no questions asked.'],
                     'item3_title' => ['type' => 'text', 'label' => '第 3 栏标题', 'max' => 60, 'default' => 'Gift Ready'],
                     'item3_text' => ['type' => 'text', 'label' => '第 3 栏说明', 'max' => 140, 'default' => 'Every piece arrives in our signature box.'],
-                ],
+                ]],
             ],
             'faq' => [
                 'label' => '常见问题（折叠）',
                 'fields' => [
                     'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Frequently asked questions'],
+                ],
+                'blocks' => ['question' => ['label' => '问题', 'title_field' => 'question', 'fields' => [
+                    'question' => ['type' => 'text', 'label' => '问题', 'max' => 160, 'default' => ''],
+                    'answer' => ['type' => 'textarea', 'label' => '回答', 'max' => 800, 'default' => ''],
+                ]]],
+                'max_blocks' => 20,
+                'legacy_blocks' => ['block' => 'question', 'count' => 5, 'map' => ['question' => 'q{n}', 'answer' => 'a{n}'], 'present_if' => ['question'], 'fields' => [
                     'q1' => ['type' => 'text', 'label' => '问题 1', 'max' => 160, 'default' => 'How long does shipping take?'],
                     'a1' => ['type' => 'textarea', 'label' => '回答 1', 'max' => 800, 'default' => 'Orders ship within 1–2 business days and usually arrive in 5–10 days.'],
                     'q2' => ['type' => 'text', 'label' => '问题 2', 'max' => 160, 'default' => 'Can I return my order?'],
@@ -216,7 +230,7 @@ $aurora = [
                     'a4' => ['type' => 'textarea', 'label' => '回答 4', 'max' => 800, 'default' => ''],
                     'q5' => ['type' => 'text', 'label' => '问题 5', 'max' => 160, 'default' => ''],
                     'a5' => ['type' => 'textarea', 'label' => '回答 5', 'max' => 800, 'default' => ''],
-                ],
+                ]],
             ],
             'video' => [
                 'label' => '视频',
@@ -231,13 +245,27 @@ $aurora = [
                 'label' => '顾客评价',
                 'fields' => [
                     'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'What our customers say'],
+                    'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['grid' => '三栏卡片', 'quote_carousel' => '大字引言轮播', 'photo_cards' => '带照片的卡片'], 'default' => 'grid'],
+                    'source_header' => ['type' => 'header', 'label' => '评价来源'],
+                    'source' => ['type' => 'select', 'label' => '显示哪些评价', 'options' => ['manual' => '下面手动填写的', 'reviews' => '店铺里的真实商品评价'], 'default' => 'manual'],
+                    'min_rating' => ['type' => 'select', 'label' => '只显示几星以上', 'options' => ['4' => '4 星', '5' => '5 星'], 'default' => '5', 'visible_if' => ['source' => ['reviews']]],
+                    'limit' => ['type' => 'range', 'label' => '最多显示', 'min' => 3, 'max' => 12, 'step' => 1, 'default' => 6, 'visible_if' => ['source' => ['reviews']]],
+                ],
+                'blocks' => ['quote' => ['label' => '评价', 'title_field' => 'author', 'fields' => [
+                    'quote' => ['type' => 'textarea', 'label' => '评价内容', 'max' => 400, 'default' => ''],
+                    'author' => ['type' => 'text', 'label' => '评价人', 'max' => 60, 'default' => ''],
+                    'rating' => ['type' => 'select', 'label' => '星级', 'options' => ['1' => '1 星', '2' => '2 星', '3' => '3 星', '4' => '4 星', '5' => '5 星'], 'default' => '5'],
+                    'image' => ['type' => 'image', 'label' => '照片（可选）'],
+                ]]],
+                'max_blocks' => 12,
+                'legacy_blocks' => ['block' => 'quote', 'count' => 3, 'map' => ['quote' => 'quote{n}', 'author' => 'author{n}'], 'present_if' => ['quote'], 'fields' => [
                     'quote1' => ['type' => 'textarea', 'label' => '评价 1', 'max' => 400, 'default' => 'Beautiful quality and it arrived so quickly. Already ordered another one!'],
                     'author1' => ['type' => 'text', 'label' => '评价人 1', 'max' => 60, 'default' => 'Emma, London'],
                     'quote2' => ['type' => 'textarea', 'label' => '评价 2', 'max' => 400, 'default' => 'Exactly as pictured. The packaging made it the perfect gift.'],
                     'author2' => ['type' => 'text', 'label' => '评价人 2', 'max' => 60, 'default' => 'Sofia, Madrid'],
                     'quote3' => ['type' => 'textarea', 'label' => '评价 3', 'max' => 400, 'default' => 'Great customer service and easy returns. Highly recommend.'],
                     'author3' => ['type' => 'text', 'label' => '评价人 3', 'max' => 60, 'default' => 'Liam, New York'],
-                ],
+                ]],
             ],
         ],
 
@@ -277,6 +305,7 @@ foreach ($blocks['section_fields'] ?? [] as $type => $fields) {
     }
 }
 $aurora['templates'] = $blocks['templates'];
+$aurora['regions'] = $blocks['regions'];
 $aurora['kits'] = $blocks['kits'];
 
 /*
@@ -322,10 +351,11 @@ $fresh = array_replace_recursive($aurora, [
         'rich_text' => ['fields' => [
             'text' => ['default' => 'Share the story behind your store and what makes your products special.'],
         ]],
-        'features' => ['fields' => [
+        // Fresh's own third feature (also what a Fresh config saved before blocks falls back to)
+        'features' => ['legacy_blocks' => ['fields' => [
             'item3_title' => ['default' => 'Secure Checkout'],
             'item3_text' => ['default' => 'Pay safely with all major cards.'],
-        ]],
+        ]]],
     ],
 ]);
 // Sans-serif font choices (replace, don't merge, Aurora's serif list)
@@ -553,6 +583,7 @@ foreach ([
     'settings.header.layout' => 'logo_center', 'settings.header.sticky' => 'scroll_up',
     'settings.footer.layout' => 'columns', 'settings.style.animation' => 'subtle',
     'settings.cards.hover' => 'second_image', 'settings.cards.price_color' => 'ink', 'settings.cards.badge_style' => 'text',
+    'settings.cart.type' => 'drawer', 'settings.header.search_style' => 'overlay', 'settings.cards.quick_add' => true,
     'sections.hero.layout' => 'split_right', 'sections.collection_list.style' => 'overlay', 'sections.featured_products.layout' => 'carousel',
 ] as $path => $value) {
     [$kind, $owner, $field] = explode('.', $path);
@@ -562,10 +593,27 @@ foreach ([
     }
 }
 
-return [
+/*
+| A new section's blocks ("default_blocks") where the schema doesn't list them: the items its numbered fields
+| showed by default (per theme, so Fresh's third feature is its own), the same as migrating an empty section.
+*/
+$withDefaultBlocks = function (array $theme): array {
+    foreach ($theme['sections'] as $type => $def) {
+        if (! empty($def['blocks']) && ! isset($def['default_blocks']) && isset($def['legacy_blocks']['map'])) {
+            $theme['sections'][$type]['default_blocks'] = array_map(
+                fn ($b) => ['type' => $b['type'], 'settings' => $b['settings']],
+                \App\Themes\SectionBlocks::migrate($def, [], fn (array $f, $v) => $f['default'] ?? null),
+            );
+        }
+    }
+
+    return $theme;
+};
+
+return array_map($withDefaultBlocks, [
     'aurora' => $aurora,
     'fresh' => $fresh,
     'bold' => $bold,
     'luxe' => $luxe,
     'maison' => $maison,
-];
+]);

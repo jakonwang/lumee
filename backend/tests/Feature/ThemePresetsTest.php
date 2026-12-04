@@ -57,7 +57,16 @@ class ThemePresetsTest extends TestCase
             foreach ($p['sections'] as $i => [$type, $values]) {
                 $this->assertContains('home', $schema['sections'][$type]['on'], "$key: $type");
                 foreach ($values as $field => $value) {
-                    $this->assertSame($value, $config['sections'][$i]['settings'][$field], "$key: $type.$field");
+                    $section = $config['sections'][$i];
+                    if (! array_key_exists($field, $section['settings']) && ($target = \App\Themes\SectionBlocks::legacyTarget($schema['sections'][$type], $field))) {
+                        // A numbered item field (slide1_heading, q2…): on its block now
+                        $block = collect($section['blocks'])->firstWhere('id', $target[0].'-'.$target[1]);
+                        $this->assertNotNull($block, "$key: $type.$field (block)");
+                        $this->assertSame($value, $block['settings'][$target[2]], "$key: $type.$field");
+
+                        continue;
+                    }
+                    $this->assertSame($value, $section['settings'][$field], "$key: $type.$field");
                 }
             }
             foreach ($p['settings'] as $group => $fields) {

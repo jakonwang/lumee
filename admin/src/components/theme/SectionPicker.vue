@@ -42,6 +42,7 @@ const WIRE: Record<string, string> = {
   image_text: 'split', brand_story: 'split', rich_text: 'text', newsletter: 'form',
   features: 'icons', materials: 'icons', stats_band: 'stats', trust_bar: 'band', marquee: 'band', coupon_bar: 'band',
   certifications_bar: 'logos', press_logos: 'logos', testimonials: 'quote', product_reviews: 'quote',
+  featured_product: 'single', custom_html: 'code',
   video: 'video', hotspots: 'pins', ugc_wall: 'masonry', faq: 'list', product_qa: 'list', product_specs: 'list', shipping_eta: 'band', store_locator: 'map',
 }
 const wire = (type: string) => WIRE[type] ?? 'text'
@@ -196,6 +197,19 @@ const wire = (type: string) => WIRE[type] ?? 'text'
                 <rect class="acc" x="102" :y="21 + (n - 1) * 12" width="4" height="3" rx="1" />
               </template>
             </template>
+            <template v-else-if="wire(i.key) === 'single'">
+              <rect class="img" x="6" y="8" width="50" height="56" rx="3" />
+              <rect class="line" x="64" y="12" width="20" height="3" rx="1.5" />
+              <rect class="ink" x="64" y="20" width="44" height="5" rx="2" />
+              <rect class="acc" x="64" y="30" width="16" height="4" rx="2" />
+              <rect class="line" x="64" y="39" width="46" height="3" rx="1.5" /><rect class="line" x="64" y="45" width="38" height="3" rx="1.5" />
+              <rect class="acc" x="64" y="54" width="40" height="8" rx="4" />
+            </template>
+            <template v-else-if="wire(i.key) === 'code'">
+              <rect class="field" x="10" y="8" width="100" height="56" rx="3" />
+              <path class="acc-stroke" d="M26 28 L18 36 L26 44 M94 28 L102 36 L94 44 M66 24 L54 48" />
+              <rect class="line" x="34" y="30" width="16" height="3" rx="1.5" /><rect class="line" x="70" y="39" width="16" height="3" rx="1.5" />
+            </template>
             <template v-else-if="wire(i.key) === 'map'">
               <rect class="field" x="6" y="8" width="40" height="12" rx="2" /><rect class="field" x="6" y="24" width="40" height="12" rx="2" /><rect class="field" x="6" y="40" width="40" height="12" rx="2" />
               <rect class="img" x="50" y="8" width="64" height="56" rx="3" />
@@ -242,8 +256,12 @@ const wire = (type: string) => WIRE[type] ?? 'text'
 .wf .dark { fill: #3B4A44; }
 .wf .soft { fill: #E9EFEC; }
 .wf .acc { fill: var(--brand-500, #12A06B); }
+.wf .acc-stroke { fill: none; stroke: var(--brand-500, #12A06B); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.card.off .wf .acc-stroke { stroke: #B5C0BB; }
 .wf .q { fill: var(--brand-500, #12A06B); font: 700 22px Georgia, serif; }
-.card.off .wf .acc, .card.off .wf .q { fill: #B5C0BB; }
+.card.off .wf .acc, .card.off .wf .acc-stroke { fill: none; stroke: var(--brand-500, #12A06B); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.card.off .wf .acc-stroke { stroke: #B5C0BB; }
+.wf .q { fill: #B5C0BB; }
 .name { font-size: 13.5px; font-weight: 500; }
 .sub { font-size: 12px; color: var(--ink-muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sub.reason { color: var(--ink-muted); font-style: italic; }

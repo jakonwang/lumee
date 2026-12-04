@@ -5,12 +5,15 @@
             <div class="section-head"><h2 class="display">{{ $s['heading'] }}</h2></div>
         @endif
         <div class="features">
-            @foreach ([1, 2, 3] as $i)
-                @if ($s["item{$i}_title"] || $s["item{$i}_text"])
-                    <div class="feature">
-                        <span class="dot" style="background: {{ $gems[$i - 1] }}"></span>
-                        <h3>{{ $s["item{$i}_title"] }}</h3>
-                        <p>{{ $s["item{$i}_text"] }}</p>
+            {{-- The dot colour follows the block's place in the list (an empty one keeps its colour slot) --}}
+            @foreach (array_values($section['blocks'] ?? []) as $i => $b)
+                @php($ft = (string) ($b['settings']['title'] ?? ''))
+                @php($fx = (string) ($b['settings']['text'] ?? ''))
+                @if ($ft !== '' || $fx !== '')
+                    <div class="feature" data-block-id="{{ $b['id'] }}">
+                        <span class="dot" style="background: {{ $gems[$i % 3] }}"></span>
+                        <h3>{{ $ft }}</h3>
+                        <p>{{ $fx }}</p>
                     </div>
                 @endif
             @endforeach

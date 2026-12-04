@@ -200,8 +200,26 @@ class AiDesigner
             $texts = [];
             foreach ($home as $s) {
                 foreach ($schema['sections'][$s['type']]['fields'] ?? [] as $k => $f) {
-                    if (in_array($f['type'], ['text', 'textarea'], true) && trim((string) $s['settings'][$k]) !== '' && ! preg_match('/^code\d$/', $k)) {
+                    if (in_array($f['type'], ['text', 'textarea'], true) && trim((string) ($s['settings'][$k] ?? '')) !== '' && ! preg_match('/^code\d$/', $k)) {
                         $texts[] = ['id' => $s['id'], 'key' => $k, 'text' => (string) $s['settings'][$k], 'max' => $f['max'] ?? 255];
+                    }
+                }
+                // Block texts: id "{section}/{block}"
+                foreach ((array) ($s['blocks'] ?? []) as $b) {
+                    foreach (self::blockTextFields($schema['sections'][$s['type']]['blocks'][$b['type']]['fields'] ?? []) as $k => $f) {
+                        if (trim((string) ($b['settings'][$k] ?? '')) !== '') {
+                            $texts[] = ['id' => $s['id'].'/'.$b['id'], 'key' => $k, 'text' => (string) $b['settings'][$k], 'max' => $f['max'] ?? 255];
+                        }
+                    }
+                }
+            }
+            // Header / footer region texts: id "region:{name}/{block}"
+            foreach ((array) ($source['regions'] ?? []) as $name => $region) {
+                foreach ((array) ($region['blocks'] ?? []) as $b) {
+                    foreach (self::blockTextFields($schema['regions'][$name]['blocks'][$b['type']]['fields'] ?? []) as $k => $f) {
+                        if (trim((string) ($b['settings'][$k] ?? '')) !== '') {
+                            $texts[] = ['id' => "region:$name/".$b['id'], 'key' => $k, 'text' => (string) $b['settings'][$k], 'max' => $f['max'] ?? 255];
+                        }
                     }
                 }
             }
@@ -225,6 +243,7 @@ class AiDesigner
 
             $target = $this->markets->effective($row, $to);
             $byId = collect($home)->keyBy('id')->all();
+            $regions = (array) ($source['regions'] ?? []);
             foreach ((array) ($r['items'] ?? []) as $it) {
                 $id = (string) ($it['id'] ?? '');
                 $key = (string) ($it['key'] ?? '');
@@ -232,11 +251,25 @@ class AiDesigner
                 if ($id === 'settings' && in_array($key, ['header.announcement_text', 'product.perks', 'footer.tagline'], true)) {
                     [$g, $k] = explode('.', $key);
                     $target['settings'][$g][$k] = $text;
+                } elseif (preg_match('#^region:(header|footer)/(.+)$#', $id, $m) && isset($regions[$m[1]])) {
+                    foreach ($regions[$m[1]]['blocks'] as $i => $b) {
+                        if ($b['id'] === $m[2] && isset(self::blockTextFields($schema['regions'][$m[1]]['blocks'][$b['type']]['fields'] ?? [])[$key])) {
+                            $regions[$m[1]]['blocks'][$i]['settings'][$key] = $text;
+                        }
+                    }
+                } elseif (str_contains($id, '/') && isset($byId[explode('/', $id, 2)[0]])) {
+                    [$sid, $bid] = explode('/', $id, 2);
+                    foreach ((array) ($byId[$sid]['blocks'] ?? []) as $i => $b) {
+                        if ($b['id'] === $bid && isset(self::blockTextFields($schema['sections'][$byId[$sid]['type']]['blocks'][$b['type']]['fields'] ?? [])[$key])) {
+                            $byId[$sid]['blocks'][$i]['settings'][$key] = $text;
+                        }
+                    }
                 } elseif (isset($byId[$id]) && array_key_exists($key, $byId[$id]['settings'])
                     && in_array($schema['sections'][$byId[$id]['type']]['fields'][$key]['type'] ?? null, ['text', 'textarea'], true)) {
                     $byId[$id]['settings'][$key] = $text;
                 }
             }
+            $target['regions'] = $regions ?: ($target['regions'] ?? []);
             $target['settings']['header']['announcement_enabled'] = (bool) ($source['settings']['header']['announcement_enabled'] ?? true);
             $target['sections'] = array_values($byId);
             $target = $this->themes->sanitize($row->theme, $target);
@@ -250,6 +283,12 @@ class AiDesigner
     }
 
     // ── building blocks ──────────────────────────────────────────────────────
+
+    /** Fields of a block whose text the AI may write (plain text; rich text as plain text too). */
+    private static function blockTextFields(array $fields): array
+    {
+        return array_filter($fields, fn ($f) => in_array($f['type'] ?? null, ['text', 'textarea', 'richtext'], true));
+    }
 
     private function current(StoreTheme $row, ?Market $market): array
     {
@@ -333,7 +372,23 @@ class AiDesigner
                 default => "$k: {$f['type']}".(isset($f['max']) ? " (max {$f['max']} chars)" : ''),
             })->implode('; ');
 
-            return "- $type ({$d['label']}".(isset($d['max_per_page']) ? ', at most '.$d['max_per_page'] : '')."): $fields";
+            $blocks = collect($d['blocks'] ?? [])->map(function ($b, $bt) {
+                $bf = collect($b['fields'])->reject(fn ($f) => in_array($f['type'], ['header', 'paragraph'], true))->map(fn ($f, $k) => match ($f['type']) {
+                    'image' => "$k: image (leave it out)",
+                    'select' => "$k: one of ".implode('|', array_keys($f['options'])),
+                    'range' => "$k: number {$f['min']}–{$f['max']}",
+                    'checkbox' => "$k: true|false",
+                    'product' => "$k: product id from the list",
+                    'url' => "$k: link",
+                    'richtext' => "$k: plain text".(isset($f['max']) ? " (max {$f['max']} chars)" : ''),
+                    default => "$k: {$f['type']}".(isset($f['max']) ? " (max {$f['max']} chars)" : ''),
+                })->implode(', ');
+
+                return "$bt".(isset($b['limit']) ? " (at most {$b['limit']})" : '').(! empty($b['required']) ? ' (required)' : '')." [$bf]";
+            })->implode('; ');
+
+            return "- $type ({$d['label']}".(isset($d['max_per_page']) ? ', at most '.$d['max_per_page'] : '')."): $fields"
+                .($blocks !== '' ? "\n    blocks (up to ".($d['max_blocks'] ?? 12)."): $blocks" : '');
         })->implode("\n");
         $fixed = $schema['templates'][$kind]['fixed'] ?? null;
         $kits = collect($schema['kits'] ?? [])->map(fn ($k, $key) => "$key ({$k['name']})")->implode(', ');
@@ -345,6 +400,7 @@ class AiDesigner
                 ? 'Build this page from the brief: pick 4–8 blocks in a strong order (phones first: products early), fill every field, and write all shopper-facing text yourself.'
                 : 'Change the page as the merchant asks and keep everything else as it is.',
             'Return "sections" as the complete list of blocks for this page, in order. For a block you keep, use its id and include only the settings you change. For a new block, use an empty id and fill its fields.',
+            'Some blocks contain repeated items ("blocks": slides, questions, quotes, stats…). Give "blocks" as the complete list of items in order (type + settings) when you change any of them, or an empty list to keep them as they are.',
             $locked ? 'IMPORTANT: this market follows the main site\'s page structure: keep exactly the same blocks (same ids, same order, nothing added or removed). Only change field values or enabled.' : '',
             $fixed ? "The block \"$fixed\" is the page's own content: keep it." : '',
             'Products, collections and discount codes: use ONLY ids / handles / codes from the lists below. Never invent products, prices, numbers or promises. When you mention shipping, returns, installments, payment or duties, use these exact facts: '.implode(' | ', $cand['facts']).'.',
@@ -400,7 +456,16 @@ class AiDesigner
             $vals = collect($s['settings'])->filter(fn ($v, $k) => $v !== null && $v !== '' && ($schema['sections'][$s['type']]['fields'][$k]['type'] ?? '') !== 'image')
                 ->map(fn ($v) => is_string($v) ? Str::limit($v, 120) : $v)->all();
 
-            return "- id={$s['id']} type={$s['type']}".($s['enabled'] ? '' : ' (hidden)').' '.json_encode($vals, JSON_UNESCAPED_UNICODE);
+            $items = collect($s['blocks'] ?? [])->map(function ($b) use ($schema, $s) {
+                $fields = $schema['sections'][$s['type']]['blocks'][$b['type']]['fields'] ?? [];
+                $v = collect($b['settings'])->filter(fn ($v, $k) => $v !== null && $v !== '' && ($fields[$k]['type'] ?? '') !== 'image')
+                    ->map(fn ($v) => is_string($v) ? Str::limit(strip_tags($v), 80) : $v)->all();
+
+                return ['type' => $b['type']] + ($b['enabled'] ? [] : ['hidden' => true]) + $v;
+            })->all();
+
+            return "- id={$s['id']} type={$s['type']}".($s['enabled'] ? '' : ' (hidden)').' '.json_encode($vals, JSON_UNESCAPED_UNICODE)
+                .($items ? ' blocks='.json_encode($items, JSON_UNESCAPED_UNICODE) : '');
         })->implode("\n");
     }
 
@@ -414,8 +479,10 @@ class AiDesigner
             'summary' => ['type' => 'array', 'items' => ['type' => 'string']],
             'kit' => ['type' => 'string', 'enum' => ['', ...$kits]],
             'settings' => $pairs('path'),
-            'sections' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'type', 'enabled', 'settings'],
-                'properties' => ['id' => ['type' => 'string'], 'type' => ['type' => 'string', 'enum' => array_values($types)], 'enabled' => ['type' => 'boolean'], 'settings' => $pairs('key')]]],
+            'sections' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'type', 'enabled', 'settings', 'blocks'],
+                'properties' => ['id' => ['type' => 'string'], 'type' => ['type' => 'string', 'enum' => array_values($types)], 'enabled' => ['type' => 'boolean'], 'settings' => $pairs('key'),
+                    'blocks' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['type', 'settings'],
+                        'properties' => ['type' => ['type' => 'string'], 'settings' => $pairs('key')]]]]]],
         ]];
     }
 
@@ -461,12 +528,10 @@ class AiDesigner
                 $block = $this->themes->newSection($theme, $type);
             }
             $block['enabled'] = (bool) ($raw['enabled'] ?? true);
-            foreach ((array) ($raw['settings'] ?? []) as $pair) {
-                $key = (string) ($pair['key'] ?? '');
-                $value = (string) ($pair['value'] ?? '');
-                $f = $def['fields'][$key] ?? null;
-                if (! $f || in_array($f['type'], ['image', 'line'], true)) {
-                    continue;
+            // A value Claude gives for a field: only ids, handles and codes from the candidates; never images
+            $accept = function (?array $f, string $key, string $value) use ($type, $productIds, $collectionIds, $handles, $codes): array {
+                if (! $f || in_array($f['type'], ['image', 'line', 'header', 'paragraph', 'html', 'css'], true)) {
+                    return [false, null];
                 }
                 $ok = match (true) {
                     $f['type'] === 'product' => $value === '' || in_array((int) $value, $productIds, true),
@@ -475,9 +540,59 @@ class AiDesigner
                     $type === 'coupon_bar' && (bool) preg_match('/^code\d$/', $key) => $value === '' || in_array($value, $codes, true),
                     default => true,
                 };
-                if ($ok) {
-                    $block['settings'][$key] = $value === '' && in_array($f['type'], ['product', 'collection'], true) ? null : $value;
+                if ($ok && $f['type'] === 'richtext') {
+                    $value = \App\Support\SafeHtml::plainToRich(strip_tags($value));
                 }
+
+                return [$ok, $value === '' && in_array($f['type'], ['product', 'collection'], true) ? null : $value];
+            };
+            $block['blocks'] ??= [];
+            foreach ((array) ($raw['settings'] ?? []) as $pair) {
+                $key = (string) ($pair['key'] ?? '');
+                $value = (string) ($pair['value'] ?? '');
+                if (! isset($def['fields'][$key]) && ($target = SectionBlocks::legacyTarget($def, $key))) {
+                    // A numbered field ("slide1_heading"): the item it stands for
+                    [$bt, $n, $bk] = $target;
+                    [$ok, $v] = $accept($def['blocks'][$bt]['fields'][$bk] ?? null, $bk, $value);
+                    $at = collect($block['blocks'])->search(fn ($b) => $b['id'] === "$bt-$n");
+                    if ($ok && $at === false && count($block['blocks']) < ($def['max_blocks'] ?? SectionBlocks::DEFAULT_MAX)) {
+                        $block['blocks'][] = ['id' => "$bt-$n", 'type' => $bt, 'enabled' => true, 'settings' => SectionBlocks::fieldDefaults($def['blocks'][$bt]['fields'])];
+                        $at = count($block['blocks']) - 1;
+                    }
+                    if ($ok && $at !== false) {
+                        $block['blocks'][$at]['settings'][$bk] = $v;
+                    }
+
+                    continue;
+                }
+                [$ok, $v] = $accept($def['fields'][$key] ?? null, $key, $value);
+                if ($ok) {
+                    $block['settings'][$key] = $v;
+                }
+            }
+            // Repeated items: the complete new list; the n-th item of a type keeps the n-th one's images and id
+            $items = array_values(array_filter((array) ($raw['blocks'] ?? []), fn ($b) => is_array($b) && isset($def['blocks'][(string) ($b['type'] ?? '')])));
+            if ($items) {
+                $previous = [];
+                foreach ($block['blocks'] as $b) {
+                    $previous[$b['type']][] = $b;
+                }
+                $new = [];
+                $seen = [];
+                foreach ($items as $item) {
+                    $bt = (string) $item['type'];
+                    $n = $seen[$bt] = ($seen[$bt] ?? 0) + 1;
+                    $b = $previous[$bt][$n - 1] ?? ['id' => '', 'type' => $bt, 'enabled' => true, 'settings' => SectionBlocks::fieldDefaults($def['blocks'][$bt]['fields'])];
+                    foreach ((array) ($item['settings'] ?? []) as $pair) {
+                        $key = (string) ($pair['key'] ?? '');
+                        [$ok, $v] = $accept($def['blocks'][$bt]['fields'][$key] ?? null, $key, (string) ($pair['value'] ?? ''));
+                        if ($ok) {
+                            $b['settings'][$key] = $v;
+                        }
+                    }
+                    $new[] = $b;
+                }
+                $block['blocks'] = $new;
             }
             $out[] = $block;
         }
@@ -515,10 +630,15 @@ class AiDesigner
                 report($e);   // the GD banner is still a good banner
             }
         }
-        $key = $list[$i]['type'] === 'slideshow' ? ['slide1_image', 'slide1_mobile_image'] : ['image', null];
-        $list[$i]['settings'][$key[0]] = $this->banners->store($store, $desktop);
-        if ($key[1]) {
-            $list[$i]['settings'][$key[1]] = $this->banners->store($store, $images['mobile']);
+        if ($list[$i]['type'] === 'slideshow') {
+            // The first slide (made when the slideshow has none)
+            if (empty($list[$i]['blocks'])) {
+                $list[$i]['blocks'] = [['id' => 'slide-1', 'type' => 'slide', 'enabled' => true, 'settings' => []]];
+            }
+            $list[$i]['blocks'][0]['settings']['image'] = $this->banners->store($store, $desktop);
+            $list[$i]['blocks'][0]['settings']['mobile_image'] = $this->banners->store($store, $images['mobile']);
+        } else {
+            $list[$i]['settings']['image'] = $this->banners->store($store, $desktop);
         }
         $config = $this->setList($config, $place, $list);
     }
@@ -538,7 +658,7 @@ class AiDesigner
         foreach ($a as $id => $s) {
             if (! $b->has($id)) {
                 $out[] = __('新增「:p0」', ['p0' => $label($s['type'])]);
-            } elseif ($b[$id]['settings'] != $s['settings'] || $b[$id]['enabled'] !== $s['enabled']) {
+            } elseif ($b[$id]['settings'] != $s['settings'] || $b[$id]['enabled'] !== $s['enabled'] || ($b[$id]['blocks'] ?? []) != ($s['blocks'] ?? [])) {
                 $out[] = $s['enabled'] ? __('修改「:p0」', ['p0' => $label($s['type'])]) : __('隐藏「:p0」', ['p0' => $label($s['type'])]);
             }
         }

@@ -8,7 +8,7 @@
         @if ($split)
             <div class="nl-media" data-reveal>
                 @if ($img)
-                    <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" loading="lazy">
+                    <img {{ \App\Media\Img::attrs($img, 'half') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif loading="lazy">
                 @else
                     <div class="nl-ph"><img src="{{ $theme->placeholderUrl() }}" alt=""></div>
                 @endif

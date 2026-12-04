@@ -6,7 +6,7 @@
         @if ($media)
         <div class="it-media">
             @if ($img)
-                <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" loading="lazy">
+                <img {{ \App\Media\Img::attrs($img, 'half') }} alt="{{ $theme->imageAlt($s['image'] ?? null) }}" @if ($focal = $theme->focalStyle($s['image'] ?? null)) style="{{ $focal }}" @endif loading="lazy">
             @else
                 <div class="it-placeholder"><img src="{{ $theme->placeholderUrl() }}" alt=""></div>
             @endif

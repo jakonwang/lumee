@@ -53,7 +53,7 @@
 @push('scripts')
 <script>
     // Featured products carousel: the arrows scroll the row by a screenful; they grey out at either end
-    document.querySelectorAll('.fp-rail').forEach(function (sec) {
+    lumeeSection('.fp-rail', function (sec) {
         const row = sec.querySelector('.grid.rail'), arrows = sec.querySelectorAll('.fp-arrow');
         if (!row) return;
         const rtl = getComputedStyle(row).direction === 'rtl';
@@ -66,7 +66,7 @@
         });
         row.addEventListener('scroll', paint, { passive: true });
         paint();
-    });
+    }, { select: function (sec, card) { card.scrollIntoView({ block: 'nearest', inline: 'start' }); } });
 </script>
 @endpush
 @endonce

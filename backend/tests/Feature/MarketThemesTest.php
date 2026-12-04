@@ -164,7 +164,7 @@ class MarketThemesTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => 'Bearer '.$b['token'], 'X-Store-Id' => (string) $b['stores'][0]['id']])
             ->postJson("/api/admin/theme/versions/{$versions[1]['id']}/restore")->assertNotFound();
-        $this->assertSame(2, ThemeVersion::withoutGlobalScope('store')->where('market_id', $this->mx)->count());
+        $this->assertSame(2, ThemeVersion::withoutGlobalScope('store')->where('market_id', $this->mx)->whereNotIn('source', \App\Themes\MarketThemes::DRAFT_SOURCES)->count());
     }
 
     public function test_market_texts_are_not_replaced_by_theme_translations(): void

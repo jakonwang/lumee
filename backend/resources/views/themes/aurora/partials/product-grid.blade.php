@@ -1,7 +1,8 @@
 {{--
     Product card grid. Expects $products (with variants loaded), optional $columns (3|4|5), $mobileColumns (1|2),
     $compare (false hides "Compare") and $rail (true = one scrolling row, see featured_products).
-    Theme settings › product cards: hover effect (second picture), price colour, badge style, "New" badge.
+    Theme settings › product cards: hover effect (second picture), price colour, badge style, "New" badge, quick add
+    (partials/quick-add: a button under the card when the setting is on).
 --}}
 @php($cardSwatches = \App\Catalog\Swatches::forCards($products))
 @php($cardHover = $theme->setting('cards.hover') ?: 'zoom')
@@ -55,6 +56,7 @@
                 @if ($soldOut)@if ($cardBadges === 'theme')<span class="sold">{{ __('Sold out') }}</span>@endif @elseif ($preorder && $product->variants->sum('inventory_quantity') <= 0)<span class="sold">{{ __('Pre-order') }}</span>@endif
             </div>
         </a>
+        @include($theme->view('partials.quick-add'), ['qaProduct' => $product, 'qaCompact' => false])
         @if ($compare ?? true)
             <label class="cmp-pick"><input type="checkbox" data-compare="{{ $product->id }}"><span>{{ __('Compare') }}</span></label>
         @endif

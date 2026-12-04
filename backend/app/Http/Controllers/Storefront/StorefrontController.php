@@ -64,6 +64,18 @@ class StorefrontController extends Controller
         return view($current->themeView('product'), compact('product', 'reviews', 'reviewSettings', 'ratingBreakdown', 'related', 'together', 'bundle'));
     }
 
+    /**
+     * Quick add (theme settings › product cards): the variant picker for a product card, as an HTML fragment for the
+     * modal (picture, title, price, a button per option, add to bag). Never page-cached.
+     */
+    public function quickAdd(CurrentStore $current, string $handle): \Illuminate\Http\Response
+    {
+        $product = Product::active()->with('variants', 'images', 'options')->where('handle', $handle)->firstOrFail();
+        $html = view(app(ThemeContext::class)->view('partials.quick-add'), ['qaProduct' => $product, 'qaModal' => true])->render();
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store, private', 'X-Robots-Tag' => 'noindex']);
+    }
+
     /** "Email me when it's back" on a sold-out variant. */
     /** An affiliate's private stats page (link from the merchant). */
     public function affiliate(string $token): View

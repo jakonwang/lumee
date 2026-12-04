@@ -3,9 +3,10 @@
     colour swatch, a name and a short note; "care_list" shows them as a quiet list beside the heading.
 --}}
 @php
-    $cards = collect([1, 2, 3, 4])->map(fn ($n) => [
-        'img' => $theme->image($s["card{$n}_image"]), 'swatch' => $s["card{$n}_swatch"] ?: '#D4AF6A',
-        'title' => $s["card{$n}_title"], 'text' => $s["card{$n}_text"], 'link' => $s["card{$n}_link"],
+    $cards = collect($section['blocks'] ?? [])->map(fn ($b) => [
+        'id' => $b['id'], 'image' => $b['settings']['image'] ?? null,
+        'img' => $theme->image($b['settings']['image'] ?? null), 'swatch' => ($b['settings']['swatch'] ?? '') ?: '#D4AF6A',
+        'title' => (string) ($b['settings']['title'] ?? ''), 'text' => (string) ($b['settings']['text'] ?? ''), 'link' => (string) ($b['settings']['link'] ?? ''),
     ])->filter(fn ($c) => $c['title'] !== '')->values();
     $list = ($s['style'] ?? 'cards') === 'care_list';
 @endphp
@@ -21,10 +22,10 @@
         <ul class="mt-items n-{{ $cards->count() }}" role="list">
             @foreach ($cards as $c)
                 @php($tag = $c['link'] ? 'a' : 'div')
-                <li data-reveal>
+                <li data-block-id="{{ $c['id'] }}" data-reveal>
                     <{{ $tag }} class="mt-item" @if ($c['link']) href="{{ $c['link'] }}" @endif>
                         @if ($c['img'])
-                            <span class="mt-media"><img {{ \App\Media\Img::attrs($c['img'], 'thumb') }} alt="" loading="lazy"></span>
+                            <span class="mt-media"><img {{ \App\Media\Img::attrs($c['img'], 'thumb') }} alt="{{ $theme->imageAlt($c['image']) }}" @if ($focal = $theme->focalStyle($c['image'])) style="{{ $focal }}" @endif loading="lazy"></span>
                         @else
                             {{-- The swatch is a validated #RRGGBB colour (ThemeService) --}}
                             <span class="mt-media mt-swatch" style="--sw: {{ $c['swatch'] }}" aria-hidden="true"></span>

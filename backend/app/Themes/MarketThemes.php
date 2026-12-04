@@ -13,6 +13,9 @@ use App\Models\ThemeVersion;
  *   section_overrides  — block fields it changes ({block id: {field: value, enabled?}}), on the home page,
  *                        the product / collection / cart templates and landing pages (block ids are unique)
  *   sections           — null = the home page follows the main site; a list = the market's own home page
+ *   regions            — header / footer blocks the market replaces ({header: [blocks], footer: [blocks]})
+ * A section override "blocks" replaces that section's whole block list (key "sections.{id}.blocks").
+ * Layers saved before blocks may still override numbered fields ("slide2_heading"): they land on the block.
  *
  * The editor always works on a complete config. In a market it sends the whole config back and
  * the layer keeps only what differs from the main site (diff()), so everything the market didn't
@@ -41,13 +44,20 @@ class MarketThemes
             }
         }
         $overrides = (array) ($layer['section_overrides'] ?? []);
-        $patch = function (array $list) use ($overrides): array {
+        $sectionDefs = (array) config('themes.aurora.sections', []);   // numbered-field maps are the same in every theme
+        $patch = function (array $list) use ($overrides, $sectionDefs): array {
             foreach ($list as $i => $s) {
                 foreach ((array) ($overrides[$s['id']] ?? []) as $key => $value) {
                     if ($key === 'enabled') {
                         $list[$i]['enabled'] = (bool) $value;
+                    } elseif ($key === 'blocks') {
+                        if (is_array($value)) {
+                            $list[$i]['blocks'] = array_values($value);
+                        }
                     } elseif (array_key_exists($key, $s['settings'])) {
                         $list[$i]['settings'][$key] = $value;
+                    } elseif (is_array($s['blocks'] ?? null)) {
+                        $list[$i]['blocks'] = self::legacyOverride($sectionDefs[$s['type']] ?? [], $s['blocks'], (string) $key, $value);
                     }
                 }
             }
@@ -63,8 +73,38 @@ class MarketThemes
             $pages[$id] = $patch((array) $list);
         }
         $base['pages'] = (object) $pages;
+        foreach ((array) ($layer['regions'] ?? []) as $name => $blocks) {
+            if (is_array($blocks) && isset($base['regions'][$name])) {
+                $base['regions'][$name]['blocks'] = array_values($blocks);
+            }
+        }
 
         return $base;
+    }
+
+    /** A market override of a numbered field saved before blocks ("slide2_heading", "show_perks") → the block it belongs to now. */
+    private static function legacyOverride(array $def, array $blocks, string $key, mixed $value): array
+    {
+        if (($def['legacy_blocks']['special'] ?? null) === 'main_product' && $key === 'show_perks') {
+            foreach ($blocks as $i => $b) {
+                if (($b['type'] ?? null) === 'perks') {
+                    $blocks[$i]['enabled'] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+                }
+            }
+
+            return $blocks;
+        }
+        $target = SectionBlocks::legacyTarget($def, $key);
+        if ($target) {
+            [$type, $n, $field] = $target;
+            foreach ($blocks as $i => $b) {
+                if (($b['id'] ?? null) === "$type-$n") {
+                    $blocks[$i]['settings'][$field] = $value;
+                }
+            }
+        }
+
+        return $blocks;
     }
 
     /** What a market changes, given the main-site config and the (sanitized) config the market should show. */
@@ -101,8 +141,17 @@ class MarketThemes
             if ($e['enabled'] !== $s['enabled']) {
                 $o['enabled'] = $e['enabled'];
             }
+            // Any change to a section's blocks: the market keeps its own list of them
+            if (($e['blocks'] ?? []) !== ($s['blocks'] ?? [])) {
+                $o['blocks'] = $e['blocks'] ?? [];
+            }
             if ($o) {
                 $layer['section_overrides'][$s['id']] = $o;
+            }
+        }
+        foreach ((array) ($effective['regions'] ?? []) as $name => $region) {
+            if (($region['blocks'] ?? []) !== ($base['regions'][$name]['blocks'] ?? [])) {
+                $layer['regions'][$name] = $region['blocks'] ?? [];
             }
         }
 
@@ -135,6 +184,9 @@ class MarketThemes
                 }
             }
         }
+        foreach (array_keys((array) ($layer['regions'] ?? [])) as $name) {
+            $keys["regions.$name"] = true;
+        }
 
         return $keys;
     }
@@ -165,7 +217,8 @@ class MarketThemes
         $row = $this->row($theme, $market);
         $layer = $row ? ($draft ? ($row->draft ?? $row->published) : $row->published) : null;
 
-        return $this->apply($this->base($theme, $draft), $layer);
+        // Cleaned again: a layer saved before blocks may hold an own home page with numbered fields
+        return $this->themes->sanitize($theme->theme, $this->apply($this->base($theme, $draft), $layer), checkMedia: false);
     }
 
     /** Save the market's draft from a complete config (already sanitized). */
@@ -220,14 +273,35 @@ class MarketThemes
         $row->save();
     }
 
-    /** Keep a copy of what was published; the newest 30 per theme and market are kept. */
-    public function snapshot(StoreTheme $theme, ?Market $market, array $config, string $source, ?int $userId = null, ?string $note = null): void
+    /** Version sources that are draft checkpoints (kind "draft"): manual and automatic. Everything else is kind "published". */
+    public const DRAFT_SOURCES = ['checkpoint', 'autosave'];
+
+    /** How many versions are kept per theme and market, per bucket. */
+    public const KEEP = ['published' => 30, 'checkpoint' => 20, 'autosave' => 20];
+
+    public static function kind(string $source): string
+    {
+        return in_array($source, self::DRAFT_SOURCES, true) ? 'draft' : 'published';
+    }
+
+    /**
+     * Keep a copy of a config (published, or a draft checkpoint). Per theme and market the newest 30 published
+     * versions, 20 manual checkpoints and 20 automatic ones are kept, each pruned on its own.
+     */
+    public function snapshot(StoreTheme $theme, ?Market $market, array $config, string $source, ?int $userId = null, ?string $note = null): ThemeVersion
     {
         $v = new ThemeVersion(['store_theme_id' => $theme->id, 'market_id' => $market?->id, 'config' => $config, 'source' => $source, 'note' => $note, 'created_by' => $userId]);
         $v->forceFill(['store_id' => $theme->store_id])->save();
-        $q = fn () => ThemeVersion::withoutGlobalScope('store')->where('store_theme_id', $theme->id)->where('market_id', $market?->id);
-        $keep = $q()->orderByDesc('id')->limit(30)->pluck('id');
+        $bucket = in_array($source, self::DRAFT_SOURCES, true) ? $source : 'published';
+        $q = function () use ($theme, $market, $bucket) {
+            $q = ThemeVersion::withoutGlobalScope('store')->where('store_theme_id', $theme->id)->where('market_id', $market?->id);
+
+            return $bucket === 'published' ? $q->whereNotIn('source', self::DRAFT_SOURCES) : $q->where('source', $bucket);
+        };
+        $keep = $q()->orderByDesc('id')->limit(self::KEEP[$bucket])->pluck('id');
         $q()->whereNotIn('id', $keep)->delete();
+
+        return $v;
     }
 
     /** Markets that have a layer on this theme (customized), by id. @return array<int, StoreThemeMarket> */
@@ -240,6 +314,6 @@ class MarketThemes
     {
         $l = $row?->published ?? $row?->draft;
 
-        return $l && (! empty($l['settings']) || ! empty($l['section_overrides']) || is_array($l['sections'] ?? null));
+        return $l && (! empty($l['settings']) || ! empty($l['section_overrides']) || is_array($l['sections'] ?? null) || ! empty($l['regions']));
     }
 }

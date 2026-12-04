@@ -104,9 +104,10 @@ class AutoDesignTest extends TestCase
         $this->assertNotContains('flash_sale', $types);   // nothing on sale, no running promotion → skipped
         $this->assertSame('pill', $r['config']['settings']['style']['buttons']);   // the LatAm kit
         $this->assertSame('Envío gratis desde $980.00 · Devoluciones en 30 días', $r['config']['settings']['header']['announcement_text']);   // $49 × 20, in pesos
-        $slide = $r['config']['sections'][0]['settings'];
-        $this->assertSame('Regalos de Navidad', $slide['slide1_heading']);   // Christmas is Mexico's next event in its preparation window
-        $this->assertNotNull($slide['slide1_image']);
+        $slide = $r['config']['sections'][0]['blocks'][0]['settings'];
+        $this->assertSame(['slide-1', 'slide-2'], array_column($r['config']['sections'][0]['blocks'], 'id'));
+        $this->assertSame('Regalos de Navidad', $slide['heading']);   // Christmas is Mexico's next event in its preparation window
+        $this->assertNotNull($slide['image']);
         $this->assertSame(2, StoreMedia::withoutGlobalScope('store')->count());   // banner for computers and phones
         $this->assertSame([], array_values(array_filter($r['issues'], fn ($i) => $i['level'] === 'error')));
 

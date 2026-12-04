@@ -114,18 +114,73 @@ foreach (range(5, 8) as $n) {
     $moreCollections["collection_{$n}"] = ['type' => 'collection', 'label' => "分类 {$n}"];
 }
 
+/*
+| Phase 2: repeated items are blocks ("blocks" of a section type; ThemeService / SectionBlocks). The numbered
+| fields above stay as each section's "legacy_blocks": how a config saved before blocks becomes blocks (with
+| the old defaults, so it renders exactly as before). "default_blocks" are derived from them (config/themes.php).
+*/
+$legacy = fn (string $block, int|array $count, array $map, array $presentIf, array $fields) => [
+    'block' => $block, 'count' => $count, 'map' => $map, 'present_if' => $presentIf, 'fields' => $fields,
+];
+$slideBlock = ['label' => '幻灯片', 'title_field' => 'heading', 'fields' => [
+    'image' => ['type' => 'image', 'label' => '图片（电脑）'],
+    'mobile_image' => ['type' => 'image', 'label' => '图片（手机，可选，竖图更好）'],
+    'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => ''],
+    'text' => ['type' => 'text', 'label' => '说明', 'max' => 160, 'default' => ''],
+    'button' => ['type' => 'text', 'label' => '按钮文字', 'max' => 40, 'default' => ''],
+    'link' => ['type' => 'url', 'label' => '链接', 'default' => ''],
+]];
+$pointBlock = ['label' => '热点', 'fields' => [
+    'product' => ['type' => 'product', 'label' => '商品'],
+    'x' => ['type' => 'range', 'label' => '横向位置', 'min' => 0, 'max' => 100, 'step' => 1, 'unit' => '%', 'default' => 50],
+    'y' => ['type' => 'range', 'label' => '纵向位置', 'min' => 0, 'max' => 100, 'step' => 1, 'unit' => '%', 'default' => 50],
+]];
+$statBlock = ['label' => '数字', 'title_field' => 'value', 'fields' => [
+    'value' => ['type' => 'text', 'label' => '数字（例如 120+、50k）', 'max' => 16, 'default' => ''],
+    'label' => ['type' => 'text', 'label' => '说明', 'max' => 60, 'default' => ''],
+]];
+$logoBlock = ['label' => '媒体', 'title_field' => 'name', 'fields' => [
+    'logo' => ['type' => 'image', 'label' => 'Logo'],
+    'name' => ['type' => 'text', 'label' => '名称（没有 Logo 时显示文字）', 'max' => 40, 'default' => ''],
+    'link' => ['type' => 'url', 'label' => '报道链接（可选）', 'default' => ''],
+]];
+$tileBlock = ['label' => '礼物卡片', 'title_field' => 'label', 'fields' => [
+    'image' => ['type' => 'image', 'label' => '图片（不上传则用店铺商品图）'],
+    'label' => ['type' => 'text', 'label' => '名称', 'max' => 60, 'default' => ''],
+    'sub' => ['type' => 'text', 'label' => '说明', 'max' => 80, 'default' => ''],
+    'link' => ['type' => 'url', 'label' => '链接', 'default' => '/collections/all'],
+]];
+$cellBlock = ['label' => '推广格', 'title_field' => 'heading', 'fields' => [
+    'image' => ['type' => 'image', 'label' => '图片（不上传则用店铺商品图）'],
+    'mobile_image' => ['type' => 'image', 'label' => '手机图片（可选）'],
+    'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => ''],
+    'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => ''],
+    'button' => ['type' => 'text', 'label' => '按钮文字', 'max' => 40, 'default' => ''],
+    'link' => ['type' => 'url', 'label' => '链接', 'default' => '/collections/all'],
+    'position' => ['type' => 'select', 'label' => '文字位置', 'options' => $positions, 'default' => 'bottom_left'],
+]];
+$materialBlock = ['label' => '材质卡片', 'title_field' => 'title', 'fields' => [
+    'image' => ['type' => 'image', 'label' => '图片（不上传则显示色块）'],
+    'swatch' => ['type' => 'color', 'label' => '色块颜色', 'default' => '#D4AF6A'],
+    'title' => ['type' => 'text', 'label' => '名称', 'max' => 60, 'default' => ''],
+    'text' => ['type' => 'textarea', 'label' => '说明（建议两行以内）', 'max' => 200, 'default' => ''],
+    'link' => ['type' => 'url', 'label' => '链接（可选）', 'default' => ''],
+]];
+
 return [
     'sections' => [
         // ── Home and campaign pages ──
         'slideshow' => [
             'label' => '轮播横幅', 'on' => ['home', 'page'],
             'fields' => [
-                ...$slides,
                 'height' => ['type' => 'select', 'label' => '高度', 'options' => ['small' => '小', 'medium' => '中', 'large' => '大'], 'default' => 'medium'],
                 'autoplay' => ['type' => 'checkbox', 'label' => '自动播放', 'default' => true],
                 'interval' => ['type' => 'range', 'label' => '切换间隔', 'min' => 3, 'max' => 10, 'step' => 1, 'unit' => '秒', 'default' => 5],
                 'overlay' => ['type' => 'range', 'label' => '图片遮罩', 'min' => 0, 'max' => 70, 'step' => 5, 'unit' => '%', 'default' => 25],
             ],
+            'blocks' => ['slide' => $slideBlock], 'min_blocks' => 1, 'max_blocks' => 8,
+            'legacy_blocks' => $legacy('slide', 3, ['image' => 'slide{n}_image', 'mobile_image' => 'slide{n}_mobile_image', 'heading' => 'slide{n}_heading',
+                'text' => 'slide{n}_text', 'button' => 'slide{n}_button', 'link' => 'slide{n}_link'], ['image', 'heading'], $slides),
         ],
         'category_circles' => [
             'label' => '圆形分类入口', 'on' => $everywhere,
@@ -200,8 +255,10 @@ return [
             'fields' => [
                 'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => 'Shop the look'],
                 'image' => ['type' => 'image', 'label' => '场景图'],
-                ...$points,
             ],
+            'blocks' => ['point' => $pointBlock], 'max_blocks' => 6,
+            'default_blocks' => [['type' => 'point', 'settings' => ['x' => 30, 'y' => 40]], ['type' => 'point', 'settings' => ['x' => 55, 'y' => 60]], ['type' => 'point', 'settings' => ['x' => 75, 'y' => 35]]],
+            'legacy_blocks' => $legacy('point', 3, ['product' => 'point{n}_product', 'x' => 'point{n}_x', 'y' => 'point{n}_y'], ['product'], $points),
         ],
         'gift_guide' => [
             'label' => '礼物指南（按预算、对象、场合挑礼物）', 'on' => ['home', 'page'],
@@ -209,15 +266,18 @@ return [
                 'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Gifting'],
                 'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Find the perfect gift'],
                 'style' => ['type' => 'select', 'label' => '样式', 'options' => ['tiles' => '图片卡片', 'pills' => '文字胶囊'], 'default' => 'tiles'],
-                ...$giftTiles,
             ],
+            'blocks' => ['tile' => $tileBlock], 'max_blocks' => 6,
+            'legacy_blocks' => $legacy('tile', 4, ['image' => 'tile{n}_image', 'label' => 'tile{n}_label', 'sub' => 'tile{n}_sub', 'link' => 'tile{n}_link'], ['label'], $giftTiles),
         ],
         'promo_grid' => [
             'label' => '图片拼贴（大图推广格）', 'on' => ['home', 'page'],
             'fields' => [
                 'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['1_large_2_stacked' => '左边一大格 + 右边两小格', '3_equal' => '三格等宽', '2_equal' => '两格等宽'], 'default' => '1_large_2_stacked'],
-                ...$promoCells,
             ],
+            'blocks' => ['cell' => $cellBlock], 'max_blocks' => 3,
+            'legacy_blocks' => $legacy('cell', ['field' => 'layout', 'map' => ['2_equal' => 2], 'default' => 3], ['image' => 'cell{n}_image', 'mobile_image' => 'cell{n}_mobile_image',
+                'eyebrow' => 'cell{n}_eyebrow', 'heading' => 'cell{n}_heading', 'button' => 'cell{n}_button', 'link' => 'cell{n}_link', 'position' => 'cell{n}_position'], ['heading', 'image'], $promoCells),
         ],
         'materials' => [
             'label' => '材质与保养（925 银、18K 镀金、防过敏…）', 'on' => ['home', 'page'],
@@ -225,7 +285,25 @@ return [
                 'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Materials & care'],
                 'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Made to be worn every day'],
                 'style' => ['type' => 'select', 'label' => '样式', 'options' => ['cards' => '卡片', 'care_list' => '保养清单'], 'default' => 'cards'],
-                ...$materialCards,
+            ],
+            'blocks' => ['material' => $materialBlock], 'max_blocks' => 6,
+            'legacy_blocks' => $legacy('material', 4, ['image' => 'card{n}_image', 'swatch' => 'card{n}_swatch', 'title' => 'card{n}_title', 'text' => 'card{n}_text', 'link' => 'card{n}_link'], ['title'], $materialCards),
+        ],
+        'featured_product' => [
+            'label' => '单品聚焦', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Featured'],
+                'featured_product' => ['type' => 'product', 'label' => '商品（不选则显示最新商品）'],
+                'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['image_left' => '左图右文', 'image_right' => '左文右图'], 'default' => 'image_left'],
+                'show_description' => ['type' => 'checkbox', 'label' => '显示商品描述', 'default' => true],
+                'button_label' => ['type' => 'text', 'label' => '按钮文字', 'max' => 40, 'default' => 'Add to bag'],
+            ],
+        ],
+        'custom_html' => [
+            'label' => '自定义 HTML', 'on' => ['home', 'page', 'product', 'collection', 'line', 'cart'],
+            'fields' => [
+                'html_help' => ['type' => 'paragraph', 'label' => '可以用常见的排版标签、图片（https）和 YouTube / Vimeo 视频；脚本、表单和样式属性会被自动去掉。'],
+                'html' => ['type' => 'html', 'label' => 'HTML', 'max' => 20000, 'default' => ''],
             ],
         ],
 
@@ -233,8 +311,39 @@ return [
         'main_product' => [
             'label' => '商品信息（图片、价格、购买）', 'on' => ['product'], 'max_per_page' => 1,
             'fields' => [
-                'show_perks' => ['type' => 'checkbox', 'label' => '显示购买保障', 'default' => true],
+                'blocks_help' => ['type' => 'paragraph', 'label' => '商品信息由下面的内容块组成：可以调整顺序、隐藏，或加入自定义文字、折叠说明和搭配推荐。'],
+                'gallery_layout' => ['type' => 'select', 'label' => '图片排列', 'options' => ['thumbs_below' => '缩略图在下方', 'thumbs_left' => '缩略图在左侧（竖排）', 'stacked' => '大图依次排列'], 'default' => 'thumbs_below'],
             ],
+            'blocks' => [
+                'title' => ['label' => '标题', 'limit' => 1, 'fields' => [
+                    'show_eyebrow' => ['type' => 'checkbox', 'label' => '显示标题上方的小字（品牌 / 分类）', 'default' => true],
+                    'show_rating' => ['type' => 'checkbox', 'label' => '显示评分', 'default' => true],
+                ]],
+                'price' => ['label' => '价格', 'limit' => 1, 'fields' => []],
+                'variant_picker' => ['label' => '规格选择', 'limit' => 1, 'required' => true, 'fields' => []],
+                'buy_buttons' => ['label' => '购买按钮', 'limit' => 1, 'required' => true, 'fields' => []],
+                'perks' => ['label' => '购买保障', 'limit' => 1, 'fields' => [
+                    'perks_help' => ['type' => 'paragraph', 'label' => '保障文字在「主题设置 › 商品页 › 购买保障」里修改。'],
+                ]],
+                'description' => ['label' => '商品描述', 'limit' => 1, 'fields' => []],
+                'custom_text' => ['label' => '自定义文字', 'title_field' => 'text', 'fields' => [
+                    'text' => ['type' => 'richtext', 'label' => '文字', 'max' => 1000, 'default' => '<p>Material: 925 sterling silver, 18K gold plated</p>'],
+                    'style' => ['type' => 'select', 'label' => '样式', 'options' => ['plain' => '普通文字', 'boxed' => '带底色的提示框'], 'default' => 'plain'],
+                ]],
+                'accordion' => ['label' => '折叠说明', 'title_field' => 'heading', 'fields' => [
+                    'heading' => ['type' => 'text', 'label' => '标题', 'max' => 80, 'default' => 'Size & fit'],
+                    'source' => ['type' => 'select', 'label' => '内容', 'options' => ['custom' => '自己填写', 'description' => '商品描述'], 'default' => 'custom'],
+                    'content' => ['type' => 'richtext', 'label' => '内容', 'max' => 4000, 'default' => '', 'visible_if' => ['source' => ['custom']]],
+                    'open' => ['type' => 'checkbox', 'label' => '默认展开', 'default' => false],
+                ]],
+                'complementary' => ['label' => '搭配推荐', 'limit' => 1, 'fields' => [
+                    'heading' => ['type' => 'text', 'label' => '标题', 'max' => 80, 'default' => 'Complete the look'],
+                    'limit' => ['type' => 'range', 'label' => '显示数量', 'min' => 2, 'max' => 4, 'step' => 1, 'default' => 3],
+                ]],
+            ],
+            'min_blocks' => 2, 'max_blocks' => 16,
+            'default_blocks' => [['type' => 'title'], ['type' => 'price'], ['type' => 'variant_picker'], ['type' => 'buy_buttons'], ['type' => 'perks']],
+            'legacy_blocks' => ['special' => 'main_product', 'fields' => ['show_perks' => ['type' => 'checkbox', 'label' => '显示购买保障', 'default' => true]]],
         ],
         'product_specs' => [
             'label' => '规格参数（卖点、参数表、材质、认证、资料下载）', 'on' => ['product'], 'max_per_page' => 1,
@@ -312,10 +421,11 @@ return [
             'label' => '数字背书（国家数、客户数、评分…）', 'on' => $everywhere,
             'fields' => [
                 'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => ''],
-                ...$stats,
                 'auto' => ['type' => 'checkbox', 'label' => '用店铺真实数据替换前三个数字（销往国家数、客户数、平均评分）', 'default' => false],
                 'tone' => ['type' => 'select', 'label' => '背景', 'options' => ['plain' => '页面背景', 'muted' => '浅色底', 'dark' => '深色底'], 'default' => 'plain'],
             ],
+            'blocks' => ['stat' => $statBlock], 'max_blocks' => 6,
+            'legacy_blocks' => $legacy('stat', 4, ['value' => 'stat{n}_value', 'label' => 'stat{n}_label'], [], $stats),
         ],
         'certifications_bar' => [
             'label' => '认证标志条', 'on' => $everywhere,
@@ -332,9 +442,10 @@ return [
                 'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => 'As seen in'],
                 'quote' => ['type' => 'text', 'label' => '引用一句报道（可选）', 'max' => 200, 'default' => ''],
                 'quote_source' => ['type' => 'text', 'label' => '引用出处', 'max' => 60, 'default' => ''],
-                ...$press,
                 'grayscale' => ['type' => 'checkbox', 'label' => 'Logo 显示为灰色（悬停变彩色）', 'default' => true],
             ],
+            'blocks' => ['logo' => $logoBlock], 'max_blocks' => 12,
+            'legacy_blocks' => $legacy('logo', 6, ['logo' => 'logo{n}', 'name' => 'name{n}', 'link' => 'link{n}'], ['logo', 'name'], $press),
         ],
 
         // ── Product lines / brands ──
@@ -447,6 +558,7 @@ return [
                 'logo_inverse' => ['type' => 'image', 'label' => '透明页头时的 Logo（浅色版，可选）', 'visible_if' => ['transparent_on_home' => [true]]],
                 'announcement_messages' => ['type' => 'textarea', 'label' => '轮播公告（每行一条，填写后代替上面的公告内容）', 'max' => 600, 'default' => ''],
                 'announcement_style' => ['type' => 'select', 'label' => '公告栏颜色', 'options' => ['theme' => '主题默认', 'ink' => '深色', 'primary' => '主色', 'accent' => '点缀色', 'soft' => '浅色'], 'default' => 'theme'],
+                'search_style' => ['type' => 'select', 'label' => '搜索方式', 'options' => ['page' => '打开搜索页', 'overlay' => '在当前页弹出搜索框（边输入边出结果）'], 'default' => 'page'],
             ],
         ],
         'footer' => [
@@ -471,8 +583,53 @@ return [
                 'price_color' => ['type' => 'select', 'label' => '价格颜色', 'options' => ['theme' => '主题默认', 'ink' => '文字色（黑色）', 'primary' => '主色'], 'default' => 'theme'],
                 'badge_style' => ['type' => 'select', 'label' => '角标样式', 'options' => ['theme' => '主题默认', 'solid' => '实底', 'outline' => '描边', 'text' => '纯文字'], 'default' => 'theme'],
                 'show_new_badge' => ['type' => 'range', 'label' => '新品角标（上架多少天内显示，0 = 不显示）', 'min' => 0, 'max' => 90, 'step' => 1, 'unit' => '天', 'default' => 0],
+                'quick_add' => ['type' => 'checkbox', 'label' => '卡片上显示「快速加购」（不用进商品页就能选规格加入购物袋）', 'default' => false],
             ],
         ],
+        'cart' => [
+            'label' => '购物袋',
+            'fields' => [
+                'type' => ['type' => 'select', 'label' => '加入购物袋后', 'options' => ['page' => '打开购物车页面', 'drawer' => '从侧边滑出购物袋'], 'default' => 'page'],
+                'free_shipping_bar' => ['type' => 'checkbox', 'label' => '侧边购物袋里显示「还差多少免运费」进度条', 'default' => true, 'visible_if' => ['type' => ['drawer']]],
+            ],
+        ],
+        'custom' => [
+            'label' => '自定义代码',
+            'fields' => [
+                'css_help' => ['type' => 'paragraph', 'label' => '写在这里的 CSS 作用于整个店铺。为了安全，外部 @import、脚本和 < 符号会被自动去掉。'],
+                'css' => ['type' => 'css', 'label' => '自定义 CSS（整个店铺）', 'max' => 20000, 'default' => ''],
+            ],
+        ],
+    ],
+
+    /*
+     | Header / footer regions: blocks the merchant adds to the page header (mega menu panels) and footer (extra
+     | columns). Every theme gets them; old configs have none.
+     */
+    'regions' => [
+        'header' => ['label' => '页头', 'settings_group' => 'header', 'max_blocks' => 8, 'blocks' => [
+            'mega_menu' => ['label' => '大图菜单', 'title_field' => 'menu_title', 'fields' => [
+                'menu_title' => ['type' => 'text', 'label' => '挂在哪个一级菜单下（填写菜单名称）', 'max' => 60, 'default' => ''],
+                'image' => ['type' => 'image', 'label' => '图片'],
+                'image_link' => ['type' => 'url', 'label' => '图片链接', 'default' => ''],
+                'image_caption' => ['type' => 'text', 'label' => '图片说明', 'max' => 60, 'default' => ''],
+                'promo_heading' => ['type' => 'text', 'label' => '推广标题', 'max' => 80, 'default' => ''],
+                'promo_text' => ['type' => 'text', 'label' => '推广说明', 'max' => 160, 'default' => ''],
+                'promo_button' => ['type' => 'text', 'label' => '推广按钮文字', 'max' => 40, 'default' => ''],
+                'promo_link' => ['type' => 'url', 'label' => '推广链接', 'default' => ''],
+            ]],
+        ]],
+        'footer' => ['label' => '页脚', 'settings_group' => 'footer', 'max_blocks' => 4, 'blocks' => [
+            'text' => ['label' => '文字栏', 'title_field' => 'heading', 'fields' => [
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 60, 'default' => ''],
+                'text' => ['type' => 'richtext', 'label' => '文字', 'max' => 600, 'default' => ''],
+            ]],
+            'image' => ['label' => '图片栏', 'title_field' => 'caption', 'fields' => [
+                'image' => ['type' => 'image', 'label' => '图片'],
+                'link' => ['type' => 'url', 'label' => '链接', 'default' => ''],
+                'caption' => ['type' => 'text', 'label' => '说明', 'max' => 80, 'default' => ''],
+            ]],
+        ]],
     ],
 
     /* Extra fields for the theme's own blocks (hero, collection list…), appended by config/themes.php. Defaults = today's look. */

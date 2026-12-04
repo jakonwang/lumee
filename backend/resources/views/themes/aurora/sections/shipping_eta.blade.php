@@ -44,16 +44,18 @@
 @push('scripts')
 <script>
     // "Order within 2h 15m": counts down to today's dispatch cutoff, then hides (cached pages stay correct)
-    document.querySelectorAll('.eta-cutoff[data-cutoff]').forEach(function (el) {
+    lumeeSection('.eta-cutoff[data-cutoff]', function (el) {   // root-scoped: runs again when the editor re-renders the block
         const end = Date.parse(el.dataset.cutoff), left = el.querySelector('.eta-left');
+        let timer;
         const tick = function () {
             const s = Math.floor((end - Date.now()) / 1000);
             if (s <= 0) { el.hidden = true; return; }
             const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
             left.textContent = (h ? h + el.dataset.h + ' ' : '') + m + el.dataset.m;
-            setTimeout(tick, 30000);
+            timer = setTimeout(tick, 30000);
         };
         tick();
+        return function () { clearTimeout(timer); };
     });
 </script>
 @endpush

@@ -51,7 +51,14 @@ class ThemePresets
                 continue;
             }
             $s = $this->themes->newSection($theme, $type, $type.'-'.($i + 1));
-            $s['settings'] = array_replace($s['settings'], array_intersect_key($values, $s['settings']));
+            // Presets may give numbered item fields (slide1_heading, q2…) or "blocks": without "blocks" the section
+            // is built from its numbered fields by sanitize() (missing ones = the layout's defaults)
+            $s['settings'] = array_replace($s['settings'], array_diff_key($values, ['blocks' => true]));
+            if (is_array($values['blocks'] ?? null)) {
+                $s['blocks'] = $values['blocks'];
+            } else {
+                unset($s['blocks']);
+            }
             $sections[] = $this->themes->withStyle($s, $block);
         }
         $config['sections'] = $sections ?: $config['sections'];
@@ -83,9 +90,9 @@ class ThemePresets
                     'heading_font' => $s['typography']['heading_font'] ?? null,
                     'body_font' => $s['typography']['body_font'] ?? null,
                     'style' => $s['style'] ?? [],
-                    'headline' => $hero ? ($hero[1]['heading'] ?? $hero[1]['slide1_heading'] ?? '') : '',
+                    'headline' => $hero ? ($hero[1]['heading'] ?? $hero[1]['blocks'][0]['settings']['heading'] ?? $hero[1]['slide1_heading'] ?? '') : '',
                     'eyebrow' => $hero ? ($hero[1]['eyebrow'] ?? '') : '',
-                    'button' => $hero ? ($hero[1]['button_label'] ?? $hero[1]['slide1_button'] ?? '') : '',
+                    'button' => $hero ? ($hero[1]['button_label'] ?? $hero[1]['blocks'][0]['settings']['button'] ?? $hero[1]['slide1_button'] ?? '') : '',
                     'announcement' => $s['header']['announcement_text'] ?? '',
                     'blocks' => array_map(fn ($x) => $x[0], $p['sections'] ?? []),
                     // The layout's one-click looks (Maison: Champagne / Noir / Sterling), for switching later

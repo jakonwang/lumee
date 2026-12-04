@@ -5,10 +5,11 @@
 --}}
 @php
     $layout = $s['layout'] ?? '1_large_2_stacked';
-    $cells = collect($layout === '2_equal' ? [1, 2] : [1, 2, 3])->map(fn ($n) => [
-        'img' => $theme->image($s["cell{$n}_image"]), 'mobile' => $theme->image($s["cell{$n}_mobile_image"]),
-        'eyebrow' => $s["cell{$n}_eyebrow"], 'heading' => $s["cell{$n}_heading"], 'button' => $s["cell{$n}_button"],
-        'link' => $s["cell{$n}_link"], 'pos' => $s["cell{$n}_position"] ?: 'bottom_left',
+    $cells = collect($section['blocks'] ?? [])->when($layout === '2_equal', fn ($c) => $c->take(2))->map(fn ($b) => [
+        'id' => $b['id'], 'image' => $b['settings']['image'] ?? null,
+        'img' => $theme->image($b['settings']['image'] ?? null), 'mobile' => $theme->image($b['settings']['mobile_image'] ?? null),
+        'eyebrow' => (string) ($b['settings']['eyebrow'] ?? ''), 'heading' => (string) ($b['settings']['heading'] ?? ''), 'button' => (string) ($b['settings']['button'] ?? ''),
+        'link' => (string) ($b['settings']['link'] ?? ''), 'pos' => ($b['settings']['position'] ?? '') ?: 'bottom_left',
     ])->filter(fn ($c) => $c['heading'] !== '' || $c['img'])->values();
     if ($cells->contains(fn ($c) => ! $c['img'])) {
         $pool = app(\App\Themes\SectionData::class)->products('bestsellers', null, 8)->pluck('featured_image')->filter()->unique()->values();
@@ -21,11 +22,11 @@
         <div class="pg-grid pg-{{ $layout }} n-{{ $cells->count() }}">
             @foreach ($cells as $i => $c)
                 @php($tag = $c['link'] ? 'a' : 'div')
-                <{{ $tag }} class="pg-cell pos-{{ $c['pos'] }} {{ $c['img'] ? 'has-img' : 'noimg' }}" @if ($c['link']) href="{{ $c['link'] }}" @endif data-reveal>
+                <{{ $tag }} class="pg-cell pos-{{ $c['pos'] }} {{ $c['img'] ? 'has-img' : 'noimg' }}" @if ($c['link']) href="{{ $c['link'] }}" @endif data-block-id="{{ $c['id'] }}" data-reveal>
                     @if ($c['img'])
                         <picture>
                             @if ($c['mobile'])<source media="(max-width: 720px)" srcset="{{ \App\Media\Img::url($c['mobile'], 960) }}">@endif
-                            <img {{ \App\Media\Img::attrs($c['img'], $i === 0 && $layout === '1_large_2_stacked' ? 'half' : 'card') }} alt="" loading="lazy">
+                            <img {{ \App\Media\Img::attrs($c['img'], $i === 0 && $layout === '1_large_2_stacked' ? 'half' : 'card') }} alt="{{ $theme->imageAlt($c['image']) }}" @if ($focal = $theme->focalStyle($c['image'])) style="{{ $focal }}" @endif loading="lazy">
                         </picture>
                     @endif
                     <div class="pg-copy">

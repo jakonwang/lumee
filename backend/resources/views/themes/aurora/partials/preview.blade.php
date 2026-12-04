@@ -5,6 +5,9 @@
     - highlights a section when the editor selects it, and tells the editor when one is clicked
     - applies live colors / fonts / style from the editor ("lumee:css") without reloading the page
     - a small toolbar on the hovered section (move up / down, duplicate, hide, delete) that asks the editor to do it
+    - blocks ([data-block-id]) can be clicked and highlighted; the header / footer can be selected (no toolbar)
+    - "lumee:section-refresh": renders one section again (?_section=id) and swaps it in between its
+      <!--lumee:section:id--> markers, without reloading the page (contract C6 / C7)
     Shopper-facing file: English only (the editor sends the section names and button titles in the admin's language).
 --}}
 <style>
@@ -21,6 +24,8 @@
     #lumee-section-bar button[data-action="delete"]:hover { background: #FDECEC; color: #C62828; }
     #lumee-section-bar button[hidden] { display: none; }
     #lumee-section-bar svg { width: 15px; height: 15px; }
+    [data-block-id].lumee-block-hover { outline: 1px dashed rgba(176, 138, 120, .7); outline-offset: 2px; }
+    [data-block-id].lumee-block-selected { outline: 2px solid #B08A78; outline-offset: 2px; }
 </style>
 <script>
 (function () {
@@ -28,15 +33,21 @@
     if (!token) return;
 
     // Keep draft mode when navigating inside the preview (forms are disabled — preview is read-only)
-    document.querySelectorAll('a[href]').forEach(function (a) {
-        const url = new URL(a.getAttribute('href'), location.href);
-        if (url.origin !== location.origin) { a.target = '_blank'; return; }
-        url.searchParams.set('_preview', token);
-        a.href = url.pathname + url.search + url.hash;
-    });
-    document.querySelectorAll('form').forEach(function (f) {
-        f.addEventListener('submit', function (e) { e.preventDefault(); });
-    });
+    function fixLinks(root) {
+        const links = root.matches && root.matches('a[href]') ? [root] : [];
+        Array.prototype.push.apply(links, root.querySelectorAll ? root.querySelectorAll('a[href]') : []);
+        links.forEach(function (a) {
+            let url;
+            try { url = new URL(a.getAttribute('href'), location.href); } catch (e) { return; }
+            if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+            if (url.origin !== location.origin) { a.target = '_blank'; return; }
+            url.searchParams.set('_preview', token);
+            url.searchParams.delete('_section');
+            a.href = url.pathname + url.search + url.hash;
+        });
+    }
+    fixLinks(document);
+    document.addEventListener('submit', function (e) { e.preventDefault(); }, true);
 
     // Restore scroll after the editor reloads this frame
     const key = 'lumee-preview-scroll:' + location.pathname;
@@ -47,12 +58,30 @@
         t = setTimeout(function () { try { sessionStorage.setItem(key, String(window.scrollY)); } catch (e) {} }, 100);
     }, { passive: true });
 
+    let selectedId = null, selectedBlock = null;
+    const sectionEl = function (id) { return id ? document.querySelector('[data-section-id="' + CSS.escape(id) + '"]') : null; };
     function select(id, scroll) {
+        selectedId = id || null;
         document.querySelectorAll('.lumee-selected').forEach(function (el) { el.classList.remove('lumee-selected'); });
-        const el = id && document.querySelector('[data-section-id="' + CSS.escape(id) + '"]');
+        const el = sectionEl(id);
         if (!el) return;
         el.classList.add('lumee-selected');
         if (scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function clearBlock() {
+        selectedBlock = null;
+        document.querySelectorAll('.lumee-block-selected').forEach(function (el) { el.classList.remove('lumee-block-selected'); });
+    }
+    // Highlight a block, let the section bring it into view (carousels listen for lumee:block-select), then scroll to it
+    function selectBlock(sectionId, blockId, scroll) {
+        clearBlock();
+        const sec = sectionEl(sectionId);
+        const el = sec && blockId ? sec.querySelector('[data-block-id="' + CSS.escape(blockId) + '"]') : null;
+        if (!el) return;
+        selectedBlock = { sectionId: sectionId, blockId: blockId };
+        el.classList.add('lumee-block-selected');
+        document.dispatchEvent(new CustomEvent('lumee:block-select', { detail: { sectionId: sectionId, blockId: blockId, el: el } }));
+        if (scroll) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); }, 60);
     }
 
     // ── Live CSS: the page's own variables / style tags are rewritten in place, so theme overrides keep winning ──
@@ -68,7 +97,14 @@
     });
     let fontsLink = Array.prototype.find.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return l.getAttribute('href') === initialFonts; }) || null;
 
+    function applyCustomCss(css) {
+        let tag = document.getElementById('lumee-custom-css');
+        if (!tag) { tag = document.createElement('style'); tag.id = 'lumee-custom-css'; document.head.appendChild(tag); }
+        tag.textContent = css;
+    }
+
     function applyCss(d) {
+        if (typeof d.custom_css === 'string') applyCustomCss(d.custom_css);
         if (typeof d.variables === 'string' && typeof d.style === 'string' && varsTag && styleTag) {
             varsTag.textContent = ':root { ' + d.variables + ' }';
             styleTag.textContent = d.style;
@@ -124,6 +160,7 @@
     let current = null;
     function showBar(el) {
         const id = el.dataset.sectionId;
+        if (id === 'header' || id === 'footer') { hideBar(); return; }   // selectable, but no section actions
         const allowed = meta.actions[id];
         if (!allowed || !allowed.length) { hideBar(); return; }   // the editor hasn't told us about this section
         current = el;
@@ -155,7 +192,16 @@
 
     window.addEventListener('message', function (e) {
         if (e.source !== window.parent || !e.data || typeof e.data !== 'object') return;
-        if (e.data.type === 'lumee:select-section') select(e.data.id, true);
+        // scroll: false = keep the scroll position (re-selecting after a section refresh)
+        if (e.data.type === 'lumee:select-section') {
+            clearBlock();
+            select(e.data.id, e.data.scroll !== false);
+        }
+        if (e.data.type === 'lumee:select-block' && typeof e.data.sectionId === 'string' && typeof e.data.blockId === 'string') {
+            select(e.data.sectionId, false);
+            selectBlock(e.data.sectionId, e.data.blockId, e.data.scroll !== false);
+        }
+        if (e.data.type === 'lumee:section-refresh' && typeof e.data.id === 'string') refreshSection(e.data.id, e.data.nonce);
         if (e.data.type === 'lumee:css') applyCss(e.data);
         if (e.data.type === 'lumee:section-meta') {
             meta = {
@@ -167,18 +213,109 @@
         }
     });
 
-    document.querySelectorAll('[data-section-id]').forEach(function (el) {
-        el.addEventListener('mouseenter', function () { el.classList.add('lumee-hover'); showBar(el); });
-        el.addEventListener('mouseleave', function (e) {
-            if (bar.contains(e.relatedTarget)) return;   // moving onto the toolbar keeps it open
-            el.classList.remove('lumee-hover');
-            if (current === el) hideBar();
-        });
-        el.addEventListener('click', function () {
-            select(el.dataset.sectionId, false);
-            window.parent.postMessage({ type: 'lumee:section-clicked', id: el.dataset.sectionId }, '*');
-        });
+    // Hover and click are delegated from the document, so sections swapped in later work the same way
+    let hoverSection = null, hoverBlock = null;
+    const outermostSection = function (node) {
+        // The section root under the pointer (header / footer included)
+        return node && node.closest ? node.closest('[data-section-id]') : null;
+    };
+    document.addEventListener('mouseover', function (e) {
+        if (bar.contains(e.target)) return;
+        const sec = outermostSection(e.target);
+        if (sec !== hoverSection) {
+            if (hoverSection) hoverSection.classList.remove('lumee-hover');
+            hoverSection = sec;
+            if (sec) { sec.classList.add('lumee-hover'); showBar(sec); } else hideBar();
+        }
+        const blk = e.target.closest ? e.target.closest('[data-block-id]') : null;
+        if (blk !== hoverBlock) {
+            if (hoverBlock) hoverBlock.classList.remove('lumee-block-hover');
+            hoverBlock = blk && sec && sec.contains(blk) ? blk : null;
+            if (hoverBlock) hoverBlock.classList.add('lumee-block-hover');
+        }
     });
+    document.documentElement.addEventListener('mouseleave', function () {
+        if (hoverSection) hoverSection.classList.remove('lumee-hover');
+        if (hoverBlock) hoverBlock.classList.remove('lumee-block-hover');
+        hoverSection = hoverBlock = null;
+        hideBar();
+    });
+    document.addEventListener('click', function (e) {
+        if (bar.contains(e.target)) return;
+        const sec = outermostSection(e.target);
+        if (!sec) return;
+        const id = sec.dataset.sectionId;
+        const blk = e.target.closest('[data-block-id]');
+        if (blk && sec.contains(blk)) {
+            // A block: select it (the section click doesn't also fire)
+            e.stopPropagation();
+            select(id, false);
+            selectBlock(id, blk.dataset.blockId, false);
+            window.parent.postMessage({ type: 'lumee:block-clicked', sectionId: id, blockId: blk.dataset.blockId }, '*');
+            return;
+        }
+        clearBlock();
+        select(id, false);
+        window.parent.postMessage({ type: 'lumee:section-clicked', id: id }, '*');
+    });
+
+    // ── Single-section refresh ──
+    function markers(id) {
+        const open = 'lumee:section:' + id, close = '/lumee:section:' + id;
+        const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_COMMENT);
+        let start = null, node;
+        while ((node = walker.nextNode())) {
+            const v = node.nodeValue.trim();
+            if (!start && v === open) start = node;
+            else if (start && v === close) return { start: start, end: node };
+        }
+        return null;
+    }
+    const latest = {};
+    async function refreshSection(id, nonce) {
+        const reply = function (ok) { window.parent.postMessage({ type: 'lumee:section-refreshed', id: id, nonce: nonce, ok: ok }, '*'); };
+        if (!/^[a-z0-9_-]{1,40}$/.test(id)) return reply(false);
+        latest[id] = nonce;
+        try {
+            if (!markers(id)) return reply(false);
+            const url = new URL(location.href);
+            url.hash = '';
+            url.searchParams.set('_preview', token);
+            url.searchParams.set('_section', id);
+            const res = await fetch(url.toString(), { credentials: 'same-origin', headers: { Accept: 'text/html' }, cache: 'no-store' });
+            if (!res.ok) return reply(false);
+            const html = await res.text();
+            if (latest[id] !== nonce) return reply(true);   // a newer refresh of this section is on its way
+            const m = markers(id);   // look again: the page may have changed while fetching
+            if (!m) return reply(false);
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const oldEl = (function () {
+                for (let n = m.start.nextSibling; n && n !== m.end; n = n.nextSibling) if (n.nodeType === 1) return n.matches('[data-section-id]') ? n : (n.querySelector('[data-section-id]') || n);
+                return null;
+            })();
+            // A block that rendered nothing before never pushed its styles / scripts (@once … @endif): reload the page
+            if (!(oldEl && oldEl.matches('[data-section-id]')) && tpl.content.querySelector('[data-section-id]')) return reply(false);
+            document.dispatchEvent(new CustomEvent('lumee:section-unload', { detail: { id: id, el: oldEl } }));
+            if (hoverSection && oldEl && oldEl.contains(hoverSection)) { hoverSection = null; hideBar(); }
+            if (hoverBlock && oldEl && oldEl.contains(hoverBlock)) hoverBlock = null;
+            while (m.start.nextSibling && m.start.nextSibling !== m.end) m.start.parentNode.removeChild(m.start.nextSibling);
+            const nodes = Array.prototype.slice.call(tpl.content.childNodes);
+            m.end.parentNode.insertBefore(tpl.content, m.end);
+            let newEl = null;
+            nodes.forEach(function (n) {
+                if (n.nodeType !== 1) return;
+                fixLinks(n);
+                if (!newEl) newEl = n.matches('[data-section-id]') ? n : (n.querySelector('[data-section-id]') || n);
+            });
+            if (selectedId) select(selectedId, false);
+            if (selectedBlock && selectedBlock.sectionId === id) selectBlock(selectedBlock.sectionId, selectedBlock.blockId, false);
+            document.dispatchEvent(new CustomEvent('lumee:section-load', { detail: { id: id, el: newEl } }));
+            reply(true);
+        } catch (err) {
+            reply(false);
+        }
+    }
 
     window.parent.postMessage({ type: 'lumee:preview-ready', path: location.pathname }, '*');
 })();

@@ -206,10 +206,10 @@ class ThemeLibraryTest extends TestCase
         $this->assertSame(Collection::withoutGlobalScope('store')->where('handle', 'summer')->value('id'), $featured['settings']['collection']);
         $this->assertSame(6, $featured['settings']['limit']);
         $this->assertSame('3', $featured['settings']['columns']);
-        $this->assertSame('Safe', $features['settings']['item2_title']);
-        $this->assertSame('', $features['settings']['item3_title']);
+        $this->assertSame(['Fast', 'Safe'], array_map(fn ($b) => $b['settings']['title'], $features['blocks']));   // Shopify columns → feature blocks
+        $this->assertSame('Secure pay', $features['blocks'][1]['settings']['text']);
         $this->assertFalse($faq['enabled']);
-        $this->assertSame('30 days.', $faq['settings']['a1']);
+        $this->assertSame([['Returns?', '30 days.']], array_map(fn ($b) => [$b['settings']['question'], $b['settings']['answer']], $faq['blocks']));
         $this->assertStringContainsString('dQw4w9WgXcQ', $video['settings']['video_url']);
     }
 

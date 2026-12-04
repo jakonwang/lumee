@@ -825,5 +825,19 @@
     "Previous": "ก่อนหน้า",
     "Next": "ถัดไป",
     "Quick links": "ลิงก์ด่วน",
-    "Payment methods": "วิธีชำระเงิน"
+    "Payment methods": "วิธีชำระเงิน",
+    ":rating out of 5 stars": ":rating จาก 5 ดาว",
+    "View full details": "ดูรายละเอียดทั้งหมด",
+    "Add :product to bag": "เพิ่ม :product ลงถุง",
+    "Choose options for :product": "เลือกตัวเลือกสำหรับ :product",
+    "Quick add": "เพิ่มด่วน",
+    "View bag": "ดูถุงช้อปปิ้ง",
+    "Decrease quantity": "ลดจำนวน",
+    "Increase quantity": "เพิ่มจำนวน",
+    "Shipping and taxes calculated at checkout": "ค่าจัดส่งและภาษีคำนวณตอนชำระเงิน",
+    "Products": "สินค้า",
+    "No results for “:q”": "ไม่พบผลลัพธ์สำหรับ “:q”",
+    "See all results for “:q”": "ดูผลลัพธ์ทั้งหมดสำหรับ “:q”",
+    "Close search": "ปิดการค้นหา",
+    "Search suggestions": "คำแนะนำการค้นหา"
 }

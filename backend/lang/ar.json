@@ -825,5 +825,19 @@
     "Previous": "السابق",
     "Next": "التالي",
     "Quick links": "روابط سريعة",
-    "Payment methods": "طرق الدفع"
+    "Payment methods": "طرق الدفع",
+    ":rating out of 5 stars": ":rating من 5 نجوم",
+    "View full details": "عرض كل التفاصيل",
+    "Add :product to bag": "أضف :product إلى الحقيبة",
+    "Choose options for :product": "اختر خيارات :product",
+    "Quick add": "إضافة سريعة",
+    "View bag": "عرض الحقيبة",
+    "Decrease quantity": "تقليل الكمية",
+    "Increase quantity": "زيادة الكمية",
+    "Shipping and taxes calculated at checkout": "يتم احتساب الشحن والضرائب عند الدفع",
+    "Products": "المنتجات",
+    "No results for “:q”": "لا توجد نتائج لـ “:q”",
+    "See all results for “:q”": "عرض كل النتائج لـ “:q”",
+    "Close search": "إغلاق البحث",
+    "Search suggestions": "اقتراحات البحث"
 }

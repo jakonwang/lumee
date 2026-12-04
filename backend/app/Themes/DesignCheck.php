@@ -63,6 +63,7 @@ class DesignCheck
 
         // All text the shopper reads: [key, place, block id, label, value]
         $texts = [];
+        $aliases = [];
         foreach ($schema['settings'] as $g => $def) {
             foreach ($def['fields'] as $k => $f) {
                 if (in_array($f['type'], ['text', 'textarea'], true) && ! ($g === 'header' && $k === 'announcement_text' && ! $config['settings']['header']['announcement_enabled'])) {
@@ -78,6 +79,22 @@ class DesignCheck
                 foreach ($schema['sections'][$s['type']]['fields'] ?? [] as $k => $f) {
                     if (in_array($f['type'], ['text', 'textarea'], true) && ! preg_match('/^code\d$/', $k)) {
                         $texts[] = ["sections.{$s['id']}.$k", $place, $s['id'], __($schema['sections'][$s['type']]['label']).' · '.__($f['label']), (string) ($s['settings'][$k] ?? '')];
+                    }
+                }
+                // Items inside the block (slides, questions, quotes…): "sections.{id}.blocks.{item}.{field}"
+                foreach ((array) ($s['blocks'] ?? []) as $b) {
+                    if (! ($b['enabled'] ?? true)) {
+                        continue;
+                    }
+                    $bdef = $schema['sections'][$s['type']]['blocks'][$b['type']] ?? null;
+                    foreach ($bdef['fields'] ?? [] as $k => $f) {
+                        if (in_array($f['type'], ['text', 'textarea', 'richtext'], true)) {
+                            $value = $f['type'] === 'richtext' ? self::plain((string) ($b['settings'][$k] ?? '')) : (string) ($b['settings'][$k] ?? '');
+                            $texts[] = ["sections.{$s['id']}.blocks.{$b['id']}.$k", $place, $s['id'], __($schema['sections'][$s['type']]['label']).' · '.__($bdef['label']).' · '.__($f['label']), $value];
+                            // Also known by the section's block list (market override) and the numbered field it came from (translations)
+                            $legacy = SectionBlocks::legacyKey((array) config("themes.{$row->theme}.sections.{$s['type']}"), (string) $b['id'], (string) $k);
+                            $aliases["sections.{$s['id']}.blocks.{$b['id']}.$k"] = array_filter(["sections.{$s['id']}.blocks", $legacy ? "sections.{$s['id']}.$legacy" : null]);
+                        }
                     }
                 }
             }
@@ -133,10 +150,11 @@ class DesignCheck
                 if (in_array($value, self::AUTO_TRANSLATED, true)) {
                     continue;
                 }
-                $own = isset($overridden[$key]) || ($place === 'home' && isset($overridden['sections.*']));
+                $alt = $aliases[$key] ?? [];
+                $own = isset($overridden[$key]) || ($place === 'home' && isset($overridden['sections.*'])) || collect($alt)->contains(fn ($a) => isset($overridden[$a]));
                 $foreign = $own
                     ? ($lang !== 'en' && isset($defaults[$value]))   // still the theme's English default
-                    : ($storeLang !== $lang && ! isset($translated[$key]));
+                    : ($storeLang !== $lang && ! isset($translated[$key]) && ! collect($alt)->contains(fn ($a) => isset($translated[$a])));
                 if ($foreign) {
                     $missing[] = $label;
                 }
@@ -179,15 +197,23 @@ class DesignCheck
         $imageIds = [];
         foreach ($config['sections'] as $s) {
             if ($s['enabled'] && in_array($s['type'], ['hero', 'slideshow'], true)) {
-                foreach ($s['settings'] as $k => $v) {
-                    if (str_contains($k, 'image') && is_int($v)) {
-                        $imageIds[$v] = $s['id'];
+                $values = [$s['settings'], ...array_map(fn ($b) => $b['settings'], array_filter((array) ($s['blocks'] ?? []), fn ($b) => $b['enabled'] ?? true))];
+                foreach ($values as $settings) {
+                    foreach ($settings as $k => $v) {
+                        if (str_contains((string) $k, 'image') && is_int($v)) {
+                            $imageIds[$v] = $s['id'];
+                        }
                     }
                 }
             }
         }
-        foreach (StoreMedia::whereIn('id', array_keys($imageIds))->where('size', '>', 300 * 1024)->get() as $m) {
+        $banners = StoreMedia::whereIn('id', array_keys($imageIds))->get();
+        foreach ($banners->where('size', '>', 300 * 1024) as $m) {
             $add('warning', 'heavy_image', __('首屏图片有 :p0 KB，超过 300 KB，手机上会加载得慢；建议压缩或换成 WebP', ['p0' => (int) round($m->size / 1024)]), 'home', $imageIds[$m->id]);
+        }
+        // Banner images without a description for screen readers and search
+        foreach ($banners->filter(fn ($m) => trim((string) $m->alt) === '') as $m) {
+            $add('info', 'image_alt', __('首屏图片还没有替代文字（在媒体库里填写），读屏软件和搜索引擎看不懂这张图'), 'home', $imageIds[$m->id]);
         }
 
         // 5) What the market needs
@@ -206,12 +232,15 @@ class DesignCheck
                 if (! $s['enabled']) {
                     continue;
                 }
-                foreach ($s['settings'] as $k => $v) {
-                    if (is_string($v) && preg_match('#^/products/([a-z0-9-]+)#i', $v, $m)) {
-                        $handles[$m[1]][] = [$place, $s['id']];
-                    }
-                    if (str_ends_with($k, '_product') && is_int($v)) {
-                        $productIds[$v][] = [$place, $s['id']];
+                $values = [$s['settings'], ...array_map(fn ($b) => $b['settings'], array_filter((array) ($s['blocks'] ?? []), fn ($b) => $b['enabled'] ?? true))];
+                foreach ($values as $settings) {
+                    foreach ($settings as $k => $v) {
+                        if (is_string($v) && preg_match('#^/products/([a-z0-9-]+)#i', $v, $m)) {
+                            $handles[$m[1]][] = [$place, $s['id']];
+                        }
+                        if (($k === 'product' || str_ends_with((string) $k, '_product')) && is_int($v)) {
+                            $productIds[$v][] = [$place, $s['id']];
+                        }
                     }
                 }
                 if ($s['type'] === 'coupon_bar') {
@@ -276,9 +305,25 @@ class DesignCheck
         }
         foreach ($schema['sections'] as $s) {
             $walk($s['fields']);
+            foreach ($s['blocks'] ?? [] as $b) {
+                $walk($b['fields']);
+            }
+            foreach ($s['default_blocks'] ?? [] as $b) {
+                foreach ((array) ($b['settings'] ?? []) as $v) {
+                    if (is_string($v) && $v !== '') {
+                        $out[$v] = true;   // the theme's own example items
+                    }
+                }
+            }
         }
 
         return $out;
+    }
+
+    /** Rich text as plain text (for the copy checks). */
+    private static function plain(string $html): string
+    {
+        return trim(html_entity_decode(strip_tags(preg_replace('~<br\s*/?>|</p>|</li>~i', "\n", $html) ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     /** First amount in a line: "$1,831.50", "R$ 199,90", "49 €", "1.000" → float. */

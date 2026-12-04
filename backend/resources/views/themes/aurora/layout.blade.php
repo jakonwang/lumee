@@ -33,6 +33,7 @@
     @if ($seoImage)<meta property="og:image" content="{{ $seoImage }}">@endif
     <meta name="twitter:card" content="{{ $seoImage ? 'summary_large_image' : 'summary' }}">
     <link rel="icon" href="/favicon.png">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     @unless ($theme->preview)
         {{-- Installable app: "Add to home screen" on phones --}}
         <link rel="manifest" href="/manifest.webmanifest">
@@ -241,16 +242,88 @@
         .reveal-on [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.6,.2,1); transition-delay: var(--rd, 0ms); }
         .reveal-on.reveal-expressive [data-reveal] { transform: translateY(32px); transition-duration: 1s, 1s; }
         .reveal-on [data-reveal].is-revealed { opacity: 1; transform: none; }
+        /* Theme pictures with their own focal point on phones (media library) */
+        @media (max-width: 720px) { [style*="--focal-m"] { object-position: var(--focal-m) !important; } }
     </style>
     @if (($revealMode = $theme->preview ? 'none' : ($theme->setting('style.animation') ?: 'none')) !== 'none')
         {{-- Only once the script can reveal them (and never for shoppers who ask for less motion) are blocks hidden --}}
         <script>if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('reveal-on', 'reveal-{{ $revealMode === 'expressive' ? 'expressive' : 'subtle' }}');</script>
     @endif
+    <script>
+        /*
+         * Section scripts: lumeeSection(selector, init, {select}) runs init(el) once per matching element (marked
+         * data-init) on load and again inside a section the editor re-renders ("lumee:section-load"); the function
+         * init returns is called on "lumee:section-unload" (timers, observers). {select(el, blockEl)} answers the
+         * editor picking a block ("lumee:block-select"), e.g. a carousel scrolls to that slide.
+         */
+        /* Cart over fetch (cart drawer, quick add): resolves with the bag (GET /cart.json shape), rejects with a message */
+        window.lumeePost = function (url, data) {
+            var token = document.querySelector('meta[name="csrf-token"]');
+            return fetch(url, { method: 'POST', body: data, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ? token.content : '' } })
+                .then(function (r) {
+                    return r.json().catch(function () { return {}; }).then(function (j) {
+                        if (r.ok) return j;
+                        var errs = j && j.errors ? Object.values(j.errors) : [];
+                        throw (errs[0] && errs[0][0]) || (j && j.message) || '';
+                    });
+                });
+        };
+        window.lumeeCartCount = function (n) {
+            document.querySelectorAll('[data-bag]').forEach(function (a) {
+                var c = a.querySelector('.bag-count');
+                if (!c && n > 0) { c = document.createElement('span'); c.className = 'bag-count'; a.appendChild(c); }
+                if (c) { c.textContent = n; c.hidden = !(n > 0); }
+            });
+        };
+        window.lumeeAddToCart = function (data) {
+            return window.lumeePost(@json(app(\App\I18n\Localization::class)->url('/cart/add')), data).then(function (cart) {
+                window.lumeeCartCount(cart.count);
+                if (cart.added && window.lumeeTrack) {
+                    window.lumeeTrack('add_to_cart', { currency: @json($store->currency), value: Math.round(cart.added.price * cart.added.quantity) / 100,
+                        items: [{ id: cart.added.id, name: cart.added.name, price: cart.added.price / 100, quantity: cart.added.quantity }] });
+                }
+                return cart;
+            });
+        };
+        window.lumeeSection = function (sel, init, opts) {
+            function all(root) {
+                if (!root || !root.querySelectorAll) return [];
+                var list = [].slice.call(root.querySelectorAll(sel));
+                if (root.matches && root.matches(sel)) list.unshift(root);
+                return list;
+            }
+            function run(root) {
+                all(root).forEach(function (el) {
+                    if (el.hasAttribute('data-init')) return;
+                    el.setAttribute('data-init', '');
+                    var done = init(el);
+                    if (typeof done === 'function') el.lumeeCleanup = done;
+                });
+            }
+            function rootOf(d) { return d && (d.el || (d.id && document.querySelector('[data-section-id="' + CSS.escape(d.id) + '"]'))); }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { run(document); }); else run(document);
+            document.addEventListener('lumee:section-load', function (e) { run(rootOf(e.detail)); });
+            document.addEventListener('lumee:section-unload', function (e) {
+                all(rootOf(e.detail)).forEach(function (el) { if (el.lumeeCleanup) el.lumeeCleanup(); el.lumeeCleanup = null; el.removeAttribute('data-init'); });
+            });
+            if (opts && opts.select) document.addEventListener('lumee:block-select', function (e) {
+                var d = e.detail || {}, sec = d.sectionId && document.querySelector('[data-section-id="' + CSS.escape(d.sectionId) + '"]');
+                var b = d.el || (sec && sec.querySelector('[data-block-id="' + CSS.escape(d.blockId || '') + '"]'));
+                var host = b && b.closest(sel);
+                if (host) opts.select(host, b);
+            });
+        };
+    </script>
     @stack('head')
     {{-- Child themes (e.g. Fresh) restyle here: printed after page styles so they win --}}
     @stack('theme-overrides')
     {{-- Theme settings › style (corners, buttons, cards, spacing): after the theme's own styles --}}
     <style>{!! $theme->styleCss() !!}</style>
+    @php $customCss = $theme->customCss(); @endphp
+    @if ($customCss !== '' || $theme->preview)
+        {{-- Theme settings › custom code: sanitized by App\Themes\CustomCss (can't close this tag or load other sites) --}}
+        <style id="lumee-custom-css">{!! $customCss !!}</style>
+    @endif
     @include('storefront.tracking')
 </head>
 @php
@@ -273,7 +346,7 @@
                 && ($theme->image($fs['image'] ?? null) || preg_match('~\.(mp4|webm)$~i', (string) parse_url((string) ($fs['video_url'] ?? ''), PHP_URL_PATH)));
             $overlay = match ($fs['text_color'] ?? 'auto') { 'light' => 'light', 'dark' => 'dark', default => $media ? 'light' : 'dark' };
         } elseif ($first && $first['type'] === 'slideshow') {
-            $overlay = $theme->image($first['settings']['slide1_image'] ?? null) ? 'light' : 'dark';
+            $overlay = $theme->image($first['blocks'][0]['settings']['image'] ?? null) ? 'light' : 'dark';
         }
     }
     $logoInverse = $overlay ? $theme->image($theme->setting('header.logo_inverse')) : null;
@@ -295,8 +368,22 @@
     $payNames = $theme->setting('footer.show_payment_icons')
         ? array_values(array_unique(array_filter(array_map('trim', explode(' · ', implode(' · ', app(\App\Themes\SectionData::class)->paymentNames())))))) : [];
     $storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu);
+    // Header / footer regions (theme editor): mega menus by top-level menu title, extra footer columns
+    $megaBlocks = [];
+    foreach ($theme->region('header') as $hb) {
+        $mt = mb_strtolower(trim((string) ($hb['settings']['menu_title'] ?? '')));
+        if ($hb['type'] === 'mega_menu' && $mt !== '' && ! isset($megaBlocks[$mt])) {
+            $megaBlocks[$mt] = $hb;
+        }
+    }
+    $megaFor = fn ($item) => $megaBlocks[mb_strtolower(trim((string) $item['title']))] ?? null;
+    $footBlocks = $theme->region('footer');
+    $searchOverlay = $theme->setting('header.search_style') === 'overlay';
+    $cartDrawer = $theme->setting('cart.type') === 'drawer';
 @endphp
 <body{!! $overlay ? ' class="has-overlay-header overlay-'.$overlay.'"' : '' !!}>{{-- $overlay: "light" or "dark" --}}
+    {{-- Editor preview: the header (announcement, header, phone menu) can be re-rendered alone (?_section=header) --}}
+    @if ($theme->preview)<!--lumee:section:header-->@endif
     @if ($theme->setting('header.announcement_enabled') && $annMessages)
         @php($annLink = $theme->setting('header.announcement_link'))
         @if (count($annMessages) === 1)
@@ -319,7 +406,7 @@
         @endif
     @endif
 
-    <header class="site{{ $headerClasses !== '' ? ' '.$headerClasses : '' }}">
+    <header class="site{{ $headerClasses !== '' ? ' '.$headerClasses : '' }}" data-section-id="header">
         <div class="wrap">
             @if ($mainMenu)
                 <button type="button" class="menu-btn" aria-label="{{ __('Open menu') }}" aria-controls="drawer" aria-expanded="false">
@@ -344,7 +431,9 @@
             <div class="header-right">
                 <nav class="main" aria-label="{{ __('Main menu') }}">
                     @foreach ($mainMenu as $item)
-                        @if ($item['children'])
+                        @if ($mega = $megaFor($item))
+                            @include($theme->view('partials.mega-menu'), ['item' => $item, 'mega' => $mega])
+                        @elseif ($item['children'])
                             <div class="has-sub">
                                 <a href="{{ $item['href'] }}" aria-haspopup="true">{{ $item['title'] }} <span class="caret" aria-hidden="true">▾</span></a>
                                 <div class="sub">
@@ -359,7 +448,7 @@
                     @endforeach
                 </nav>
                 <div class="header-icons">
-                <a class="bag" href="/search" aria-label="{{ __('Search') }}" title="{{ __('Search') }}">
+                <a class="bag" href="/search" aria-label="{{ __('Search') }}" title="{{ __('Search') }}"@if ($searchOverlay) data-search-open aria-controls="search-ov" aria-expanded="false"@endif>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 </a>
                 <a class="bag wish-link" href="/wishlist" aria-label="{{ __('Wishlist') }}" title="{{ __('Wishlist') }}">
@@ -369,13 +458,16 @@
                 <a class="bag" href="{{ $customer ? '/account' : '/account/login' }}" aria-label="{{ $customer ? __('My account') : __('Log in') }}" title="{{ $customer ? __('My account') : __('Log in') }}">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
                 </a>
-                <a class="bag" href="/cart" aria-label="{{ trans_choice('Shopping bag, :count item|Shopping bag, :count items', $cartCount) }}">
+                <a class="bag" href="/cart" data-bag aria-label="{{ trans_choice('Shopping bag, :count item|Shopping bag, :count items', $cartCount) }}"@if ($cartDrawer) data-cart-open aria-controls="cart-drawer"@endif>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
                     @if ($cartCount > 0)<span class="bag-count">{{ $cartCount }}</span>@endif
                 </a>
                 </div>
             </div>
         </div>
+        @if ($searchOverlay)
+            @include($theme->view('partials.search-overlay'))
+        @endif
     </header>
 
     @if ($mainMenu)
@@ -385,6 +477,10 @@
             <button type="button" class="drawer-close" aria-label="{{ __('Close menu') }}">×</button>
             <ul>
                 @foreach ($mainMenu as $item)
+                    @if ($mega = $megaFor($item))
+                        @include($theme->view('partials.mega-menu'), ['item' => $item, 'mega' => $mega, 'megaMobile' => true])
+                        @continue
+                    @endif
                     <li>
                         <a href="{{ $item['href'] }}">{{ $item['title'] }}</a>
                         @if ($item['children'])
@@ -399,23 +495,9 @@
                 <li><a href="{{ $customer ? '/account' : '/account/login' }}">{{ $customer ? __('My account') : __('Log in') }}</a></li>
             </ul>
         </nav>
-        <script>
-        (function () {
-            const btn = document.querySelector('.menu-btn'), drawer = document.getElementById('drawer'),
-                  backdrop = document.querySelector('.drawer-backdrop');
-            function set(open) {
-                drawer.hidden = backdrop.hidden = !open;
-                btn.setAttribute('aria-expanded', String(open));
-                document.body.style.overflow = open ? 'hidden' : '';
-                if (open) drawer.querySelector('a, button').focus(); else btn.focus();
-            }
-            btn.addEventListener('click', function () { set(true); });
-            drawer.querySelector('.drawer-close').addEventListener('click', function () { set(false); });
-            backdrop.addEventListener('click', function () { set(false); });
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !drawer.hidden) set(false); });
-        })();
-        </script>
+
     @endif
+    @if ($theme->preview)<!--/lumee:section:header-->@endif
 
     {{-- Field-level errors shown next to their field (e.g. the discount code) are left out here --}}
     @php($pageErrors = collect($errors->getMessages())->except('discount_code')->flatten())
@@ -429,7 +511,8 @@
 
     <main>@yield('content')</main>
 
-    <footer class="site{{ $footColumns ? ' footer-columns' : '' }}">
+    @if ($theme->preview)<!--lumee:section:footer-->@endif
+    <footer class="site{{ $footColumns ? ' footer-columns' : '' }}" data-section-id="footer">
         <div class="wrap">
             @if ($footColumns)
                 {{-- Columns: each top-level footer menu item heads a column of its sub-items; single links share one column --}}
@@ -465,6 +548,7 @@
                             </ul>
                         </details>
                     @endif
+                    @include($theme->view('partials.footer-columns-extra'), ['footBlocks' => $footBlocks, 'footColumns' => true])
                     @if ($footNewsletter)
                         @include($theme->view('partials.footer-newsletter'))
                     @endif
@@ -487,6 +571,9 @@
                         @endforeach
                         @if ($storesLink)<a href="/stores">{{ __('Find a store') }}</a>@endif
                     </nav>
+                @endif
+                @if ($footBlocks)
+                    <div class="footer-extra">@include($theme->view('partials.footer-columns-extra'), ['footBlocks' => $footBlocks, 'footColumns' => false])</div>
                 @endif
                 @include($theme->view('partials.social-links'), ['socials' => $socials, 'icons' => $socialIcons])
                 @if ($footNewsletter)
@@ -541,6 +628,11 @@
             </div>
         </div>
     </footer>
+    @if ($theme->preview)<!--/lumee:section:footer-->@endif
+
+    @if ($cartDrawer)
+        @include($theme->view('partials.cart-drawer'))
+    @endif
 
     @if ($theme->preview)
         @include($theme->view('partials.preview'))
@@ -578,55 +670,170 @@
         })();
     </script>
     <script>
-        // Theme settings › header, footer and animation
+        // Theme settings › header, footer and animation. Header and footer scripts are root-scoped (lumeeSection), so
+        // they bind again when the editor re-renders the header or footer alone.
         (function () {
-            const header = document.querySelector('header.site');
             const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const on = (el, ev, fn, opts, offs) => { el.addEventListener(ev, fn, opts); offs.push(() => el.removeEventListener(ev, fn, opts)); };
 
-            // Transparent header: measured so the hero slides under it; solid once the hero has scrolled away
-            if (header && document.body.classList.contains('has-overlay-header')) {
-                const measure = () => document.documentElement.style.setProperty('--hdr-h', header.offsetHeight + 'px');
-                measure();
-                window.addEventListener('resize', measure);
-                const first = document.querySelector('main .blk [data-section-id]');
-                if (first && 'IntersectionObserver' in window) {
-                    new IntersectionObserver(function (entries) {
-                        header.classList.toggle('is-solid', !entries[0].isIntersecting);
-                    }, { rootMargin: '-' + header.offsetHeight + 'px 0px 0px 0px' }).observe(first);
-                } else {
-                    header.classList.add('is-solid');
+            lumeeSection('header.site', function (header) {
+                const offs = [];
+
+                // Phone menu drawer
+                const btn = header.querySelector('.menu-btn'), drawer = document.getElementById('drawer'), backdrop = document.querySelector('.drawer-backdrop');
+                if (btn && drawer && backdrop) {
+                    const set = function (open) {
+                        drawer.hidden = backdrop.hidden = !open;
+                        btn.setAttribute('aria-expanded', String(open));
+                        document.body.style.overflow = open ? 'hidden' : '';
+                        if (open) drawer.querySelector('a, button, summary').focus(); else btn.focus();
+                    };
+                    on(btn, 'click', () => set(true), undefined, offs);
+                    on(drawer.querySelector('.drawer-close'), 'click', () => set(false), undefined, offs);
+                    on(backdrop, 'click', () => set(false), undefined, offs);
+                    on(document, 'keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) set(false); }, undefined, offs);
                 }
-            }
 
-            // Header shown only when scrolling back up
-            if (header && header.classList.contains('sticky-scroll_up')) {
-                let last = window.scrollY;
-                window.addEventListener('scroll', function () {
-                    const y = window.scrollY;
-                    header.classList.toggle('is-hidden', y > last && y > header.offsetHeight * 2 && !header.contains(document.activeElement));
-                    last = y;
-                }, { passive: true });
-            }
+                // Transparent header: measured so the hero slides under it; solid once the hero has scrolled away
+                if (document.body.classList.contains('has-overlay-header')) {
+                    const measure = () => document.documentElement.style.setProperty('--hdr-h', header.offsetHeight + 'px');
+                    measure();
+                    on(window, 'resize', measure, undefined, offs);
+                    const first = document.querySelector('main .blk [data-section-id]');
+                    if (first && 'IntersectionObserver' in window) {
+                        const io = new IntersectionObserver(function (entries) {
+                            header.classList.toggle('is-solid', !entries[0].isIntersecting);
+                        }, { rootMargin: '-' + header.offsetHeight + 'px 0px 0px 0px' });
+                        io.observe(first);
+                        offs.push(() => io.disconnect());
+                    } else {
+                        header.classList.add('is-solid');
+                    }
+                }
 
-            // Several announcements: the next one every 5 seconds, paused while hovered or focused
-            document.querySelectorAll('.announce-rotator').forEach(function (bar) {
-                const msgs = bar.querySelectorAll('.ann-msg');
-                let i = 0, paused = false;
-                if (calm || msgs.length < 2) return;
-                ['mouseenter', 'focusin'].forEach((e) => bar.addEventListener(e, () => { paused = true; }));
-                ['mouseleave', 'focusout'].forEach((e) => bar.addEventListener(e, () => { paused = false; }));
-                setInterval(function () {
-                    if (paused || document.hidden) return;
-                    msgs[i].hidden = true; msgs[i].classList.remove('is-in');
-                    i = (i + 1) % msgs.length;
-                    msgs[i].hidden = false; msgs[i].classList.add('is-in');
-                }, 5000);
-            });
+                // Header shown only when scrolling back up
+                if (header.classList.contains('sticky-scroll_up')) {
+                    let last = window.scrollY;
+                    on(window, 'scroll', function () {
+                        const y = window.scrollY;
+                        header.classList.toggle('is-hidden', y > last && y > header.offsetHeight * 2 && !header.contains(document.activeElement));
+                        last = y;
+                    }, { passive: true }, offs);
+                }
+
+                // Several announcements: the next one every 5 seconds, paused while hovered or focused
+                document.querySelectorAll('.announce-rotator').forEach(function (bar) {
+                    const msgs = bar.querySelectorAll('.ann-msg');
+                    let i = 0, paused = false;
+                    if (calm || msgs.length < 2) return;
+                    ['mouseenter', 'focusin'].forEach((e) => on(bar, e, () => { paused = true; }, undefined, offs));
+                    ['mouseleave', 'focusout'].forEach((e) => on(bar, e, () => { paused = false; }, undefined, offs));
+                    const timer = setInterval(function () {
+                        if (paused || document.hidden) return;
+                        msgs[i].hidden = true; msgs[i].classList.remove('is-in');
+                        i = (i + 1) % msgs.length;
+                        msgs[i].hidden = false; msgs[i].classList.add('is-in');
+                    }, 5000);
+                    offs.push(() => clearInterval(timer));
+                });
+
+                // Mega menus: aria-expanded follows hover / focus; Escape closes and returns to the menu item
+                header.querySelectorAll('.has-mega').forEach(function (item) {
+                    const link = item.querySelector(':scope > a');
+                    const set = (open) => { link.setAttribute('aria-expanded', open ? 'true' : 'false'); if (!open) item.classList.remove('mega-open'); };
+                    on(item, 'mouseenter', () => { item.classList.remove('mega-off'); set(true); }, undefined, offs);
+                    on(item, 'mouseleave', () => { item.classList.remove('mega-off'); set(false); }, undefined, offs);
+                    on(item, 'focusin', () => { if (!item.classList.contains('mega-off')) set(true); }, undefined, offs);
+                    on(item, 'focusout', (e) => { if (!item.contains(e.relatedTarget)) { item.classList.remove('mega-off'); set(false); } }, undefined, offs);
+                    on(item, 'keydown', (e) => { if (e.key === 'Escape') { item.classList.add('mega-off'); set(false); link.focus(); } }, undefined, offs);
+                });
+
+                // Search overlay: suggestions as you type, arrow keys through them, Enter opens one or searches
+                const ov = header.querySelector('#search-ov'), opener = header.querySelector('[data-search-open]');
+                if (ov && opener) {
+                    const input = ov.querySelector('.so-input'), list = ov.querySelector('.so-results'), status = ov.querySelector('.so-status');
+                    const t = JSON.parse(ov.dataset.text || '{}');
+                    let timer = null, seq = 0, active = -1;
+                    const options = () => [].slice.call(list.querySelectorAll('[role="option"]'));
+                    const mark = (i) => {
+                        const opts = options();
+                        active = opts.length ? (i + opts.length) % opts.length : -1;
+                        opts.forEach((o, j) => o.setAttribute('aria-selected', j === active ? 'true' : 'false'));
+                        if (active >= 0) { input.setAttribute('aria-activedescendant', opts[active].id); opts[active].scrollIntoView({ block: 'nearest' }); } else input.removeAttribute('aria-activedescendant');
+                    };
+                    const open = function () {
+                        ov.hidden = false; opener.setAttribute('aria-expanded', 'true');
+                        input.focus(); input.select();
+                    };
+                    const close = function (back) {
+                        if (ov.hidden) return;
+                        ov.hidden = true; opener.setAttribute('aria-expanded', 'false'); input.setAttribute('aria-expanded', 'false');
+                        if (back) opener.focus();
+                    };
+                    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+                    const render = function (data, q) {
+                        list.textContent = ''; active = -1; input.removeAttribute('aria-activedescendant');
+                        let n = 0;
+                        const group = function (key, items, withImg) {
+                            if (!items || !items.length) return;
+                            const g = el('div', 'so-group'); g.setAttribute('role', 'group');
+                            const h = el('h3', '', t[key]); h.id = 'so-h-' + key; g.setAttribute('aria-labelledby', h.id); g.appendChild(h);
+                            items.forEach(function (it) {
+                                const a = el('a', 'so-opt'); a.href = it.url; a.id = 'so-opt-' + (n++); a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false'); a.tabIndex = -1;
+                                if (withImg) { const img = el('img'); img.alt = ''; img.loading = 'lazy'; if (it.image) img.src = it.image; a.appendChild(img); }
+                                a.appendChild(el('span', '', it.title));
+                                if (it.price) a.appendChild(el('span', 'so-price', it.price));
+                                g.appendChild(a);
+                            });
+                            list.appendChild(g);
+                        };
+                        group('products', data.products, true);
+                        const side = el('div');
+                        list.appendChild(side);
+                        const before = list.lastChild;
+                        group('collections', data.collections, false);
+                        group('pages', data.pages, false);
+                        // collections + pages share the side column
+                        while (before.nextSibling) side.appendChild(before.nextSibling);
+                        if (!side.children.length) side.remove();
+                        if (!n) list.appendChild(el('p', 'so-none', (t.none || '').replace(':q', q)));
+                        const all = el('a', 'so-all', (t.all || '').replace(':q', q)); all.href = ov.querySelector('.so-form').action + '?q=' + encodeURIComponent(q);
+                        list.appendChild(all);
+                        input.setAttribute('aria-expanded', n ? 'true' : 'false');
+                        status.textContent = n ? n + '' : (t.none || '').replace(':q', q);
+                    };
+                    const suggest = function () {
+                        const q = input.value.trim(), mine = ++seq;
+                        if (q.length < 2) { list.textContent = ''; input.setAttribute('aria-expanded', 'false'); return; }
+                        fetch(ov.dataset.suggest + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                            .then((r) => r.json()).then((d) => { if (mine === seq) render(d, q); }).catch(() => {});
+                    };
+                    on(opener, 'click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); if (ov.hidden) open(); else close(true); }, undefined, offs);
+                    on(ov.querySelector('.so-close'), 'click', () => close(true), undefined, offs);
+                    on(input, 'input', () => { clearTimeout(timer); timer = setTimeout(suggest, 220); }, undefined, offs);
+                    on(input, 'keydown', function (e) {
+                        if (e.key === 'ArrowDown') { e.preventDefault(); mark(active + 1); }
+                        else if (e.key === 'ArrowUp') { e.preventDefault(); mark(active - 1); }
+                        else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); location.href = options()[active].href; }
+                    }, undefined, offs);
+                    on(document, 'keydown', (e) => { if (e.key === 'Escape' && !ov.hidden) close(true); }, undefined, offs);
+                    on(document, 'click', (e) => { if (!ov.hidden && !ov.contains(e.target) && !opener.contains(e.target)) close(false); }, undefined, offs);
+                    offs.push(() => clearTimeout(timer));
+                }
+
+                return () => offs.forEach((f) => f());
+            }, { select: function (header, block) {
+                // Editor: picking a mega menu block shows its panel until another block is picked
+                header.querySelectorAll('.has-mega.mega-open').forEach((m) => m.classList.remove('mega-open'));
+                if (block.classList.contains('has-mega')) block.classList.add('mega-open');
+            } });
 
             // Footer columns fold away on phones
-            if (window.matchMedia && matchMedia('(max-width: 720px)').matches) {
-                document.querySelectorAll('details.fcol').forEach((d) => { d.open = false; });
-            }
+            lumeeSection('footer.site', function (footer) {
+                if (window.matchMedia && matchMedia('(max-width: 720px)').matches) {
+                    footer.querySelectorAll('details.fcol').forEach((d) => { d.open = false; });
+                }
+            });
 
             // Blocks fade in as they scroll into view (staggered when several arrive together)
             const root = document.documentElement;

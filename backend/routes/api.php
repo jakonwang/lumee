@@ -368,6 +368,11 @@ Route::prefix('admin')->group(function () {
                 Route::post('theme/publish', [ThemeController::class, 'publish']);
                 Route::post('theme/discard', [ThemeController::class, 'discard']);
                 Route::get('theme/versions', [ThemeController::class, 'versions']);
+                Route::post('theme/checkpoints', [ThemeController::class, 'checkpoint'])->middleware('throttle:theme-save');   // manual draft checkpoint
+                Route::get('theme/media', [\App\Http\Controllers\Admin\ThemeMediaController::class, 'index']);   // media library
+                Route::post('theme/media/import', [\App\Http\Controllers\Admin\ThemeMediaController::class, 'import'])->middleware('throttle:media');
+                Route::patch('theme/media/{id}', [\App\Http\Controllers\Admin\ThemeMediaController::class, 'update'])->whereNumber('id');
+                Route::get('theme/links', [\App\Http\Controllers\Admin\ThemeLinksController::class, 'index']);   // link picker
                 Route::post('theme/generate', [ThemeController::class, 'generate'])->middleware('throttle:10,1');   // automatic design (draft)
                 Route::get('theme/check', [ThemeController::class, 'check']);
                 Route::get('theme/schedules', [ThemeController::class, 'schedules']);

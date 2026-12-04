@@ -1,19 +1,21 @@
-{{-- Slideshow: up to 3 slides, each with its own phone image; swipe on phones, dots and optional autoplay --}}
+{{-- Slideshow: slide blocks, each with its own phone image; swipe on phones, dots and optional autoplay --}}
 @php
-    $slides = collect([1, 2, 3])->map(fn ($n) => [
-        'img' => $theme->image($s["slide{$n}_image"]), 'mobile' => $theme->image($s["slide{$n}_mobile_image"]),
-        'heading' => $s["slide{$n}_heading"], 'text' => $s["slide{$n}_text"], 'button' => $s["slide{$n}_button"], 'link' => $s["slide{$n}_link"],
+    $slides = collect($section['blocks'] ?? [])->map(fn ($b) => [
+        'id' => $b['id'], 'image' => $b['settings']['image'] ?? null,
+        'img' => $theme->image($b['settings']['image'] ?? null), 'mobile' => $theme->image($b['settings']['mobile_image'] ?? null),
+        'heading' => (string) ($b['settings']['heading'] ?? ''), 'text' => (string) ($b['settings']['text'] ?? ''),
+        'button' => (string) ($b['settings']['button'] ?? ''), 'link' => (string) ($b['settings']['link'] ?? ''),
     ])->filter(fn ($x) => $x['img'] || $x['heading'])->values();
 @endphp
 @if ($slides->isNotEmpty())
 <section class="slideshow h-{{ $s['height'] }}" data-section-id="{{ $section['id'] }}" data-interval="{{ $s['autoplay'] && $slides->count() > 1 ? (int) $s['interval'] : 0 }}" aria-roledescription="carousel">
     <div class="ss-track">
         @foreach ($slides as $i => $sl)
-            <div class="ss-slide {{ $sl['img'] ? 'has-img' : '' }}" role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} / {{ $slides->count() }}">
+            <div class="ss-slide {{ $sl['img'] ? 'has-img' : '' }}" data-block-id="{{ $sl['id'] }}" role="group" aria-roledescription="slide" aria-label="{{ $i + 1 }} / {{ $slides->count() }}">
                 @if ($sl['img'])
                     <picture>
                         @if ($sl['mobile'])<source media="(max-width: 720px)" srcset="{{ $sl['mobile'] }}">@endif
-                        <img {{ \App\Media\Img::attrs($sl['img'], 'hero') }} alt="" @if ($i > 0) loading="lazy" @else fetchpriority="high" @endif>
+                        <img {{ \App\Media\Img::attrs($sl['img'], 'hero') }} alt="{{ $theme->imageAlt($sl['image']) }}" @if ($focal = $theme->focalStyle($sl['image'])) style="{{ $focal }}" @endif @if ($i > 0) loading="lazy" @else fetchpriority="high" @endif>
                     </picture>
                     <div class="ss-shade" style="opacity: {{ (int) $s['overlay'] / 100 }}"></div>
                 @endif
@@ -59,22 +61,27 @@
 @endpush
 @push('scripts')
 <script>
-document.querySelectorAll('.slideshow').forEach(function (box) {
+lumeeSection('.slideshow', function (box) {
     var track = box.querySelector('.ss-track'), slides = track.children, dots = box.querySelectorAll('.ss-dots button'), current = 0, timer;
-    function go(i) { current = (i + slides.length) % slides.length; track.scrollBy({ left: slides[current].getBoundingClientRect().left - track.getBoundingClientRect().left, behavior: 'smooth' }); }   // rect-based, so it works right to left too
+    function go(i, instant) { current = (i + slides.length) % slides.length; track.scrollBy({ left: slides[current].getBoundingClientRect().left - track.getBoundingClientRect().left, behavior: instant ? 'auto' : 'smooth' }); }   // rect-based, so it works right to left too
     var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting && e.intersectionRatio > .6) { current = [].indexOf.call(slides, e.target); dots.forEach(function (d, j) { d.toggleAttribute('aria-current', j === current); }); } });
     }, { root: track, threshold: [.6] });
     [].forEach.call(slides, function (s) { io.observe(s); });
     dots.forEach(function (d, j) { d.addEventListener('click', function () { go(j); }); });
     var every = +box.dataset.interval;
+    function stop() { clearInterval(timer); timer = null; }
+    function start() { stop(); timer = setInterval(function () { go(current + 1); }, every * 1000); }
     if (every && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        var start = function () { timer = setInterval(function () { go(current + 1); }, every * 1000); };
-        box.addEventListener('mouseenter', function () { clearInterval(timer); });
+        box.addEventListener('mouseenter', stop);
         box.addEventListener('mouseleave', start);
+        box.addEventListener('focusin', stop);
         start();
     }
-});
+    // Editor: picking a slide shows it (and keeps it there)
+    box.lumeeSelect = function (slide) { stop(); var i = [].indexOf.call(slides, slide); if (i >= 0) go(i, true); };
+    return function () { stop(); io.disconnect(); };
+}, { select: function (box, slide) { if (box.lumeeSelect) box.lumeeSelect(slide); } });
 </script>
 @endpush
 @endonce

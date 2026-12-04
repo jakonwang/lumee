@@ -812,5 +812,19 @@
     "Previous": "前へ",
     "Next": "次へ",
     "Quick links": "クイックリンク",
-    "Payment methods": "お支払い方法"
+    "Payment methods": "お支払い方法",
+    ":rating out of 5 stars": "5つ星中:rating",
+    "View full details": "詳細をすべて見る",
+    "Add :product to bag": ":productをバッグに追加",
+    "Choose options for :product": ":productのオプションを選択",
+    "Quick add": "クイック追加",
+    "View bag": "バッグを見る",
+    "Decrease quantity": "数量を減らす",
+    "Increase quantity": "数量を増やす",
+    "Shipping and taxes calculated at checkout": "送料と税金はチェックアウト時に計算されます",
+    "Products": "商品",
+    "No results for “:q”": "「:q」の検索結果はありません",
+    "See all results for “:q”": "「:q」の検索結果をすべて見る",
+    "Close search": "検索を閉じる",
+    "Search suggestions": "検索候補"
 }

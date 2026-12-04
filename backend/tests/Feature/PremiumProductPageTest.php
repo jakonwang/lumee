@@ -106,14 +106,15 @@ class PremiumProductPageTest extends TestCase
         $schema = app(\App\Themes\ThemeService::class)->schema('aurora');
         foreach (['brand_story', 'stats_band', 'certifications_bar', 'press_logos'] as $type) {
             $this->assertContains('home', $schema['sections'][$type]['on'], $type);
-            $settings = app(\App\Themes\ThemeService::class)->newSection('aurora', $type, 'x')['settings'];
+            $new = app(\App\Themes\ThemeService::class)->newSection('aurora', $type, 'x');
+            $settings = $new['settings'];
             if ($type === 'press_logos') {
                 $this->assertSame('', trim(view('themes.aurora.sections.press_logos', ['section' => ['id' => 'x'], 's' => $settings,
                     'theme' => app(\App\Themes\ThemeService::class)->resolve(Store::find($this->a['store_id']))])->render()));   // nothing to show yet
-                $settings['name1'] = 'Vogue';
+                $new['blocks'] = [['id' => 'logo-1', 'type' => 'logo', 'enabled' => true, 'settings' => ['name' => 'Vogue']]];
             }
             $html = view('themes.aurora.sections.'.$type, [
-                'section' => ['id' => 'x', 'type' => $type], 's' => $settings,
+                'section' => ['id' => 'x', 'type' => $type, 'blocks' => $new['blocks']], 's' => $settings,
                 'theme' => app(\App\Themes\ThemeService::class)->resolve(Store::find($this->a['store_id'])),
             ])->render();
             $this->assertStringContainsString('data-section-id="x"', $html, $type);

@@ -49,17 +49,66 @@ class ThemeController extends Controller
             'own_sections' => ['sometimes', 'boolean'],
             'templates' => ['sometimes', 'array'],
             'pages' => ['sometimes', 'array'],
+            'regions' => ['sometimes', 'array'],
         ]);
-        $config = $this->themes->sanitize($row->theme, $request->only('settings', 'sections', 'templates', 'pages'));
+        $input = $request->only('settings', 'sections', 'templates', 'pages', 'regions');
+        if (! $request->has('regions')) {
+            // An editor that doesn't send the header / footer regions keeps the draft's
+            $input['regions'] = ($market ? $this->markets->effective($row, $market) : $this->markets->base($row, true))['regions'] ?? [];
+        }
+        $config = $this->themes->sanitize($row->theme, $input);
 
         if ($market) {
-            $this->markets->saveDraft($row, $market, $config, $request->boolean('own_sections'));
+            $draft = $this->markets->saveDraft($row, $market, $config, $request->boolean('own_sections'))->draft;
         } else {
             $row->draft = $config;
             $row->save();
+            $draft = $config;
         }
+        $this->autosave($row, $market, $draft, $request->user()?->id);
 
         return $this->respond($row, $market);
+    }
+
+    /** Minutes between automatic draft checkpoints. */
+    private const AUTOSAVE_EVERY = 10;
+
+    /**
+     * Automatic checkpoint of the saved draft: when the newest draft checkpoint (manual or automatic) of this
+     * theme / market is at least 10 minutes old, or there is none, and the draft differs from it.
+     */
+    private function autosave(StoreTheme $row, ?Market $market, array $draft, ?int $userId): void
+    {
+        $last = ThemeVersion::where('store_theme_id', $row->id)->where('market_id', $market?->id)
+            ->whereIn('source', MarketThemes::DRAFT_SOURCES)->orderByDesc('id')->first();
+        if ($last && $last->created_at && $last->created_at->gt(now()->subMinutes(self::AUTOSAVE_EVERY))) {
+            return;
+        }
+        // Compared as stored JSON (an empty object comes back from the database as an empty list)
+        $same = fn ($a) => json_encode(json_decode(json_encode($a), true));
+        if ($last && $same($last->config) === $same($draft)) {
+            return;
+        }
+        $this->markets->snapshot($row, $market, $draft, 'autosave', $userId);
+    }
+
+    /** Save the current draft as a named checkpoint (restorable from the versions list). */
+    public function checkpoint(Request $request): JsonResponse
+    {
+        $row = $this->row($request);
+        $market = $this->market($request);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:120']], ['note.max' => __('备注不能超过 120 个字')]);
+        $draft = $market
+            ? ($this->markets->row($row, $market)?->draft ?? MarketThemes::empty())
+            : ($row->draft ?? $row->published ?? $this->themes->defaults($row->theme));
+        $v = $this->markets->snapshot($row, $market, $draft, 'checkpoint', $request->user()?->id, $data['note'] ?? null);
+
+        return response()->json(['data' => $this->versionData($v, $request->user()?->name)], 201);
+    }
+
+    private function versionData(ThemeVersion $v, ?string $by): array
+    {
+        return ['id' => $v->id, 'source' => $v->source, 'kind' => MarketThemes::kind($v->source), 'note' => $v->note, 'by' => $by, 'created_at' => $v->created_at];
     }
 
     /**
@@ -89,6 +138,8 @@ class ThemeController extends Controller
             'variables' => $variables,
             'style' => $style,
             'fonts_url' => $ctx->fontsUrl(),
+            // Theme-wide custom CSS (settings.custom.css), cleaned: replaces the preview's #lumee-custom-css
+            'custom_css' => $ctx->customCss(),
         ]);
     }
 
@@ -282,17 +333,18 @@ class ThemeController extends Controller
         return response()->json(['auto' => $on, 'prepared' => $made]);
     }
 
-    /** Published versions of the theme (or of one market's design), newest first. */
+    /** Versions of the theme (or of one market's design), newest first: kind=published (default) or draft checkpoints. */
     public function versions(Request $request): JsonResponse
     {
         $row = $this->row($request);
         $market = $this->market($request);
-        $rows = ThemeVersion::where('store_theme_id', $row->id)->where('market_id', $market?->id)->orderByDesc('id')->limit(30)->get();
+        $kind = $request->validate(['kind' => ['sometimes', 'nullable', \Illuminate\Validation\Rule::in(['published', 'draft'])]])['kind'] ?? 'published';
+        $q = ThemeVersion::where('store_theme_id', $row->id)->where('market_id', $market?->id);
+        $kind === 'draft' ? $q->whereIn('source', MarketThemes::DRAFT_SOURCES) : $q->whereNotIn('source', MarketThemes::DRAFT_SOURCES);
+        $rows = $q->orderByDesc('id')->limit($kind === 'draft' ? 40 : 30)->get();
         $names = \App\Models\User::whereIn('id', $rows->pluck('created_by')->filter())->pluck('name', 'id');
 
-        return response()->json(['data' => $rows->map(fn (ThemeVersion $v) => [
-            'id' => $v->id, 'source' => $v->source, 'note' => $v->note, 'by' => $names[$v->created_by] ?? null, 'created_at' => $v->created_at,
-        ])]);
+        return response()->json(['data' => $rows->map(fn (ThemeVersion $v) => $this->versionData($v, $names[$v->created_by] ?? null))]);
     }
 
     /** Put an earlier version back into the draft (publish to make it live). */
@@ -322,14 +374,16 @@ class ThemeController extends Controller
         $layers = $this->markets->layers($row);
         $layer = $market ? ($layers[$market->id] ?? null) : null;
 
-        $mediaIds = [];
-        $walk = [$config, $market ? $base : []];   // main-site images too, for "restore" in a market
-        array_walk_recursive($walk, function ($v, $k) use (&$mediaIds) {
-            // image, slide1_image, tile1_image, cell1_mobile_image, logo, logo_inverse, logo1…
-            if (is_string($k) && (str_contains($k, 'image') || str_starts_with($k, 'logo')) && is_int($v)) {
-                $mediaIds[] = $v;
-            }
-        });
+        // Images of settings, sections, blocks and regions; main-site images too, for "restore" in a market
+        $mediaIds = $this->themes->collectImageIds($config, $theme);
+        if ($market) {
+            $mediaIds = array_values(array_unique([...$mediaIds, ...$this->themes->collectImageIds($base, $theme)]));
+        }
+        // The numbered-field migration spec is internal (the editor only sees blocks)
+        $schema = $this->themes->schema($theme);
+        foreach ($schema['sections'] as $type => $def) {
+            unset($schema['sections'][$type]['legacy_blocks']);
+        }
 
         return response()->json([
             'id' => $row->id,
@@ -338,7 +392,7 @@ class ThemeController extends Controller
             'active_theme' => $this->themes->activeTheme($store),
             'live' => $live,
             'themes' => \App\Support\Tr::deep($this->themes->catalog()),
-            'schema' => \App\Support\Tr::deep($this->themes->schema($theme)),
+            'schema' => \App\Support\Tr::deep($schema),
             'config' => $config,
             'media' => StoreMedia::whereIn('id', $mediaIds)->get()->map->toApi()->values(),
             // A theme that isn't live always has something to publish (publishing switches to it)
@@ -368,7 +422,8 @@ class ThemeController extends Controller
     }
 
     /**
-     * "settings.colors.primary" / "sections.{block id}.{field}" / "sections.*" (own home page) => market names.
+     * "settings.colors.primary" / "sections.{block id}.{field}" / "sections.{id}.blocks" / "regions.header" /
+     * "sections.*" (own home page) => market names.
      *
      * @param  iterable<int, ?\App\Models\StoreThemeMarket>  $layers  by market id
      */

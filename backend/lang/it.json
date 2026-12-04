@@ -812,5 +812,19 @@
     "Previous": "Precedente",
     "Next": "Successivo",
     "Quick links": "Link rapidi",
-    "Payment methods": "Metodi di pagamento"
+    "Payment methods": "Metodi di pagamento",
+    ":rating out of 5 stars": ":rating stelle su 5",
+    "View full details": "Vedi tutti i dettagli",
+    "Add :product to bag": "Aggiungi :product alla borsa",
+    "Choose options for :product": "Scegli le opzioni di :product",
+    "Quick add": "Aggiunta rapida",
+    "View bag": "Vedi la borsa",
+    "Decrease quantity": "Diminuisci quantità",
+    "Increase quantity": "Aumenta quantità",
+    "Shipping and taxes calculated at checkout": "Spedizione e tasse calcolate al pagamento",
+    "Products": "Prodotti",
+    "No results for “:q”": "Nessun risultato per “:q”",
+    "See all results for “:q”": "Vedi tutti i risultati per “:q”",
+    "Close search": "Chiudi ricerca",
+    "Search suggestions": "Suggerimenti di ricerca"
 }

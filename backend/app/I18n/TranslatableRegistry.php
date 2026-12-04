@@ -239,13 +239,49 @@ class TranslatableRegistry
                 $lists[__('活动页 · :title', ['title' => $titles[$pageId]])] = (array) $list;
             }
         }
+        $text = ['text', 'textarea', 'richtext'];
         foreach ($lists as $where => $list) {
             foreach (array_values($list) as $n => $s) {
                 $def = $schema['sections'][$s['type']] ?? null;
                 foreach ($def['fields'] ?? [] as $key => $f) {
-                    if (in_array($f['type'], ['text', 'textarea'], true)) {
-                        $fields[] = ['key' => "sections.{$s['id']}.{$key}", 'label' => $where.' · '.($n + 1).'. '.$def['label'].' · '.$f['label'],
-                            'source' => (string) ($s['settings'][$key] ?? ''), 'multiline' => $f['type'] === 'textarea'];
+                    if (in_array($f['type'], $text, true)) {
+                        $fields[] = ['key' => "sections.{$s['id']}.{$key}", 'label' => $where.' · '.($n + 1).'. '.__($def['label']).' · '.__($f['label']),
+                            'source' => (string) ($s['settings'][$key] ?? ''), 'multiline' => $f['type'] !== 'text'];
+                    }
+                }
+                // Items inside the block (slides, questions, quotes…), numbered per item type
+                $count = [];
+                foreach ((array) ($s['blocks'] ?? []) as $b) {
+                    $bdef = $def['blocks'][$b['type']] ?? null;
+                    if (! $bdef) {
+                        continue;
+                    }
+                    $count[$b['type']] = ($count[$b['type']] ?? 0) + 1;
+                    foreach ($bdef['fields'] as $key => $f) {
+                        if (in_array($f['type'], $text, true)) {
+                            $fields[] = ['key' => "sections.{$s['id']}.blocks.{$b['id']}.{$key}",
+                                'label' => $where.' · '.($n + 1).'. '.__($def['label']).' · '.__($bdef['label']).' '.$count[$b['type']].' · '.__($f['label']),
+                                'source' => (string) ($b['settings'][$key] ?? ''), 'multiline' => $f['type'] !== 'text'];
+                        }
+                    }
+                }
+            }
+        }
+        // Header / footer region blocks
+        foreach ((array) ($ctx->config['regions'] ?? []) as $name => $region) {
+            $rdef = $schema['regions'][$name] ?? null;
+            $count = [];
+            foreach ((array) ($region['blocks'] ?? []) as $b) {
+                $bdef = $rdef['blocks'][$b['type']] ?? null;
+                if (! $bdef) {
+                    continue;
+                }
+                $count[$b['type']] = ($count[$b['type']] ?? 0) + 1;
+                foreach ($bdef['fields'] as $key => $f) {
+                    if (in_array($f['type'], $text, true)) {
+                        $fields[] = ['key' => "regions.{$name}.blocks.{$b['id']}.{$key}",
+                            'label' => __($rdef['label']).' · '.__($bdef['label']).' '.$count[$b['type']].' · '.__($f['label']),
+                            'source' => (string) ($b['settings'][$key] ?? ''), 'multiline' => $f['type'] !== 'text'];
                     }
                 }
             }

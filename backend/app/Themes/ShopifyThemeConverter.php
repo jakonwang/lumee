@@ -21,7 +21,8 @@ class ShopifyThemeConverter
 {
     /** Shopify section type → Lumée section type */
     private const MAP = [
-        'hero' => ['image-banner', 'slideshow', 'image-hero', 'hero', 'banner', 'hero-banner', 'image-with-text-overlay', 'main-banner'],
+        'slideshow' => ['slideshow', 'slider', 'hero-slider', 'image-slider'],
+        'hero' => ['image-banner', 'image-hero', 'hero', 'banner', 'hero-banner', 'image-with-text-overlay', 'main-banner'],
         'featured_products' => ['featured-collection', 'featured-products', 'product-grid', 'collection-products', 'featured-collection-grid', 'product-list'],
         'collection_list' => ['collection-list', 'collections-list', 'collection-grid', 'featured-collections', 'list-collections'],
         'image_text' => ['image-with-text', 'image-text', 'featured-row', 'multirow', 'image-with-text-split'],
@@ -31,6 +32,7 @@ class ShopifyThemeConverter
         'faq' => ['collapsible-content', 'faq', 'accordion', 'collapsible-tabs'],
         'video' => ['video', 'featured-video', 'video-section'],
         'testimonials' => ['testimonials', 'testimonial', 'quotes', 'customer-reviews', 'testimonial-slider'],
+        'press_logos' => ['logo-list', 'logos', 'logo-bar', 'press', 'brands', 'as-seen-in'],
     ];
 
     private array $locale = [];
@@ -89,7 +91,19 @@ class ShopifyThemeConverter
                 continue;
             }
             $values = $this->{'to'.Str::studly($type)}($src);
-            $out[] = ['type' => $type, 'enabled' => ! ($src['disabled'] ?? false), 'settings' => array_filter($values, fn ($v) => $v !== null)];
+            // Repeated items (slides, columns, rows, quotes, logos) become our blocks; none found → the section's defaults
+            $blocks = $values['__blocks'] ?? null;
+            unset($values['__blocks']);
+            $section = ['type' => $type, 'enabled' => ! ($src['disabled'] ?? false), 'settings' => array_filter($values, fn ($v) => $v !== null)];
+            if ($blocks) {
+                $n = [];
+                $section['blocks'] = array_map(function ($b) use (&$n) {
+                    $n[$b['type']] = ($n[$b['type']] ?? 0) + 1;
+
+                    return ['id' => $b['type'].'-'.$n[$b['type']]] + $b;
+                }, $blocks);
+            }
+            $out[] = $section;
             $this->report['sections'][] = ['from' => $src['type'], 'to' => $type];
             $this->countImages($src);
         }
@@ -286,19 +300,13 @@ class ShopifyThemeConverter
     {
         $st = $s['settings'] ?? [];
         $out = ['heading' => $this->text($st['title'] ?? $st['heading'] ?? null, true) ?: ''];
-        $i = 0;
         foreach ($this->blocks($s) as $b) {
             $bs = $b['settings'] ?? [];
             $title = $this->text($bs['title'] ?? $bs['heading'] ?? null, true);
             $text = $this->text($bs['text'] ?? $bs['content'] ?? null);
-            if (($title || $text) && $i < 3) {
-                $i++;
-                $out["item{$i}_title"] = $title;
-                $out["item{$i}_text"] = Str::limit(str_replace("\n", ' ', $text), 140, '');
+            if ($title || $text) {
+                $out['__blocks'][] = $this->item('feature', ['title' => $title, 'text' => Str::limit(str_replace("\n", ' ', $text), 140, '')]);
             }
-        }
-        for ($j = $i + 1; $j <= 3 && $i > 0; $j++) {
-            $out["item{$j}_title"] = $out["item{$j}_text"] = '';
         }
 
         return $out;
@@ -308,18 +316,12 @@ class ShopifyThemeConverter
     {
         $st = $s['settings'] ?? [];
         $out = ['heading' => $this->text($st['heading'] ?? $st['title'] ?? null, true)];
-        $i = 0;
         foreach ($this->blocks($s) as $b) {
             $bs = $b['settings'] ?? [];
             $q = $this->text($bs['heading'] ?? $bs['title'] ?? $bs['question'] ?? null, true);
-            if ($q && $i < 5) {
-                $i++;
-                $out["q$i"] = $q;
-                $out["a$i"] = $this->text($bs['row_content'] ?? $bs['content'] ?? $bs['answer'] ?? $bs['text'] ?? null);
+            if ($q) {
+                $out['__blocks'][] = $this->item('question', ['question' => $q, 'answer' => $this->text($bs['row_content'] ?? $bs['content'] ?? $bs['answer'] ?? $bs['text'] ?? null)]);
             }
-        }
-        for ($j = $i + 1; $j <= 5 && $i > 0; $j++) {
-            $out["q$j"] = $out["a$j"] = '';
         }
 
         return $out;
@@ -345,21 +347,60 @@ class ShopifyThemeConverter
     {
         $st = $s['settings'] ?? [];
         $out = ['heading' => $this->text($st['title'] ?? $st['heading'] ?? null, true)];
-        $i = 0;
         foreach ($this->blocks($s) as $b) {
             $bs = $b['settings'] ?? [];
             $quote = $this->text($bs['quote'] ?? $bs['testimonial'] ?? $bs['text'] ?? $bs['content'] ?? null);
-            if ($quote && $i < 3) {
-                $i++;
-                $out["quote$i"] = $quote;
-                $out["author$i"] = $this->text($bs['author'] ?? $bs['name'] ?? $bs['author_name'] ?? null, true);
+            if ($quote) {
+                $rating = $bs['rating'] ?? $bs['stars'] ?? null;
+                $out['__blocks'][] = $this->item('quote', ['quote' => $quote, 'author' => $this->text($bs['author'] ?? $bs['name'] ?? $bs['author_name'] ?? null, true),
+                    'rating' => is_numeric($rating) ? (string) max(1, min(5, (int) $rating)) : '5']);
             }
-        }
-        for ($j = $i + 1; $j <= 3 && $i > 0; $j++) {
-            $out["quote$j"] = $out["author$j"] = '';
         }
 
         return $out;
+    }
+
+    private function toSlideshow(array $s): array
+    {
+        $st = $s['settings'] ?? [];
+        $out = [
+            'autoplay' => isset($st['auto_rotate']) ? (bool) $st['auto_rotate'] : null,
+            'interval' => isset($st['change_slides_speed']) && is_numeric($st['change_slides_speed']) ? (int) $st['change_slides_speed'] : null,
+            'height' => match ($st['slide_height'] ?? $st['image_height'] ?? null) { 'small' => 'small', 'large', 'full_screen', 'adapt_large' => 'large', null => null, default => 'medium' },
+        ];
+        foreach ($this->blocks($s) as $b) {
+            $bs = $b['settings'] ?? [];
+            $heading = $this->text($bs['heading'] ?? $bs['title'] ?? null, true);
+            $text = $this->text($bs['subheading'] ?? $bs['text'] ?? null, true);
+            if ($heading || $text) {
+                $out['__blocks'][] = $this->item('slide', ['heading' => $heading, 'text' => $text,
+                    'button' => $this->text($bs['button_label'] ?? $bs['button_label_1'] ?? null, true),
+                    'link' => $this->link($bs['link'] ?? $bs['button_link'] ?? $bs['button_link_1'] ?? null)]);
+            }
+        }
+
+        return $out;
+    }
+
+    private function toPressLogos(array $s): array
+    {
+        $st = $s['settings'] ?? [];
+        $out = ['heading' => $this->text($st['title'] ?? $st['heading'] ?? null, true) ?: null];
+        foreach ($this->blocks($s) as $b) {
+            $bs = $b['settings'] ?? [];
+            $name = $this->text($bs['title'] ?? $bs['name'] ?? $bs['alt'] ?? $bs['caption'] ?? null, true);
+            if ($name !== '') {
+                $out['__blocks'][] = $this->item('logo', ['name' => Str::limit($name, 40, ''), 'link' => $this->link($bs['link'] ?? $bs['url'] ?? null)]);
+            }
+        }
+
+        return $out;
+    }
+
+    /** One of our blocks (id given by sanitize). */
+    private function item(string $type, array $settings): array
+    {
+        return ['type' => $type, 'enabled' => true, 'settings' => $settings];
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────

@@ -76,6 +76,41 @@ class ContentController extends Controller
         return view($current->themeView('search'), compact('q', 'products', 'filters', 'clearFilters'));
     }
 
+    /**
+     * Search-as-you-type for the header search overlay: up to 6 products (on sale here, title matches first), 4
+     * collections and 3 pages. LIKE wildcards in what the shopper typed are taken literally ("!" escape works on every
+     * database). Prices in the shopper's display money; none when B2B hides prices.
+     */
+    public function suggest(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $q = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $out = ['products' => [], 'collections' => [], 'pages' => []];
+        if ($q !== '') {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q).'%';
+            $match = fn ($w, string $col) => $w->whereRaw($w->getModel()->getTable().".$col LIKE ? ESCAPE '!'", [$like]);
+            $l10n = app(Localization::class);
+            $px = app(Presentment::class);
+            $hide = app(\App\B2B\B2B::class)->hidePrices();
+
+            $out['products'] = Product::active()->with('variants:id,product_id,price')
+                ->where(fn ($w) => $match($w, 'title')->orWhere(fn ($o) => $match($o, 'vendor'))->orWhere(fn ($o) => $match($o, 'product_type'))->orWhere(fn ($o) => $match($o, 'tags')))
+                ->orderByRaw("CASE WHEN products.title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END", [$like])->latest('id')
+                ->limit(6)->get(['id', 'title', 'handle', 'featured_image'])
+                ->map(fn ($p) => [
+                    'title' => $p->title,
+                    'url' => $l10n->url('/products/'.$p->handle),
+                    'image' => $p->featured_image ? \App\Media\Img::url($p->featured_image, 160) : null,
+                    'price' => $hide || $p->variants->isEmpty() ? null : $px->display((int) $p->variants->min('price')),
+                ])->values()->all();
+            $out['collections'] = Collection::published()->where(fn ($w) => $match($w, 'title'))->orderBy('title')->limit(4)->get(['id', 'title', 'handle'])
+                ->map(fn ($c) => ['title' => $c->title, 'url' => $l10n->url('/collections/'.$c->handle)])->values()->all();
+            $out['pages'] = Page::published()->where(fn ($w) => $match($w, 'title'))->orderBy('title')->limit(3)->get(['id', 'title', 'handle'])
+                ->map(fn ($p) => ['title' => $p->title, 'url' => $l10n->url('/pages/'.$p->handle)])->values()->all();
+        }
+
+        return response()->json($out)->header('Cache-Control', 'no-store, private');
+    }
+
     /** Remember the shopper's display currency for a year (only currencies the store offers). */
     public function currency(Request $request, CurrentStore $current): RedirectResponse
     {

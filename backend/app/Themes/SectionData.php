@@ -254,6 +254,69 @@ class SectionData
     }
 
     /**
+     * Quotes for the testimonials block from the store's real reviews: published, with words, at least $minRating
+     * stars, newest first. One query plus the products (on sale here) they're about.
+     *
+     * @return array<int, array{quote: string, author: string, rating: int, photo: ?string, product_title: ?string, product_url: ?string}>
+     */
+    public function reviewQuotes(int $limit, int $minRating): array
+    {
+        $limit = max(1, min(24, $limit));
+        $minRating = max(1, min(5, $minRating));
+
+        return $this->memo("rq|$limit|$minRating", function () use ($limit, $minRating) {
+            $reviews = ProductReview::published()->where('rating', '>=', $minRating)
+                ->whereNotNull('body')->where('body', '!=', '')
+                ->with(['product' => fn ($q) => $q->active()->select('id', 'title', 'handle')])
+                ->latest('id')->limit($limit)->get();
+
+            return $reviews->map(fn ($r) => [
+                'quote' => \Illuminate\Support\Str::limit(trim((string) $r->body), 400),
+                'author' => $r->displayName(),
+                'rating' => (int) $r->rating,
+                'photo' => $r->imageUrls()[0] ?? null,
+                'product_title' => $r->product?->title,
+                'product_url' => $r->product ? route('store.product', $r->product->handle, false) : null,
+            ])->filter(fn ($q) => $q['quote'] !== '')->values()->all();
+        });
+    }
+
+    /**
+     * "Complete the look" on the product page: products from the same collections, topped up with the newest ones;
+     * never the product itself. Cards' variants come in the same queries.
+     */
+    public function complementary(Product $product, int $limit): Items
+    {
+        $limit = max(1, min(8, $limit));
+
+        return $this->memo("cmp|{$product->id}|$limit", function () use ($product, $limit) {
+            $ids = $product->collections()->pluck('collections.id');
+            $list = $ids->isEmpty() ? collect() : Product::active()->with(self::VARIANTS)->whereKeyNot($product->id)
+                ->whereHas('collections', fn ($q) => $q->whereIn('collections.id', $ids))->latest('id')->limit($limit)->get();
+            if ($list->count() < $limit) {
+                $list = $list->concat(Product::active()->with(self::VARIANTS)->whereKeyNot($product->id)
+                    ->whereNotIn('id', $list->pluck('id'))->latest('id')->limit($limit - $list->count())->get());
+            }
+
+            return $list->values();
+        });
+    }
+
+    /** The product for the "featured product" block: the chosen one, else the first best seller (null when there's nothing). */
+    public function featuredProduct(?int $id): ?Product
+    {
+        return $this->memo('fp|'.(int) $id, function () use ($id) {
+            $with = ['variants', 'images', 'options'];
+            if ($id && ($product = Product::active()->with($with)->find($id))) {
+                return $product;
+            }
+            $best = $this->bestsellers(30, 1)->first();
+
+            return $best ? Product::active()->with($with)->find($best->id) : null;
+        });
+    }
+
+    /**
      * The store's real figures for the stats band: countries it has shipped to, customers, average review rating.
      * Only figures worth showing (at least 3 countries, 50 customers, 5 reviews) have a value. Cached for 6 hours.
      *
