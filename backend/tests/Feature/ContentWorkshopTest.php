@@ -155,6 +155,8 @@ class ContentWorkshopTest extends TestCase
         }
         $centre = imagecolorsforindex($out, imagecolorat($out, 600, 800));
         $this->assertLessThan(60, $centre['red']);   // the product (white border trimmed, then centred)
+        $cover = fn () => Product::withoutGlobalScope('store')->find($this->productId)->featured_image;
+        $this->assertSame($img->url(), $cover());   // lists and storefront cards show the new file
 
         // Running it again starts from the original; reverting brings the original back
         $this->as()->postJson('/api/admin/content/images/standardize', ['product_ids' => [$this->productId], 'scope' => 'all'])->assertJsonPath('done', 1);
@@ -162,6 +164,7 @@ class ContentWorkshopTest extends TestCase
         $img->refresh();
         $this->assertSame([400, 200], [$img->width, $img->height]);
         $this->assertNull($img->original_path);
+        $this->assertSame($img->url(), $cover());
         $this->assertCount(1, $disk->allFiles("stores/{$this->a['store_id']}/products"));   // processed copies cleaned up
 
         // Background removal needs the merchant's remove.bg key

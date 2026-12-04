@@ -26,8 +26,24 @@ class ProductImage extends Model
                 \App\Media\Img::forget($img->disk, $img->path);   // the storefront sizes made from it
             }
         });
-        // Replaced file (content workshop standardize / revert): its old sizes are no longer used
-        static::updated(fn (ProductImage $img) => $img->wasChanged('path') ? \App\Media\Img::forget($img->disk, $img->getOriginal('path')) : null);
+        // Replaced file (content workshop standardize / revert): its old sizes are no longer used, and the
+        // product's cover (featured_image, a stored URL the lists and storefront cards show) must follow it
+        static::updated(function (ProductImage $img) {
+            if ($img->wasChanged('path')) {
+                \App\Media\Img::forget($img->disk, $img->getOriginal('path'));
+                self::syncCover($img->product_id);
+            }
+        });
+    }
+
+    /** Point the product's featured_image at its current first image (the stored URL goes stale when a file is replaced). */
+    public static function syncCover(?int $productId): void
+    {
+        if (! $productId) {
+            return;
+        }
+        $first = self::withoutGlobalScopes()->where('product_id', $productId)->orderBy('position')->orderBy('id')->first();
+        Product::withoutGlobalScopes()->whereKey($productId)->update(['featured_image' => $first?->url()]);
     }
 
     /** The picture: the image itself, or a video's poster (uploaded, else the YouTube still) */
