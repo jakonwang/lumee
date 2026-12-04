@@ -39,14 +39,22 @@ class ImageStudio
         }
         imagepalettetotruecolor($src);
         $scene = $this->isScene($src);
+        $backdrop = null;   // a product photo's own plain backdrop colour (none for a cut-out or a scene)
+        $clipped = ['left' => false, 'right' => false, 'top' => false, 'bottom' => false];
         if (! $scene) {
+            if (imagecolorsforindex($src, imagecolorat($src, 0, 0))['alpha'] < 100) {
+                $backdrop = $this->backdrop($src);
+                $clipped = $this->clippedSides($src, $backdrop);
+            }
             $src = $this->trim($src);
         }
 
         // Canvas in the brand ratio: a cut-out product centred inside the margin, a scene photo filling it
         $h = self::HEIGHT;
         $w = (int) round($h * BrandKit::ratio($k['ratio']));
-        [$r, $g, $b] = sscanf($k['background'], '#%02x%02x%02x');
+        $brand = sscanf($k['background'], '#%02x%02x%02x');
+        // A photo on its own backdrop is laid on that colour, so no box of it shows; the backdrop is then shifted to the brand colour
+        [$r, $g, $b] = $backdrop ?? $brand;
         $canvas = imagecreatetruecolor($w, $h);
         imagefill($canvas, 0, 0, imagecolorallocate($canvas, $r, $g, $b));
         imagealphablending($canvas, true);
@@ -59,11 +67,20 @@ class ImageStudio
             $ch = min($sh, (int) round($sw * $h / $w));
             imagecopyresampled($canvas, $src, 0, 0, (int) (($sw - $cw) / 2), (int) (($sh - $ch) / 2), $w, $h, $cw, $ch);
         } else {
-            $box = 1 - 2 * $k['padding'] / 100;
-            $scale = min($w * $box / $sw, $h * $box / $sh, 2.0);   // never blow a small image up more than 2×
+            // The margin goes round the product, except on a side where the photo already cuts through it:
+            // there the product runs to the edge of the frame instead of stopping short in mid-air
+            $pw = $w * $k['padding'] / 100;
+            $ph = $h * $k['padding'] / 100;
+            [$ml, $mr, $mt, $mb] = [$clipped['left'] ? 0 : $pw, $clipped['right'] ? 0 : $pw, $clipped['top'] ? 0 : $ph, $clipped['bottom'] ? 0 : $ph];
+            $scale = min(($w - $ml - $mr) / $sw, ($h - $mt - $mb) / $sh, 2.0);   // never blow a small image up more than 2×
             $dw = (int) round($sw * $scale);
             $dh = (int) round($sh * $scale);
-            imagecopyresampled($canvas, $src, (int) (($w - $dw) / 2), (int) (($h - $dh) / 2), 0, 0, $dw, $dh, $sw, $sh);
+            $x = $this->place($clipped['left'], $clipped['right'], $w, $dw, $ml, $mr);
+            $y = $this->place($clipped['top'], $clipped['bottom'], $h, $dh, $mt, $mb);
+            imagecopyresampled($canvas, $src, $x, $y, 0, 0, $dw, $dh, $sw, $sh);
+            if ($backdrop) {
+                $this->tint($canvas, $backdrop, $brand);
+            }
         }
         imagedestroy($src);
 
@@ -80,6 +97,7 @@ class ImageStudio
         $img->forceFill([
             'original_path' => $source, 'path' => $path, 'width' => $w, 'height' => $h, 'size' => strlen($out),
             'processed' => ['ratio' => $k['ratio'], 'background' => $k['background'], 'padding' => $scene ? 0 : $k['padding'], 'scene' => $scene,
+                'clipped' => array_keys(array_filter($clipped)),
                 'removed_background' => $removeBackground, 'at' => now()->toIso8601String()],
         ])->save();
 
@@ -120,6 +138,78 @@ class ImageStudio
         }
 
         return false;
+    }
+
+    /** Where a product goes along one axis: against the edge its photo cuts it at, else centred between the margins. */
+    private function place(bool $cutStart, bool $cutEnd, int $size, int $drawn, float $marginStart, float $marginEnd): int
+    {
+        if ($cutStart !== $cutEnd) {
+            return $cutStart ? 0 : $size - $drawn;
+        }
+
+        return (int) round($marginStart + ($size - $marginStart - $marginEnd - $drawn) / 2);
+    }
+
+    /** The backdrop colour of a product photo: the average of its four corners. */
+    private function backdrop(\GdImage $im): array
+    {
+        $w = imagesx($im) - 1;
+        $h = imagesy($im) - 1;
+        $sum = [0, 0, 0];
+        foreach ([[0, 0], [$w, 0], [0, $h], [$w, $h]] as [$x, $y]) {
+            $c = imagecolorsforindex($im, imagecolorat($im, $x, $y));
+            $sum = [$sum[0] + $c['red'], $sum[1] + $c['green'], $sum[2] + $c['blue']];
+        }
+
+        return array_map(fn ($v) => (int) round($v / 4), $sum);
+    }
+
+    /**
+     * The sides where the photo cuts through the product (a hoop running off the edge): a studio shot has only
+     * backdrop along its edges, so a run of other colour on one means the product carries on past it.
+     *
+     * @return array{left: bool, right: bool, top: bool, bottom: bool}
+     */
+    public function clippedSides(\GdImage $im, array $backdrop): array
+    {
+        $w = imagesx($im);
+        $h = imagesy($im);
+        $count = function (int $x0, int $y0, int $dx, int $dy, int $n) use ($im, $backdrop) {
+            $hits = 0;
+            for ($i = 0; $i < $n; $i++) {
+                $c = imagecolorsforindex($im, imagecolorat($im, $x0 + $dx * $i, $y0 + $dy * $i));
+                if (abs($c['red'] - $backdrop[0]) + abs($c['green'] - $backdrop[1]) + abs($c['blue'] - $backdrop[2]) > 60) {
+                    $hits++;
+                }
+            }
+
+            return $hits >= max(3, $n * 0.01);
+        };
+
+        return [
+            'left' => $count(0, 0, 0, 1, $h), 'right' => $count($w - 1, 0, 0, 1, $h),
+            'top' => $count(0, 0, 1, 0, $w), 'bottom' => $count(0, $h - 1, 1, 0, $w),
+        ];
+    }
+
+    /**
+     * Shift a product photo's backdrop to the brand colour by multiplying the whole picture with brand ÷ backdrop:
+     * the backdrop lands exactly on the brand colour and the product only takes the same faint tint, so there is
+     * no box or halo. Left on its own backdrop when the brand colour is lighter or far from it (that would tint
+     * the product visibly) or the GD build has no multiply.
+     */
+    private function tint(\GdImage $canvas, array $backdrop, array $brand): void
+    {
+        $f = array_map(fn ($b, $s) => $b / max(1, $s), $brand, $backdrop);
+        if (max($f) > 1.0 || min($f) < 0.85 || ! defined('IMG_EFFECT_MULTIPLY')) {
+            return;
+        }
+        if (min($f) < 1.0) {
+            imagelayereffect($canvas, IMG_EFFECT_MULTIPLY);
+            imagefilledrectangle($canvas, 0, 0, imagesx($canvas) - 1, imagesy($canvas) - 1,
+                imagecolorallocate($canvas, ...array_map(fn ($v) => (int) round($v * 255), $f)));
+            imagelayereffect($canvas, IMG_EFFECT_NORMAL);
+        }
     }
 
     /** Cut away a plain border (the colour of the top-left corner, if it is light), so products sit consistently. */

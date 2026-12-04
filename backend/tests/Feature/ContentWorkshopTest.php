@@ -194,6 +194,38 @@ class ContentWorkshopTest extends TestCase
         $this->assertTrue($img->processed['scene']);
     }
 
+    public function test_a_product_cut_off_by_its_photo_runs_to_the_frame_edge_on_the_brand_background_without_a_box(): void
+    {
+        $this->as()->putJson('/api/admin/content/brand-kit', $this->kit(['ratio' => '3:4', 'background' => '#F7F5F2', 'padding' => 8]))->assertOk();
+        // White studio shot, wider than tall; a gold hoop runs off the right and bottom edges
+        $im = imagecreatetruecolor(800, 500);
+        imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255));
+        imagefilledellipse($im, 300, 200, 240, 240, imagecolorallocate($im, 200, 160, 60));
+        imagefilledellipse($im, 780, 220, 160, 160, imagecolorallocate($im, 200, 160, 60));   // off the right edge
+        imagefilledellipse($im, 420, 480, 160, 160, imagecolorallocate($im, 200, 160, 60));   // off the bottom edge
+        ob_start();
+        imagepng($im);
+        $path = "stores/{$this->a['store_id']}/products/cut.png";
+        Storage::disk(config('lumee.media_disk'))->put($path, ob_get_clean());
+        $img = ProductImage::withoutGlobalScope('store')->forceCreate(['store_id' => $this->a['store_id'], 'product_id' => $this->productId,
+            'disk' => config('lumee.media_disk'), 'path' => $path, 'width' => 800, 'height' => 500, 'size' => 1000, 'position' => 0]);
+
+        $this->as()->postJson('/api/admin/content/images/standardize', ['product_ids' => [$this->productId], 'scope' => 'main'])->assertJsonPath('done', 1);
+        $img->refresh();
+        $this->assertSame(['right', 'bottom'], $img->processed['clipped']);
+        $out = imagecreatefromstring(Storage::disk(config('lumee.media_disk'))->get($img->path));
+        $px = fn ($x, $y) => imagecolorsforindex($out, imagecolorat($out, $x, $y));
+        // Product reaches the right and bottom edges of the frame
+        $this->assertLessThan(120, $px(1197, 1100)['blue']);
+        $this->assertLessThan(120, $px(520, 1597)['blue']);
+        // Everything that was the white backdrop is now the brand colour: no white box round the product
+        foreach ([[5, 5], [600, 700], [150, 1500], [1195, 1500]] as [$x, $y]) {
+            $c = $px($x, $y);
+            $this->assertEqualsWithDelta(0xF7, $c['red'], 4, "($x, $y)");
+            $this->assertEqualsWithDelta(0xF2, $c['blue'], 4, "($x, $y)");
+        }
+    }
+
     public function test_ai_scene_pictures_keep_the_product_and_respect_the_monthly_allowance(): void
     {
         $src = $this->image($this->productId);
