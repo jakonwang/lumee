@@ -120,7 +120,12 @@
             <div class="eyebrow" data-block-id="{{ $blk['id'] }}">{{ $product->product_type ?: $store->name }}</div>
         @endif
         @endif
-        <h1 class="display" data-block-id="{{ $blk['id'] }}">{{ $product->title }}</h1>
+        {{-- A long marketplace-style title ("Name – 925 Silver … | Style") is kept whole for search, with the part
+             after the first dash marked up so themes can set it as a quiet subtitle --}}
+        @php
+            [$pdpT1, $pdpT2] = array_pad(preg_split('/\s+[–—|]\s+/u', $product->title, 2), 2, null);
+        @endphp
+        <h1 class="display" data-block-id="{{ $blk['id'] }}">@if ($pdpT2 !== null && $pdpT1 !== '')<span class="t-main">{{ $pdpT1 }}</span><span class="t-sep"> – </span><span class="t-sub">{{ str_replace(' | ', ' · ', $pdpT2) }}</span>@else{{ $product->title }}@endif</h1>
         @if (($blk['settings']['show_rating'] ?? true) && ($reviewSettings['enabled'] ?? false) && $product->rating_count)
             <a href="#reviews" class="pdp-rating" data-block-id="{{ $blk['id'] }}">{{ str_repeat('★', (int) round($product->rating_avg)).str_repeat('☆', 5 - (int) round($product->rating_avg)) }} <span>{{ number_format($product->rating_avg, 1) }} · {{ trans_choice(':count review|:count reviews', $product->rating_count, ['count' => $product->rating_count]) }}</span></a>
         @endif

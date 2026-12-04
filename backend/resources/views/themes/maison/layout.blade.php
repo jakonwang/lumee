@@ -216,6 +216,43 @@
     /* Newsletter: one line, an underlined field */
     .newsletter .field, .nl-form .field { background: transparent; border: 0; border-bottom: 1px solid var(--ink); }
 
+    /* Product page: the gallery on the same studio tone as the cards, a short serif name over a tracked subtitle,
+       and the sections below set like the pages of a catalogue (hairlines, small capitals, no boxes) */
+    body .pdp .gallery :is(.main-img, .m-track, .thumb, .g-stack button) { background: var(--studio); }
+    body .pdp .gallery :is(.main-img, .m-track, .thumb, .g-stack button) img:not(.ph) { mix-blend-mode: multiply; background: transparent; }
+    body .pdp .gallery .main-img img { object-fit: contain; }
+    body .thumbs { gap: 10px; }
+    body .thumb { border: 1px solid transparent; opacity: .72; transition: opacity .2s, border-color .2s; }
+    body .thumb:hover, body .thumb[aria-current="true"] { opacity: 1; }
+    body .zoom-btn { border-radius: 0; background: var(--ivory); box-shadow: none; border: 1px solid var(--hairline); }
+    body .pdp .eyebrow { display: inline-flex; align-items: center; gap: 14px; color: var(--ink); }
+    body .pdp .eyebrow::before { content: ''; width: 28px; height: 1px; background: var(--gold); }
+    body .pdp h1 .t-sep { display: none; }
+    body .pdp h1 .t-sub { display: block; margin-top: 16px; font-family: var(--font-body); font-size: 10.5px; font-weight: 500; line-height: 1.8; letter-spacing: .26em; text-transform: uppercase; color: var(--ink-muted); }
+    body .pdp h1:has(.t-main) { font-size: clamp(32px, 3.2vw, 48px); line-height: 1.08; }
+    body .pdp .price { font-size: 20px; margin-top: 18px; padding-bottom: 26px; border-bottom: 1px solid var(--hairline); }
+    body .pdp .stock { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+    body .pdp .perks { display: grid; gap: 10px; }
+    body .pdp .desc { font-size: 14.5px; line-height: 1.9; }
+
+    body .eta { border-color: var(--hairline); padding-block: 22px; }
+    body .eta-icon { color: var(--gold); }
+    body .eta-country { font-size: 10px; letter-spacing: .26em; }
+    body .eta-cutoff { color: var(--ink); }
+
+    body .specs, body .qa, body .reviews { border-color: var(--hairline); padding-block: clamp(56px, 7vw, 96px); }
+    body .specs-head, body .qa-head, body .reviews-head { margin-bottom: 40px; }
+    body .specs-head h2, body .qa-head h2, body .reviews h2 { font-weight: 400; font-size: clamp(28px, 2.6vw, 38px); }
+    body .specs-hl { gap: 0; }
+    body .specs-hl li { padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 14.5px; }
+    body .specs-hl svg { color: var(--gold); }
+    body .specs-table th, body .specs-table td { border-color: var(--hairline); }
+    body .specs-table caption, body .specs-card h3, body .specs-certs h3, body .specs-files h3 { font-size: 10.5px; letter-spacing: .26em; font-weight: 500; color: var(--ink); }
+    body .specs-card { border: 0; border-top: 1px solid var(--gold-line); border-radius: 0; padding: 22px 0 0; }
+    body .specs-files a, body .cmp-toggle { border-radius: 0 !important; border-color: var(--hairline); }
+    body .rv-stars { color: var(--gold); }
+    body .related-products .section-head h2, body .recent-viewed .section-head h2 { font-size: clamp(28px, 2.6vw, 38px); }
+
     /* Editorial sections (phase 3: editorial hero, offset collage, image band, editorial slideshow, editorial product
        page). New rules only, on the new classes, in the neutral colour names (they follow the block's colour scheme). */
     .edh-heading { font-weight: 300; letter-spacing: -.03em; line-height: .96; }
