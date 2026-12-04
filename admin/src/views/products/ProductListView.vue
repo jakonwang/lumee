@@ -148,6 +148,38 @@ async function assignLine(id: number) {
   }
 }
 
+// Selection → standardize images to the brand kit (ratio, background, margin), a few products per request
+const imaging = ref(false)
+const imagingDone = ref(0)
+const imageScopes = [
+  { label: t('只统一主图'), value: 'main' },
+  { label: t('统一全部图片'), value: 'all' },
+]
+async function standardizeImages(scope: 'main' | 'all') {
+  const ids = [...checked.value]
+  imaging.value = true
+  imagingDone.value = 0
+  let images = 0
+  const errors: { product_id: number; message: string }[] = []
+  try {
+    for (let i = 0; i < ids.length; i += 5) {
+      const r = (await http.post('/content/images/standardize', { product_ids: ids.slice(i, i + 5), scope })).data
+      images += r.done
+      errors.push(...r.errors)
+      imagingDone.value = Math.min(ids.length, i + 5)
+    }
+    if (errors.length) message.warning(t('处理了 {0} 张图片，{1} 个商品失败：{2}', [images, errors.length, errors[0].message]))
+    else if (!images) message.warning(t('选中的商品还没有上传的图片，先在商品页添加图片'))
+    else message.success(t('已按品牌规范统一 {0} 张图片，原图已保留，可在商品页还原', [images]))
+    checked.value = []
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    imaging.value = false
+    load()
+  }
+}
+
 onMounted(() => {
   load()
   listProductLines(true).then((list) => { lineOpts.value = lineOptions(list) }).catch(() => {})
@@ -175,6 +207,11 @@ onMounted(() => {
           <span>{{ t('已选 {0} 件', [checked.length]) }}</span>
           <NButton size="small" @click="copyOpen = true">{{ t('复制到其他店铺') }}</NButton>
           <NButton size="small" :loading="fitting" @click="judgeMarkets">{{ t('AI 判断市场') }}</NButton>
+          <NPopselect :options="imageScopes" trigger="click" :disabled="imaging" @update:value="standardizeImages">
+            <NButton size="small" :loading="imaging">
+              {{ imaging ? t('统一图片中 {0}/{1}', [imagingDone, checked.length]) : t('统一图片') }}
+            </NButton>
+          </NPopselect>
           <NPopselect v-if="lineOpts.length" :options="lineOpts" trigger="click" scrollable @update:value="assignLine">
             <NButton size="small" :loading="assigning">{{ t('放进产品线') }}</NButton>
           </NPopselect>

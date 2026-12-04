@@ -4248,5 +4248,10 @@
   "忘记密码？": "Forgot password?",
   "成本价": "Cost",
   "进货价，买家看不到": "Your purchase price — shoppers don't see it",
-  "毛利 {0}%": "Margin {0}%"
+  "毛利 {0}%": "Margin {0}%",
+  "只统一主图": "Main image only",
+  "统一图片": "Standardize images",
+  "统一图片中 {0}/{1}": "Standardizing {0}/{1}",
+  "已按品牌规范统一 {0} 张图片，原图已保留，可在商品页还原": "{0} images standardized to the brand kit — originals kept, restore any time from the product page",
+  "选中的商品还没有上传的图片，先在商品页添加图片": "The selected products have no uploaded images yet — add some on the product page first"
 }
