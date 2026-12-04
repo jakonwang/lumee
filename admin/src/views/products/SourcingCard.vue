@@ -71,7 +71,7 @@ onBeforeUnmount(() => clearInterval(timer))
     </div>
     <div class="add">
       <NSelect v-model:value="site" :options="sites" size="small" style="width: 120px" />
-      <NInput v-model:value="keyword" size="small" :placeholder="t('搜索词，例如 316L钛钢 耳环 金色')" @keyup.enter="keyword.trim() && add()" />
+      <NInput class="kw-input" v-model:value="keyword" size="small" :placeholder="t('搜索词，例如 316L钛钢 耳环 金色')" @keyup.enter="keyword.trim() && add()" />
       <NInputNumber v-model:value="maxItems" size="small" :min="1" :max="30" style="width: 110px" :aria-label="t('采集数量')" />
       <NButton size="small" type="primary" :loading="adding" :disabled="!keyword.trim()" @click="add">{{ t('加入搜索') }}</NButton>
     </div>
@@ -93,8 +93,8 @@ onBeforeUnmount(() => clearInterval(timer))
 .top { display: flex; justify-content: space-between; gap: 12px; }
 .state { margin-left: 8px; }
 .small { font-size: 12px; margin: 4px 0 0; }
-.add { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.add :deep(.n-input) { flex: 1; min-width: 180px; }
+.add { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.kw-input { flex: 1; min-width: 180px; }   /* the search box only: the quantity box holds an .n-input too */
 .list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .task { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .site { font-weight: 500; }
