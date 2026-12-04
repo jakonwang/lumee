@@ -1,6 +1,9 @@
 @php($img = $theme->image($s['image']))
+{{-- No picture chosen: shoppers get the text on its own, centred; only the editor preview shows the empty frame --}}
+@php($media = $img || $theme->preview)
 <section class="section" data-section-id="{{ $section['id'] }}">
-    <div class="wrap image-text {{ $s['image_position'] === 'right' ? 'reverse' : '' }}">
+    <div class="wrap image-text {{ $s['image_position'] === 'right' ? 'reverse' : '' }} {{ $media ? '' : 'noimg' }}">
+        @if ($media)
         <div class="it-media">
             @if ($img)
                 <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" loading="lazy">
@@ -8,6 +11,7 @@
                 <div class="it-placeholder"><img src="{{ $theme->placeholderUrl() }}" alt=""></div>
             @endif
         </div>
+        @endif
         <div class="it-body">
             @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
             @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
@@ -24,6 +28,7 @@
 <style>
     .image-text { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
     .image-text.reverse .it-media { order: 2; }
+    .image-text.noimg { grid-template-columns: minmax(0, 720px); justify-content: center; text-align: center; }
     .it-media img, .it-placeholder { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-card); display: block; }
     .it-placeholder { background: var(--surface-muted); display: flex; align-items: center; justify-content: center; }
     .it-placeholder img { width: 35%; aspect-ratio: auto; opacity: .45; }

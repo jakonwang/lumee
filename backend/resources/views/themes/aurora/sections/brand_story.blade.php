@@ -3,12 +3,14 @@
     $img = $theme->image($s['image']);
     $paras = array_values(array_filter(array_map('trim', preg_split("/\R{2,}/u", (string) $s['text']))));
     $pos = $s['image_position'] ?? 'left';
+    // No picture chosen: shoppers get the story on its own, centred; only the editor preview shows the empty frame
+    $media = $img || $theme->preview;
 @endphp
 @if ($s['heading'] || $paras)
 <section class="section bstory tone-{{ $s['tone'] ?? 'muted' }} {{ $pos === 'full' ? 'full' : '' }}" data-section-id="{{ $section['id'] }}"
     @if ($pos === 'full' && $img) style="--bs-img: url('{{ $img }}')" @endif>
-    <div class="wrap bstory-grid {{ $pos === 'right' ? 'reverse' : '' }}">
-        @if ($pos !== 'full')
+    <div class="wrap bstory-grid {{ $pos === 'right' ? 'reverse' : '' }} {{ $media ? '' : 'noimg' }}">
+        @if ($pos !== 'full' && $media)
             <div class="bstory-media">
                 @if ($img)
                     <img {{ \App\Media\Img::attrs($img, 'half') }} alt="" loading="lazy">
@@ -52,6 +54,8 @@
     .bstory-name { font-family: var(--font-display, serif); font-style: italic; font-size: 30px; line-height: 1.2; }
     .bstory-role { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
     .bstory-body .btn { margin-top: 20px; }
+    .bstory-grid.noimg { grid-template-columns: minmax(0, 760px); justify-content: center; text-align: center; }
+    .bstory-grid.noimg .bstory-body p { margin-left: auto; margin-right: auto; }
     .bstory.full { position: relative; background: #16120F var(--bs-img, none) center / cover no-repeat; color: #fff; }
     .bstory.full::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,.15)); }
     .bstory.full .bstory-grid { position: relative; grid-template-columns: minmax(0, 640px); min-height: 520px; }

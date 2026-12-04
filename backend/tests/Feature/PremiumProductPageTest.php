@@ -119,4 +119,20 @@ class PremiumProductPageTest extends TestCase
             $this->assertStringContainsString('data-section-id="x"', $html, $type);
         }
     }
+
+    public function test_sections_with_nothing_chosen_show_no_placeholder_or_admin_hint_to_shoppers(): void
+    {
+        app(CurrentStore::class)->set(Store::find($this->a['store_id']));
+        $themes = app(\App\Themes\ThemeService::class);
+        $theme = $themes->resolve(Store::find($this->a['store_id']));
+        $this->assertFalse($theme->preview);
+        foreach (['brand_story', 'image_text', 'collection_list'] as $type) {
+            $s = $themes->newSection('aurora', $type, 'x')['settings'];
+            $s['heading'] = 'Made to catch the light';
+            $s['image'] = null;
+            $html = view('themes.aurora.sections.'.$type, ['section' => ['id' => 'x', 'type' => $type], 's' => $s, 'theme' => $theme])->render();
+            $this->assertStringNotContainsString('placeholder', $html, $type);
+            $this->assertStringNotContainsString('in the admin', $html, $type);
+        }
+    }
 }

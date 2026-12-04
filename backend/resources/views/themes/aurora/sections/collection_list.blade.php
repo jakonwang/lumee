@@ -2,6 +2,7 @@
 @php
     $list = app(\App\Themes\SectionData::class)->collections([$s['collection_1'], $s['collection_2'], $s['collection_3'], $s['collection_4']], 4);
 @endphp
+@if ($list->isNotEmpty() || $theme->preview)
 <section class="section" data-section-id="{{ $section['id'] }}">
     <div class="wrap">
         @if ($s['eyebrow'] || $s['heading'])
@@ -17,3 +18,4 @@
         @endif
     </div>
 </section>
+@endif
