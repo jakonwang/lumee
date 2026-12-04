@@ -121,8 +121,6 @@
     .coll-head h1 { font-weight: 400; }
     .toolbar { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; padding-bottom: 16px; border-bottom: 1px solid var(--hairline); margin-bottom: 36px; }
     .toolbar select { border-radius: 0; border: 0; background: transparent; font-size: 12px; letter-spacing: .06em; text-transform: none; padding-inline: 4px; }
-    .pager a, .pager span { border-radius: 0; border-color: var(--hairline); }
-    .pager .current { background: var(--ink); border-color: var(--ink); color: var(--ivory); }
     .filters { font-size: 13.5px; }
     .f-group legend { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; font-weight: 400; color: var(--ink); margin-bottom: 14px; }
     .f-group { padding-bottom: 20px; border-bottom: 1px solid var(--hairline); }

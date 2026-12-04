@@ -56,13 +56,7 @@
             @endif
 
             @if ($products->hasPages())
-                <nav class="pager" aria-label="{{ __('Pagination') }}">
-                    @if ($products->onFirstPage())<span class="disabled">‹</span>@else<a href="{{ $products->previousPageUrl() }}" rel="prev">‹</a>@endif
-                    @foreach ($products->getUrlRange(max(1, $products->currentPage() - 2), min($products->lastPage(), $products->currentPage() + 2)) as $page => $url)
-                        @if ($page === $products->currentPage())<span class="current" aria-current="page">{{ $page }}</span>@else<a href="{{ $url }}">{{ $page }}</a>@endif
-                    @endforeach
-                    @if ($products->hasMorePages())<a href="{{ $products->nextPageUrl() }}" rel="next">›</a>@else<span class="disabled">›</span>@endif
-                </nav>
+                @include($theme->view('partials.pager'), ['pager' => $products])
             @endif
         </div>
     </div>

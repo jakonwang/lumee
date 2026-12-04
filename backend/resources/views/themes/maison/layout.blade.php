@@ -104,8 +104,6 @@
     .coll-head h1 { font-weight: 400; }
     .toolbar { font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; padding-bottom: 16px; border-bottom: 1px solid var(--hairline); margin-bottom: 40px; }
     .toolbar select { border-radius: 0; border: 0; background: transparent; font-size: 12px; text-transform: none; }
-    .pager a, .pager span { border-radius: 0; border-color: var(--hairline); }
-    .pager .current { background: var(--ink); border-color: var(--ink); color: var(--ivory); }
     .f-group legend { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; font-weight: 500; color: var(--ink); }
     .f-group { border-bottom: 1px solid var(--hairline); }
     .f-check input { accent-color: var(--ink); }

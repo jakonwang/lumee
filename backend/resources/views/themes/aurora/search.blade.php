@@ -11,10 +11,6 @@
     .search-form .field { flex: 1; }
     .search-form .btn { padding: 12px 26px; }
     .search-meta { text-align: center; color: var(--ink-muted); font-size: 14px; margin-bottom: 28px; }
-    .pager { display: flex; justify-content: center; gap: 8px; margin-top: 48px; }
-    .pager a, .pager span { min-width: 40px; padding: 8px 12px; text-align: center; border-radius: 999px; border: 1px solid var(--border); font-size: 14px; }
-    .pager .current { background: var(--rose-gold-500); color: var(--on-primary); border-color: var(--rose-gold-500); }
-    .pager .disabled { opacity: .4; }
     .no-results { text-align: center; color: var(--ink-muted); padding: 32px 0 16px; }
 </style>
 @endpush
@@ -61,13 +57,7 @@
                             @endif
 
                             @if ($products->hasPages())
-                                <nav class="pager" aria-label="{{ __('Pagination') }}">
-                                    @if ($products->onFirstPage())<span class="disabled">‹</span>@else<a href="{{ $products->previousPageUrl() }}" rel="prev">‹</a>@endif
-                                    @foreach ($products->getUrlRange(max(1, $products->currentPage() - 2), min($products->lastPage(), $products->currentPage() + 2)) as $page => $url)
-                                        @if ($page === $products->currentPage())<span class="current" aria-current="page">{{ $page }}</span>@else<a href="{{ $url }}">{{ $page }}</a>@endif
-                                    @endforeach
-                                    @if ($products->hasMorePages())<a href="{{ $products->nextPageUrl() }}" rel="next">›</a>@else<span class="disabled">›</span>@endif
-                                </nav>
+                                @include($theme->view('partials.pager'), ['pager' => $products])
                             @endif
                         </div>
                     </div>

@@ -10,10 +10,6 @@
 <style>
     .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; color: var(--ink-muted); flex-wrap: wrap; }
     .toolbar select { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); }
-    .pager { display: flex; justify-content: center; gap: 8px; margin-top: 48px; }
-    .pager a, .pager span { min-width: 40px; padding: 8px 12px; text-align: center; border-radius: 999px; border: 1px solid var(--border); font-size: 14px; }
-    .pager .current { background: var(--rose-gold-500); color: var(--on-primary); border-color: var(--rose-gold-500); }
-    .pager .disabled { opacity: .4; }
     .line-page { padding-bottom: 72px; }
 </style>
 @php
