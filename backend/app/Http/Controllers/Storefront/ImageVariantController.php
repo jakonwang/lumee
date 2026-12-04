@@ -20,7 +20,7 @@ class ImageVariantController extends Controller
             $bytes = $disk->get($variant);
         } else {
             abort_unless($disk->exists($path), 404);
-            $bytes = Img::resize((string) $disk->get($path), $width);
+            $bytes = Img::resize((string) $disk->get($path), $width, Img::isProductPhoto($path));
             if ($bytes === null) {
                 return redirect($disk->url($path));   // unreadable by GD: let the browser have the original
             }

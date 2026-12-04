@@ -69,8 +69,8 @@ class StorefrontPerformanceTest extends TestCase
 
         // Product cards ask for a few widths; the browser picks one
         $html = $this->shopper()->get(self::HOST.'/collections/all')->assertOk()->getContent();
-        $this->assertStringContainsString('srcset="/_img/320/'.$path.' 320w, /_img/480/'.$path.' 480w', $html);
-        $this->assertStringContainsString('src="/_img/480/'.$path.'"', $html);
+        $this->assertStringContainsString('srcset="/_img/320/'.$path.'?v='.Img::VERSION.' 320w, /_img/480/'.$path.'?v='.Img::VERSION.' 480w', $html);
+        $this->assertStringContainsString('src="/_img/480/'.$path.'?v='.Img::VERSION.'"', $html);
 
         // Made once as WebP at that width, then kept on the disk; cached by browsers for a year
         $res = $this->get('/_img/480/'.$path)->assertOk()->assertHeader('Content-Type', 'image/webp');
@@ -92,6 +92,51 @@ class StorefrontPerformanceTest extends TestCase
         // Deleting the image removes its sizes too
         ProductImage::withoutGlobalScope('store')->find($img['id'])->delete();
         Storage::disk('public')->assertMissing(Img::variantPath(480, $path));
+    }
+
+    /** Draw a test picture: a canvas, an inner shot, and a product mark in the middle. */
+    private static function picture(array $canvas, ?array $shot, array $box = [100, 150, 300, 350]): string
+    {
+        $im = imagecreatetruecolor(400, 500);
+        imagefill($im, 0, 0, imagecolorallocate($im, ...$canvas));
+        if ($shot) {
+            imagefilledrectangle($im, $box[0], $box[1], $box[2], $box[3], imagecolorallocate($im, ...$shot));
+        }
+        imagefilledellipse($im, 200, 250, 60, 60, imagecolorallocate($im, 200, 30, 40));   // the product
+        imageline($im, 200, $shot ? $box[1] : 40, 200, 220, imagecolorallocate($im, 190, 150, 60));   // its chain
+        ob_start();
+        imagepng($im);
+
+        return (string) ob_get_clean();
+    }
+
+    public function test_photos_pasted_on_a_canvas_are_trimmed(): void
+    {
+        $size = fn (?string $bytes) => [imagesx($i = imagecreatefromstring($bytes)), imagesy($i)];
+        $at = fn (string $bytes, int $x, int $y) => imagecolorsforindex($i = imagecreatefromstring($bytes), imagecolorat($i, $x, $y));
+
+        // A tinted shot on a white canvas: just the shot is kept
+        $out = Img::resize(self::picture([255, 255, 255], [240, 210, 190]), 960, true);
+        [$w, $h] = $size($out);
+        $this->assertEqualsWithDelta(200, $w, 6);
+        $this->assertEqualsWithDelta(200, $h, 6);
+        $this->assertEqualsWithDelta(240, $at($out, 2, 2)['red'], 4);
+
+        // A white shot on an off-white canvas: trimmed top and bottom, the sides made white, the full width kept
+        $out = Img::resize(self::picture([241, 240, 236], [255, 255, 255]), 960, true);
+        [$w, $h] = $size($out);
+        $this->assertSame(400, $w);
+        $this->assertEqualsWithDelta(200, $h, 6);
+        $this->assertGreaterThanOrEqual(250, $at($out, 5, 5)['blue']);
+
+        // A product straight on a plain backdrop, and a picture with nothing around it: left as they are
+        $this->assertSame([400, 500], $size(Img::resize(self::picture([241, 240, 236], null), 960, true)));
+        $this->assertNull(Img::frame(imagecreatefromstring(self::picture([241, 240, 236], null))));
+        $this->assertNull(Img::frame(imagecreatefromstring(self::picture([241, 240, 236], [255, 255, 255], [0, 0, 399, 499]))));
+        // Only product photos are trimmed, never theme banners
+        $this->assertSame([400, 500], $size(Img::resize(self::picture([255, 255, 255], [240, 210, 190]), 960)));
+        $this->assertTrue(Img::isProductPhoto('stores/1/products/a.jpg'));
+        $this->assertFalse(Img::isProductPhoto('stores/1/theme/slide-1.jpg'));
     }
 
     public function test_anonymous_pages_are_cached_and_cleared_on_changes(): void
