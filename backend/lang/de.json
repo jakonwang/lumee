@@ -830,5 +830,6 @@
     "Play": "Abspielen",
     "Slide :n of :total": "Folie :n von :total",
     "Scroll left": "Nach links scrollen",
-    "Scroll right": "Nach rechts scrollen"
+    "Scroll right": "Nach rechts scrollen",
+    "+ :count more": "+ :count weitere"
 }

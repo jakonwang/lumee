@@ -843,5 +843,6 @@
     "Play": "เล่น",
     "Slide :n of :total": "สไลด์ที่ :n จาก :total",
     "Scroll left": "เลื่อนไปทางซ้าย",
-    "Scroll right": "เลื่อนไปทางขวา"
+    "Scroll right": "เลื่อนไปทางขวา",
+    "+ :count more": "+ อีก :count"
 }

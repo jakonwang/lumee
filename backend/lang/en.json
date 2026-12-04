@@ -1667,5 +1667,6 @@
   "分类页 · :name": "Collection page · :name",
   "收藏的模块已达上限（100 个），请先删除一些。": "You can save up to 100 sections. Delete some first.",
   "这个模块不能收藏：当前主题没有这种模块，或它是页面固定内容。": "This section can't be saved: the theme doesn't have it, or it is a page's fixed content.",
-  "请填写名称": "Enter a name"
+  "请填写名称": "Enter a name",
+  "+ :count more": "+ :count more"
 }

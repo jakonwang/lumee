@@ -843,5 +843,6 @@
     "Play": "Reproducir",
     "Slide :n of :total": "Diapositiva :n de :total",
     "Scroll left": "Desplazar a la izquierda",
-    "Scroll right": "Desplazar a la derecha"
+    "Scroll right": "Desplazar a la derecha",
+    "+ :count more": "+ :count más"
 }

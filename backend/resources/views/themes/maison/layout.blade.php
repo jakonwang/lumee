@@ -253,6 +253,42 @@
     body .rv-stars { color: var(--gold); }
     body .related-products .section-head h2, body .recent-viewed .section-head h2 { font-size: clamp(28px, 2.6vw, 38px); }
 
+    /* Cards: a short serif name (the marketplace tail of a long title is dropped), and collection pages set like a
+       catalogue: a quiet heading with a gold rule, a slim filter column in small capitals, long lists folded */
+    body .card h3 { font-family: var(--font-display); font-size: 17px; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.35; margin: 18px 0 6px; }
+    body .card h3 .t-sep, body .card h3 .t-sub { display: none; }
+    body .card:hover h3 { text-decoration: none; }
+    body .card .price { font-size: 13px; letter-spacing: .08em; color: var(--ink-muted); }
+    body .card .sw-dots { margin-top: 12px; }
+    @media (max-width: 900px) { body .card h3 { font-size: 15px; } }
+
+    body .coll-head { padding: clamp(56px, 7vw, 104px) 0 clamp(40px, 5vw, 64px); }
+    body .coll-head h1 { font-size: clamp(38px, 4.6vw, 68px); letter-spacing: -.01em; }
+    body .coll-head h1::after { content: ''; display: block; width: 48px; height: 1px; margin: 26px auto 0; background: var(--gold-line); }
+    body .coll-banner.align-left .coll-head h1::after { margin-inline: 0; }
+    body .coll-banner:not(.has-img) .coll-head { color: var(--ink); }
+    body .has-filters .coll-body { grid-template-columns: 228px minmax(0, 1fr); gap: clamp(32px, 4vw, 64px); }
+    body .filters { font-size: 13px; scrollbar-width: none; padding-inline-end: 4px; }
+    body .filters::-webkit-scrollbar { display: none; }
+    body .filter-form { gap: 0; }
+    body .f-group, body .f-stock { padding-block: 20px; border-bottom: 1px solid var(--hairline); }
+    body .f-stock { padding-top: 0; font-weight: 400; letter-spacing: .04em; }
+    body .f-group legend { float: left; width: 100%; margin-bottom: 14px; font-size: 10px; letter-spacing: .28em; }
+    body .f-group legend + * { clear: both; }
+    body .f-values { gap: 9px; }
+    body .f-check { color: var(--ink); line-height: 1.45; }
+    body .f-check em { font-size: 11px; }
+    body .f-check input { width: 13px; height: 13px; margin: 0; }
+    body .f-values.chips .f-check { padding: 6px 12px; border-color: var(--hairline); font-size: 12px; }
+    body .f-more summary { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--ink); border-bottom: 1px solid var(--gold-line); width: max-content; padding: 4px 0 3px; }
+    body .f-price input, body .f-price button { border-radius: 0; }
+    body .f-chip { border-radius: 0 !important; background: transparent; border: 1px solid var(--hairline); font-size: 12px; }
+    body .toolbar { color: var(--ink-muted); }
+    @media (max-width: 900px) {
+        body .filters summary { border-radius: 0; border-color: var(--hairline); font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; padding: 10px 18px; }
+        body .filters[open] .filter-form { border-radius: 0; border-color: var(--hairline); }
+    }
+
     /* Editorial sections (phase 3: editorial hero, offset collage, image band, editorial slideshow, editorial product
        page). New rules only, on the new classes, in the neutral colour names (they follow the block's colour scheme). */
     .edh-heading { font-weight: 300; letter-spacing: -.03em; line-height: .96; }

@@ -843,5 +843,6 @@
     "Play": "Putar",
     "Slide :n of :total": "Slide :n dari :total",
     "Scroll left": "Gulir ke kiri",
-    "Scroll right": "Gulir ke kanan"
+    "Scroll right": "Gulir ke kanan",
+    "+ :count more": "+ :count lainnya"
 }

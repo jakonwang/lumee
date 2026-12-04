@@ -830,5 +830,6 @@
     "Play": "再生",
     "Slide :n of :total": ":total 枚中 :n 枚目",
     "Scroll left": "左にスクロール",
-    "Scroll right": "右にスクロール"
+    "Scroll right": "右にスクロール",
+    "+ :count more": "+ 他 :count 件"
 }

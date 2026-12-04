@@ -830,5 +830,6 @@
     "Play": "Lecture",
     "Slide :n of :total": "Diapositive :n sur :total",
     "Scroll left": "Défiler vers la gauche",
-    "Scroll right": "Défiler vers la droite"
+    "Scroll right": "Défiler vers la droite",
+    "+ :count more": "+ :count de plus"
 }

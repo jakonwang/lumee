@@ -843,5 +843,6 @@
     "Play": "تشغيل",
     "Slide :n of :total": "الشريحة :n من :total",
     "Scroll left": "التمرير لليسار",
-    "Scroll right": "التمرير لليمين"
+    "Scroll right": "التمرير لليمين",
+    "+ :count more": "+ :count المزيد"
 }

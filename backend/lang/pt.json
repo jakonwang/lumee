@@ -843,5 +843,6 @@
     "Play": "Reproduzir",
     "Slide :n of :total": "Slide :n de :total",
     "Scroll left": "Rolar para a esquerda",
-    "Scroll right": "Rolar para a direita"
+    "Scroll right": "Rolar para a direita",
+    "+ :count more": "+ mais :count"
 }

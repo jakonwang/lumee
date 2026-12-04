@@ -42,7 +42,8 @@
                     @endforeach
                 </div>
             @endif
-            <h3>{{ $product->title }}</h3>
+            @php([$cardT1, $cardT2] = \App\Support\ProductTitle::split($product->title))
+            <h3>@if ($cardT2 !== null)<span class="t-main">{{ $cardT1 }}</span><span class="t-sep"> – </span><span class="t-sub">{{ $cardT2 }}</span>@else{{ $product->title }}@endif</h3>
             <div class="price">
                 @if (app(\App\B2B\B2B::class)->hidePrices())
                     {{ __('Sign in for prices') }}

@@ -30,13 +30,31 @@
             @endif
             <fieldset class="f-group">
                 <legend>{{ $g['label'] }}</legend>
+                {{-- Long lists show the first few values (and any that are ticked); the rest fold behind "+ N more" --}}
+                @php
+                    $fShown = collect($g['values'])->filter(fn ($v, $i) => $i < 6 || $v['checked']);
+                    $fMore = collect($g['values'])->diffKeys($fShown);
+                    $fMore = $fMore->count() > 2 ? $fMore : collect();
+                    $fShown = $fMore->isEmpty() ? collect($g['values']) : $fShown;
+                @endphp
                 <div class="f-values {{ count($g['values']) <= 12 ? 'chips' : '' }}">
-                    @foreach ($g['values'] as $v)
+                    @foreach ($fShown as $v)
                         <label class="f-check {{ $v['count'] === 0 && ! $v['checked'] ? 'empty' : '' }}">
                             <input type="checkbox" name="{{ $g['param'] }}" value="{{ $v['value'] }}" @checked($v['checked']) onchange="this.form.submit()">
                             <span>{{ $v['label'] ?? $v['value'] }}</span><em>{{ $v['count'] }}</em>
                         </label>
                     @endforeach
+                    @if ($fMore->isNotEmpty())
+                        <details class="f-more">
+                            <summary>{{ __('+ :count more', ['count' => $fMore->count()]) }}</summary>
+                            @foreach ($fMore as $v)
+                                <label class="f-check {{ $v['count'] === 0 ? 'empty' : '' }}">
+                                    <input type="checkbox" name="{{ $g['param'] }}" value="{{ $v['value'] }}" onchange="this.form.submit()">
+                                    <span>{{ $v['label'] ?? $v['value'] }}</span><em>{{ $v['count'] }}</em>
+                                </label>
+                            @endforeach
+                        </details>
+                    @endif
                 </div>
             </fieldset>
         @endforeach
@@ -71,6 +89,12 @@
     .f-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .f-check em { font-style: normal; color: var(--ink-muted); font-size: 12px; margin-inline-start: auto; }
     .f-check.empty { opacity: .45; }
+    .f-more { flex-basis: 100%; }
+    .f-more[open] { display: grid; gap: 6px; }
+    .f-values.chips .f-more[open] { display: flex; flex-wrap: wrap; }
+    .f-more summary { list-style: none; cursor: pointer; font-size: 13px; color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+    .f-more summary::-webkit-details-marker { display: none; }
+    .f-more[open] summary { display: none; }
     .f-values.chips .f-check { border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; gap: 6px; }
     .f-values.chips .f-check input { position: absolute; opacity: 0; pointer-events: none; }
     .f-values.chips .f-check:has(input:checked) { border-color: var(--ink); background: var(--ink); color: var(--bg, #fff); }
