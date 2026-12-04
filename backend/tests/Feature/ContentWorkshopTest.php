@@ -204,6 +204,30 @@ class ContentWorkshopTest extends TestCase
         $this->assertLessThan(200, imagecolorsforindex($out, imagecolorat($out, (int) ($w / 2), 2))['blue']);   // the chain runs to the top edge
     }
 
+    public function test_trimming_keeps_the_pale_edge_of_a_product(): void
+    {
+        // Backdrop with JPEG-like specks; a pearl whose lower half is only a shade off the backdrop
+        $im = imagecreatetruecolor(800, 1000);
+        imagefill($im, 0, 0, imagecolorallocate($im, 247, 246, 242));
+        foreach ([[30, 40], [770, 960], [400, 980], [20, 500]] as [$x, $y]) {
+            imagesetpixel($im, $x, $y, imagecolorallocate($im, 237, 236, 232));
+        }
+        imagefilledrectangle($im, 395, 200, 405, 400, imagecolorallocate($im, 190, 150, 60));   // the bail
+        imagefilledellipse($im, 400, 500, 200, 200, imagecolorallocate($im, 225, 220, 210));    // the pearl
+        imagefilledrectangle($im, 300, 500, 500, 700, imagecolorallocate($im, 247, 246, 242));
+        imagefilledellipse($im, 400, 500, 200, 400, imagecolorallocate($im, 239, 238, 233));    // its pale lower half, down to y 700
+        imagefilledellipse($im, 400, 450, 200, 100, imagecolorallocate($im, 225, 220, 210));
+        $box = \App\Content\ImageStudio::contentBox($im, imagecolorsforindex($im, imagecolorat($im, 0, 0)));
+        [$x, $y, $w, $h] = $box;
+        $this->assertLessThanOrEqual(200, $y);
+        $this->assertGreaterThanOrEqual(700, $y + $h);       // the pale part is kept (GD's imagecropauto cut it off)
+        $this->assertLessThanOrEqual(300, $x);
+        $this->assertGreaterThanOrEqual(500, $x + $w);
+        $this->assertLessThan(720, $y + $h);                 // and the specks don't stop the trim
+        $this->assertGreaterThan(280, $x);
+        $this->assertNull(\App\Content\ImageStudio::contentBox(imagecreatetruecolor(50, 50), ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 0]));
+    }
+
     public function test_a_scene_photo_fills_the_frame_instead_of_floating_in_a_margin(): void
     {
         $this->as()->putJson('/api/admin/content/brand-kit', $this->kit(['ratio' => '3:4', 'background' => '#F7F5F2', 'padding' => 8]))->assertOk();

@@ -230,14 +230,71 @@ class ImageStudio
         if (! $light && $c['alpha'] < 100) {
             return $im;   // photo with a scene background: keep the composition
         }
-        $cropped = @imagecropauto($im, IMG_CROP_THRESHOLD, 8, imagecolorat($im, 0, 0));
-        if ($cropped instanceof \GdImage && imagesx($cropped) > 20 && imagesy($cropped) > 20) {
-            imagedestroy($im);
-
-            return $cropped;
+        $box = self::contentBox($im, $c);
+        if (! $box || $box[2] <= 20 || $box[3] <= 20) {
+            return $im;
         }
+        $cropped = imagecrop($im, ['x' => $box[0], 'y' => $box[1], 'width' => $box[2], 'height' => $box[3]]);
+        if (! $cropped) {
+            return $im;
+        }
+        imagedestroy($im);
 
-        return $im;
+        return $cropped;
+    }
+
+    /**
+     * The box [x, y, w, h] round everything that isn't the backdrop $bg (or, for a cut-out, isn't transparent).
+     * A strict tolerance (6 per channel), so a pale part of the product — the lower edge of a pearl, a clear stone — is
+     * not taken for backdrop (GD's imagecropauto threshold cut those off), then one more step out so a soft edge is kept.
+     * Found on a small copy, so it is quick on large uploads.
+     *
+     * @param  array{red: int, green: int, blue: int, alpha: int}  $bg
+     */
+    public static function contentBox(\GdImage $im, array $bg): ?array
+    {
+        $W = imagesx($im);
+        $H = imagesy($im);
+        $scale = min(1, 480 / max($W, $H));
+        $w = max(1, (int) round($W * $scale));
+        $h = max(1, (int) round($H * $scale));
+        $s = imagecreatetruecolor($w, $h);
+        imagealphablending($s, false);
+        imagesavealpha($s, true);
+        imagecopyresampled($s, $im, 0, 0, 0, 0, $w, $h, $W, $H);
+        $cutout = $bg['alpha'] >= 100;
+        $tol = 6;
+        $rows = array_fill(0, $h, 0);
+        $cols = array_fill(0, $w, 0);
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $c = imagecolorat($s, $x, $y);
+                $content = $cutout
+                    ? (($c >> 24) & 127) < 110
+                    : abs((($c >> 16) & 255) - $bg['red']) > $tol || abs((($c >> 8) & 255) - $bg['green']) > $tol || abs(($c & 255) - $bg['blue']) > $tol;
+                if ($content) {
+                    $rows[$y]++;
+                    $cols[$x]++;
+                }
+            }
+        }
+        imagedestroy($s);
+        // A row / column holds the product when a couple of its pixels differ (one alone is noise in a JPEG backdrop)
+        $first = fn (array $counts) => array_key_first(array_filter($counts, fn ($n) => $n >= 2));
+        $last = fn (array $counts) => array_key_last(array_filter($counts, fn ($n) => $n >= 2));
+        $top = $first($rows);
+        if ($top === null) {
+            return null;   // nothing but backdrop
+        }
+        $pad = 2;
+        $x0 = max(0, $first($cols) - $pad);
+        $y0 = max(0, $top - $pad);
+        $x1 = min($w - 1, $last($cols) + $pad);
+        $y1 = min($h - 1, $last($rows) + $pad);
+        $X = (int) floor($x0 / $scale);
+        $Y = (int) floor($y0 / $scale);
+
+        return [$X, $Y, min($W, (int) ceil(($x1 + 1) / $scale)) - $X, min($H, (int) ceil(($y1 + 1) / $scale)) - $Y];
     }
 
     private function removeBackground(BrandKit $kit, string $bytes): string
