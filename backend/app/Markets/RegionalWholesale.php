@@ -35,6 +35,7 @@ class RegionalWholesale
         'ar' => ['محل اكسسوارات', 'متجر مجوهرات', 'محل هدايا', 'اكسسوارات جملة'],
         'id' => ['toko aksesoris', 'toko perhiasan', 'toko kado', 'grosir aksesoris'],
         'th' => ['ร้านเครื่องประดับ', 'ร้านแอคเซสซอรี่', 'ร้านของขวัญ', 'เครื่องประดับขายส่ง'],
+        'vi' => ['cửa hàng phụ kiện', 'cửa hàng trang sức', 'shop quà tặng', 'phụ kiện bán sỉ'],
     ];
 
     /** Country → its live market (null = the main site). */

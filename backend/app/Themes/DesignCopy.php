@@ -10,7 +10,7 @@ namespace App\Themes;
  */
 final class DesignCopy
 {
-    public const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'ja', 'ar', 'th', 'id'];
+    public const LANGS = ['en', 'es', 'pt', 'fr', 'de', 'it', 'ja', 'ar', 'th', 'id', 'vi'];
 
     private const TEXT = [
         'en' => [
@@ -83,12 +83,19 @@ final class DesignCopy
             'from_customers' => 'Foto dari pelanggan', 'shop_by' => 'Belanja per kategori', 'newsletter' => 'Diskon 10% untuk pesanan pertama', 'newsletter_text' => 'Daftar untuk kabar produk baru dan penawaran khusus member.', 'subscribe' => 'Daftar',
             'free_shipping_over' => 'Gratis ongkir di atas :amount', 'returns' => 'Retur dalam :days hari', 'installments' => 'Cicilan 0% hingga :count bulan', 'cod' => 'Bisa bayar di tempat (COD)', 'duties' => 'Sudah termasuk pajak dan bea', 'secure' => 'Pembayaran aman', 'local_pay' => 'Bayar dengan :methods',
         ],
+        'vi' => [
+            'hero_eyebrow' => 'Bộ sưu tập mới', 'hero_heading' => 'Hàng mới đã về', 'hero_text' => 'Những món mới nhất, chọn riêng cho bạn.', 'shop_now' => 'Mua ngay',
+            'slide2_heading' => 'Bán chạy nhất', 'slide2_text' => 'Những món mọi người đang mua nhiều nhất.', 'see_all' => 'Xem tất cả',
+            'new_in' => 'Hàng mới', 'bestsellers' => 'Bán chạy', 'on_sale' => 'Giảm giá', 'trending' => 'Đang thịnh hành', 'flash_sale' => 'Flash sale',
+            'from_customers' => 'Ảnh từ khách hàng', 'shop_by' => 'Mua theo danh mục', 'newsletter' => 'Giảm 10% cho đơn hàng đầu tiên', 'newsletter_text' => 'Đăng ký để nhận tin hàng mới và ưu đãi dành riêng cho thành viên.', 'subscribe' => 'Đăng ký',
+            'free_shipping_over' => 'Miễn phí vận chuyển cho đơn từ :amount', 'returns' => 'Đổi trả trong :days ngày', 'installments' => 'Trả góp 0% đến :count tháng', 'cod' => 'Hỗ trợ thanh toán khi nhận hàng (COD)', 'duties' => 'Đã bao gồm thuế và phí', 'secure' => 'Thanh toán an toàn', 'local_pay' => 'Thanh toán bằng :methods',
+        ],
     ];
 
     /** Campaign banners for the shopping calendar's events: [heading, text] per language (English when missing). */
     private const EVENTS = [
-        'valentines' => ['en' => ["Valentine's Day gifts", 'Little things that say a lot.'], 'es' => ['Regalos de San Valentín', 'Detalles que lo dicen todo.'], 'fr' => ['Cadeaux de Saint-Valentin', 'Des attentions qui en disent long.'], 'de' => ['Geschenke zum Valentinstag', 'Kleine Dinge, die viel sagen.'], 'it' => ['Regali di San Valentino', 'Piccoli pensieri che dicono tanto.']],
-        'lunar_new_year' => ['en' => ['Lunar New Year', 'Gifts in red and gold for a lucky year.'], 'th' => ['ตรุษจีน', 'ของขวัญสีแดงและทองเพื่อปีแห่งโชคลาภ'], 'id' => ['Imlek', 'Hadiah merah dan emas untuk tahun yang beruntung.']],
+        'valentines' => ['en' => ["Valentine's Day gifts", 'Little things that say a lot.'], 'es' => ['Regalos de San Valentín', 'Detalles que lo dicen todo.'], 'fr' => ['Cadeaux de Saint-Valentin', 'Des attentions qui en disent long.'], 'de' => ['Geschenke zum Valentinstag', 'Kleine Dinge, die viel sagen.'], 'it' => ['Regali di San Valentino', 'Piccoli pensieri che dicono tanto.'], 'vi' => ['Quà Valentine', 'Những món nhỏ nói lên nhiều điều.']],
+        'lunar_new_year' => ['en' => ['Lunar New Year', 'Gifts in red and gold for a lucky year.'], 'th' => ['ตรุษจีน', 'ของขวัญสีแดงและทองเพื่อปีแห่งโชคลาภ'], 'id' => ['Imlek', 'Hadiah merah dan emas untuk tahun yang beruntung.'], 'vi' => ['Tết Nguyên Đán', 'Quà tặng sắc đỏ và vàng cho một năm may mắn.']],
         'ramadan' => ['en' => ['Ramadan collection', 'Thoughtful pieces for the holy month.'], 'ar' => ['تشكيلة رمضان', 'قطع مختارة للشهر الفضيل.'], 'id' => ['Koleksi Ramadan', 'Pilihan istimewa untuk bulan suci.']],
         'eid' => ['en' => ['Eid gifts', 'Celebrate with something special.'], 'ar' => ['هدايا العيد', 'احتفل بهدية مميزة.'], 'id' => ['Hadiah Lebaran', 'Rayakan dengan sesuatu yang istimewa.']],
         'mothers_mx' => ['es' => ['Día de las Madres', 'Regalos para la mujer más importante.'], 'en' => ["Mother's Day gifts", 'For the most important woman in your life.']],
@@ -98,16 +105,16 @@ final class DesignCopy
         'fathers_day' => ['en' => ["Father's Day gifts", 'Something he will actually use.'], 'es' => ['Regalos para el Día del Padre', 'Algo que de verdad va a usar.']],
         'back_to_school' => ['en' => ['Back to school', 'Everything for a great start.']],
         'pais_br' => ['pt' => ['Dia dos Pais', 'Presentes que ele vai usar de verdade.'], 'en' => ["Father's Day gifts", 'Something he will actually use.']],
-        '9_9' => ['en' => ['9.9 Mega Sale', 'Big deals, one day only.'], 'th' => ['9.9 เมกะเซล', 'ดีลใหญ่ วันเดียวเท่านั้น'], 'id' => ['9.9 Mega Sale', 'Diskon besar, hanya satu hari.']],
-        '10_10' => ['en' => ['10.10 Sale', 'Early deals before 11.11.'], 'th' => ['10.10 เซล', 'ดีลก่อนใครก่อน 11.11'], 'id' => ['10.10 Sale', 'Promo lebih awal sebelum 11.11.']],
+        '9_9' => ['en' => ['9.9 Mega Sale', 'Big deals, one day only.'], 'th' => ['9.9 เมกะเซล', 'ดีลใหญ่ วันเดียวเท่านั้น'], 'id' => ['9.9 Mega Sale', 'Diskon besar, hanya satu hari.'], 'vi' => ['Siêu sale 9.9', 'Ưu đãi lớn, chỉ một ngày.']],
+        '10_10' => ['en' => ['10.10 Sale', 'Early deals before 11.11.'], 'th' => ['10.10 เซล', 'ดีลก่อนใครก่อน 11.11'], 'id' => ['10.10 Sale', 'Promo lebih awal sebelum 11.11.'], 'vi' => ['Sale 10.10', 'Ưu đãi sớm trước 11.11.']],
         'criancas_br' => ['pt' => ['Dia das Crianças', 'Presentes que fazem a festa.'], 'en' => ["Children's Day", 'Gifts they will love.']],
         'halloween' => ['en' => ['Halloween', 'Spooky picks for the season.'], 'es' => ['Halloween', 'Lo más terrorífico de la temporada.']],
-        'singles_day' => ['en' => ['11.11 Biggest Sale', 'The biggest deals of the year.'], 'th' => ['11.11 เซลใหญ่ที่สุด', 'ดีลใหญ่ที่สุดแห่งปี'], 'id' => ['11.11 Sale Terbesar', 'Promo terbesar tahun ini.']],
+        'singles_day' => ['en' => ['11.11 Biggest Sale', 'The biggest deals of the year.'], 'th' => ['11.11 เซลใหญ่ที่สุด', 'ดีลใหญ่ที่สุดแห่งปี'], 'id' => ['11.11 Sale Terbesar', 'Promo terbesar tahun ini.'], 'vi' => ['Siêu sale 11.11', 'Ưu đãi lớn nhất trong năm.']],
         'buen_fin' => ['es' => ['El Buen Fin', 'Los descuentos más grandes del año.'], 'en' => ['El Buen Fin', 'The biggest deals of the year.']],
-        'black_friday' => ['en' => ['Black Friday', 'Our biggest sale of the year.'], 'es' => ['Black Friday', 'Los mayores descuentos del año.'], 'pt' => ['Black Friday', 'Os maiores descontos do ano.'], 'fr' => ['Black Friday', 'Nos plus grosses remises de l’année.'], 'de' => ['Black Friday', 'Unsere größten Rabatte des Jahres.'], 'it' => ['Black Friday', 'I nostri sconti più grandi dell’anno.']],
+        'black_friday' => ['en' => ['Black Friday', 'Our biggest sale of the year.'], 'es' => ['Black Friday', 'Los mayores descuentos del año.'], 'pt' => ['Black Friday', 'Os maiores descontos do ano.'], 'fr' => ['Black Friday', 'Nos plus grosses remises de l’année.'], 'de' => ['Black Friday', 'Unsere größten Rabatte des Jahres.'], 'it' => ['Black Friday', 'I nostri sconti più grandi dell’anno.'], 'vi' => ['Black Friday', 'Ưu đãi lớn nhất mùa cuối năm.']],
         'cyber_monday' => ['en' => ['Cyber Monday', 'Online-only deals, today only.'], 'es' => ['Cyber Monday', 'Ofertas solo en línea, solo hoy.'], 'fr' => ['Cyber Monday', 'Offres en ligne, aujourd’hui seulement.'], 'de' => ['Cyber Monday', 'Online-Angebote, nur heute.'], 'it' => ['Cyber Monday', 'Offerte online, solo oggi.']],
-        '12_12' => ['en' => ['12.12 Year-end Sale', 'Last big deals of the year.'], 'th' => ['12.12 เซลส่งท้ายปี', 'ดีลใหญ่ครั้งสุดท้ายของปี'], 'id' => ['12.12 Sale Akhir Tahun', 'Promo besar terakhir tahun ini.']],
-        'christmas' => ['en' => ['Christmas gifts', 'Find something for everyone.'], 'es' => ['Regalos de Navidad', 'Encuentra algo para cada persona.'], 'pt' => ['Presentes de Natal', 'Encontre algo para cada pessoa.'], 'fr' => ['Cadeaux de Noël', 'Un cadeau pour chacun.'], 'de' => ['Weihnachtsgeschenke', 'Für jeden das Richtige.'], 'it' => ['Regali di Natale', 'Qualcosa per tutti.']],
+        '12_12' => ['en' => ['12.12 Year-end Sale', 'Last big deals of the year.'], 'th' => ['12.12 เซลส่งท้ายปี', 'ดีลใหญ่ครั้งสุดท้ายของปี'], 'id' => ['12.12 Sale Akhir Tahun', 'Promo besar terakhir tahun ini.'], 'vi' => ['Sale cuối năm 12.12', 'Những ưu đãi lớn cuối cùng của năm.']],
+        'christmas' => ['en' => ['Christmas gifts', 'Find something for everyone.'], 'es' => ['Regalos de Navidad', 'Encuentra algo para cada persona.'], 'pt' => ['Presentes de Natal', 'Encontre algo para cada pessoa.'], 'fr' => ['Cadeaux de Noël', 'Un cadeau pour chacun.'], 'de' => ['Weihnachtsgeschenke', 'Für jeden das Richtige.'], 'it' => ['Regali di Natale', 'Qualcosa per tutti.'], 'vi' => ['Quà Giáng sinh', 'Món quà ý nghĩa cho mùa lễ hội.']],
     ];
 
     public static function lang(?string $locale): string

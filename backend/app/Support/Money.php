@@ -20,8 +20,8 @@ final class Money
     public static function display(?int $minor, string $currency): string
     {
         $minor ??= 0;
-        // Rupiah prices are whole numbers (Rp89,000): no ".00" unless there really are cents
-        $decimals = $currency === 'IDR' && $minor % 100 === 0 ? 0 : 2;
+        // Rupiah and dong prices are whole numbers (Rp89,000 · 1.250.000 ₫): no ".00" unless there really are cents
+        $decimals = in_array($currency, ['IDR', 'VND'], true) && $minor % 100 === 0 ? 0 : 2;
 
         // Inside a market: the way shoppers there write prices (R$ 200,90 · 27,95 € · $1,601.98)
         if (($locale = self::locale()) && class_exists(\NumberFormatter::class)) {
@@ -34,7 +34,7 @@ final class Money
         }
 
         $symbols = ['USD' => '$', 'EUR' => '€', 'GBP' => '£', 'CNY' => '¥', 'JPY' => '¥', 'AUD' => 'A$', 'CAD' => 'C$',
-            'NZD' => 'NZ$', 'SGD' => 'S$', 'HKD' => 'HK$', 'MXN' => 'MX$', 'BRL' => 'R$', 'IDR' => 'Rp', 'PHP' => '₱', 'THB' => '฿', 'MYR' => 'RM'];
+            'NZD' => 'NZ$', 'SGD' => 'S$', 'HKD' => 'HK$', 'MXN' => 'MX$', 'BRL' => 'R$', 'IDR' => 'Rp', 'PHP' => '₱', 'THB' => '฿', 'MYR' => 'RM', 'VND' => '₫'];
 
         return ($symbols[$currency] ?? $currency.' ').number_format($minor / 100, $decimals);
     }

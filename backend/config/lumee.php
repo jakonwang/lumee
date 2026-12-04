@@ -19,7 +19,7 @@ return [
     'tls_ask_token' => env('LUMEE_TLS_ASK_TOKEN'),
 
     // Currencies a store can sell in (2-decimal currencies; Money assumes cents)
-    'currencies' => ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'CNY', 'CHF', 'SEK', 'DKK', 'NOK', 'MXN', 'BRL', 'AED', 'SAR', 'IDR', 'PHP', 'THB', 'MYR'],
+    'currencies' => ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'CNY', 'CHF', 'SEK', 'DKK', 'NOK', 'MXN', 'BRL', 'AED', 'SAR', 'IDR', 'PHP', 'THB', 'MYR', 'VND'],
 
     // Merchant admin SPA URL (linked from the platform landing page)
     'admin_url' => env('LUMEE_ADMIN_URL', 'http://localhost:5280'),
@@ -56,6 +56,7 @@ return [
         'ar' => 'العربية',      // right-to-left (Localization::dir)
         'th' => 'ไทย',          // Thailand market
         'id' => 'Bahasa Indonesia',   // Indonesia market
+        'vi' => 'Tiếng Việt',   // Vietnam market
     ],
     // Theme new stores start with. Existing stores keep the theme they have.
     'default_theme' => env('LUMEE_DEFAULT_THEME', 'fresh'),

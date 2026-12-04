@@ -27,7 +27,7 @@ let timer: number | undefined
 
 const running = computed(() => ['queued', 'running'].includes(p.value?.status.status ?? ''))
 const steps: Record<string, string> = { sites: t('建立站点'), products: t('按国家筛选商品'), wholesale: t('设置批发获客'), design: t('生成当地风格装修') }
-const languageNames: Record<string, string> = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português', ar: 'العربية', th: 'ไทย', id: 'Bahasa Indonesia', ja: '日本語' }
+const languageNames: Record<string, string> = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português', ar: 'العربية', th: 'ไทย', id: 'Bahasa Indonesia', vi: 'Tiếng Việt', ja: '日本語' }
 
 async function load(quiet = false) {
   try {

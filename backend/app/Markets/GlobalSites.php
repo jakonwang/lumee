@@ -37,6 +37,7 @@ class GlobalSites
             ['name' => 'Malaysia', 'handle' => 'my', 'countries' => ['MY'], 'currency' => 'MYR', 'locales' => ['en'], 'preset' => 'sea'],
             ['name' => 'ประเทศไทย', 'handle' => 'th', 'countries' => ['TH'], 'currency' => 'THB', 'locales' => ['th', 'en'], 'preset' => 'sea'],
             ['name' => 'Indonesia', 'handle' => 'id', 'countries' => ['ID'], 'currency' => 'IDR', 'locales' => ['id', 'en'], 'preset' => 'sea', 'rounding' => '1000'],
+            ['name' => 'Việt Nam', 'handle' => 'vn', 'countries' => ['VN'], 'currency' => 'VND', 'locales' => ['vi', 'en'], 'preset' => 'sea', 'rounding' => '1000'],
             ['name' => 'Philippines', 'handle' => 'ph', 'countries' => ['PH'], 'currency' => 'PHP', 'locales' => ['en'], 'preset' => 'sea'],
         ]],
         'me' => ['中东', [

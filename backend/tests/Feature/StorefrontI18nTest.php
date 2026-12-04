@@ -64,7 +64,7 @@ class StorefrontI18nTest extends TestCase
     {
         $this->as()->getJson('/api/admin/settings/languages')->assertOk()
             ->assertJsonPath('default', 'en')->assertJsonPath('published', ['fr', 'ja'])
-            ->assertJsonCount(10, 'languages');   // incl. Arabic (right to left), Thai and Indonesian
+            ->assertJsonCount(11, 'languages');   // incl. Arabic (right to left), Thai, Indonesian and Vietnamese
 
         $home = $this->front()->get(self::A.'/fr')->assertOk();
         $home->assertSee('<html lang="fr" dir="ltr">', false)

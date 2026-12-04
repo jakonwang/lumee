@@ -88,7 +88,7 @@ class GlobalSitesTest extends TestCase
         $this->runSetup(['me', 'sea', 'latam'], ['auto_switch' => true]);
 
         $markets = Market::withoutGlobalScope('store')->where('store_id', $this->a['store_id'])->get()->keyBy('handle');
-        $this->assertEqualsCanonicalizing(['mx', 'sg', 'my', 'th', 'id', 'ph', 'ae', 'sa', 'br'], $markets->keys()->all());
+        $this->assertEqualsCanonicalizing(['mx', 'sg', 'my', 'th', 'id', 'vn', 'ph', 'ae', 'sa', 'br'], $markets->keys()->all());
         $this->assertSame(10.0, (float) $markets['mx']->price_adjustment);   // untouched
 
         $ae = $markets['ae'];
@@ -101,6 +101,10 @@ class GlobalSitesTest extends TestCase
         $this->assertSame('SAR', $markets['sa']->currency);
         $this->assertSame(['th', 'en'], $markets['th']->languages());
         $this->assertSame('1000', $markets['id']->rounding);
+        // Vietnam: dong, Vietnamese first, prices rounded to the thousand
+        $this->assertSame('VND', $markets['vn']->currency);
+        $this->assertSame(['vi', 'en'], $markets['vn']->languages());
+        $this->assertSame('1000', $markets['vn']->rounding);
 
         // Each new site has its own published design in the region's style, with the preset texts in its language
         $design = StoreThemeMarket::withoutGlobalScope('store')->where('market_id', $ae->id)->first();
@@ -112,12 +116,12 @@ class GlobalSitesTest extends TestCase
         $this->assertSame(['AE', 'QA', 'KW', 'BH', 'OM'], $seq->auto['countries']);
 
         $status = $this->as()->getJson('/api/admin/markets/global')->assertOk()->assertJsonPath('status.status', 'done')->assertJsonPath('auto_switch', 'redirect');
-        $this->assertSame(8, $status->json('status.made'));
+        $this->assertSame(9, $status->json('status.made'));   // incl. Vietnam
         $this->assertTrue(collect($status->json('regions'))->firstWhere('key', 'me')['sites'][0]['exists']);
 
         // Running it again changes nothing
         $this->runSetup(['me']);
-        $this->assertSame(9, Market::withoutGlobalScope('store')->where('store_id', $this->a['store_id'])->count());
+        $this->assertSame(10, Market::withoutGlobalScope('store')->where('store_id', $this->a['store_id'])->count());
     }
 
     public function test_products_that_dont_suit_a_country_are_kept_off_its_site(): void

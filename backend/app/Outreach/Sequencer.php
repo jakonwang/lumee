@@ -348,6 +348,7 @@ class Sequencer
             'fr' => 'Si vous préférez ne plus recevoir nos e-mails :', 'de' => 'Wenn Sie keine weiteren E-Mails wünschen:',
             'it' => 'Se preferisci non ricevere altre email:', 'ar' => 'إذا كنت تفضّل عدم تلقي رسائل أخرى منا:',
             'id' => 'Jika Anda tidak ingin menerima email dari kami lagi:', 'th' => 'หากคุณไม่ต้องการรับอีเมลจากเราอีก:',
+            'vi' => 'Nếu bạn không muốn nhận email từ chúng tôi nữa:',
         ][$lang] ?? 'If you would rather not hear from us again:';
         $sig = trim((string) $s['signature']);
 
