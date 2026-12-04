@@ -122,7 +122,9 @@
         @endif
         {{-- A long marketplace-style title ("Name – 925 Silver … | Style") is kept whole for search, with the part
              after the first dash marked up so themes can set it as a quiet subtitle --}}
-        @php([$pdpT1, $pdpT2] = \App\Support\ProductTitle::split($product->title))
+        @php
+            [$pdpT1, $pdpT2] = \App\Support\ProductTitle::split($product->title);
+        @endphp
         <h1 class="display" data-block-id="{{ $blk['id'] }}">@if ($pdpT2 !== null)<span class="t-main">{{ $pdpT1 }}</span><span class="t-sep"> – </span><span class="t-sub">{{ $pdpT2 }}</span>@else{{ $product->title }}@endif</h1>
         @if (($blk['settings']['show_rating'] ?? true) && ($reviewSettings['enabled'] ?? false) && $product->rating_count)
             <a href="#reviews" class="pdp-rating" data-block-id="{{ $blk['id'] }}">{{ str_repeat('★', (int) round($product->rating_avg)).str_repeat('☆', 5 - (int) round($product->rating_avg)) }} <span>{{ number_format($product->rating_avg, 1) }} · {{ trans_choice(':count review|:count reviews', $product->rating_count, ['count' => $product->rating_count]) }}</span></a>
