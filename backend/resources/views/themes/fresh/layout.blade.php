@@ -61,5 +61,7 @@
     .drawer > ul > li > a { font-weight: 600; font-size: 19px; }
     .flash { border-radius: 8px; }
     .field { border-radius: 8px; }
+    .fcol summary { text-transform: none; letter-spacing: 0; font-size: 14px; }
+    .pay-list li { border-radius: 6px; }
 </style>
 @endpush

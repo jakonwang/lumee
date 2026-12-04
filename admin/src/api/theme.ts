@@ -1,3 +1,6 @@
+import { http } from './http'
+import { t } from '@/i18n'
+
 export type FieldType = 'text' | 'textarea' | 'url' | 'color' | 'select' | 'range' | 'checkbox' | 'image' | 'collection' | 'line' | 'product' | 'datetime'
 
 export interface Field {
@@ -9,6 +12,12 @@ export interface Field {
   max?: number
   step?: number
   unit?: string
+  /** "style": shown in the block's "模块样式" group (color scheme, spacing, width) */
+  group?: string
+  /** "scheme": a color scheme picker (swatches from settings.schemes) */
+  ui?: string
+  /** Shown only when other fields of the same block / settings group have one of these values */
+  visible_if?: Record<string, unknown[]>
 }
 
 export interface SectionDef {
@@ -142,4 +151,75 @@ export function newSection(schema: ThemeSchema, type: string): Section {
   const settings: Record<string, unknown> = {}
   for (const [k, f] of Object.entries(def.fields)) settings[k] = f.default ?? null
   return { id: `${type}-${Math.random().toString(36).slice(2, 8)}`, type, enabled: true, settings }
+}
+
+/** Does the field's visible_if condition hold for these values (the same block's settings or settings group)? */
+export function fieldVisible(field: Pick<Field, 'visible_if'>, values: Record<string, unknown> | undefined): boolean {
+  const cond = field.visible_if
+  if (!cond || typeof cond !== 'object') return true
+  return Object.entries(cond).every(([key, allowed]) => {
+    const list = Array.isArray(allowed) ? allowed : [allowed]
+    const v = values?.[key]
+    return list.some((a) => a === v || String(a ?? '') === String(v ?? ''))
+  })
+}
+
+/** A color scheme's colors, for the swatches of a ui: 'scheme' field (key = the option value: default, s1…s4) */
+export interface SchemeColors { background: string; text: string; button?: string; button_text?: string }
+/** Swatches for every scheme option: "default" = the page colors, sN = settings.schemes (contract C5) */
+export function schemeColors(settings: ThemeConfig['settings'] | undefined): Record<string, SchemeColors> {
+  const c = (settings?.colors ?? {}) as Record<string, string>
+  const s = (settings?.schemes ?? {}) as Record<string, string>
+  const out: Record<string, SchemeColors> = { default: { background: c.background ?? '#FFFFFF', text: c.text ?? '#1F2933', button: c.primary } }
+  for (const n of [1, 2, 3, 4]) {
+    if (s[`s${n}_background`]) out[`s${n}`] = { background: s[`s${n}_background`]!, text: s[`s${n}_text`] ?? c.text ?? '#1F2933', button: s[`s${n}_button`], button_text: s[`s${n}_button_text`] }
+  }
+  return out
+}
+
+/** Live preview: the CSS the sent colors / fonts / style settings produce (nothing is saved) */
+export interface PreviewCss { css: string; variables: string; style: string; fonts_url: string }
+export async function previewCss(id: number, settings: ThemeConfig['settings'], market?: number | null): Promise<PreviewCss> {
+  return (await http.post<PreviewCss>('/theme/preview-css', { id, settings, market: market ?? undefined })).data
+}
+/** Settings groups whose changes only restyle the page (applied live in the preview without reloading it) */
+export const LIVE_SETTING_GROUPS = ['colors', 'typography', 'style', 'schemes']
+
+// ── "添加模块" panel: categories, written here by block type (unknown types go to "页面") ──
+export const SECTION_CATEGORIES: { key: string; label: string }[] = [
+  { key: 'hero', label: t('首屏大图') },
+  { key: 'products', label: t('商品') },
+  { key: 'collections', label: t('分类') },
+  { key: 'story', label: t('品牌故事') },
+  { key: 'trust', label: t('信任背书') },
+  { key: 'promo', label: t('促销') },
+  { key: 'media', label: t('媒体') },
+  { key: 'page', label: t('页面') },
+]
+const CATEGORY_OF: Record<string, string> = {
+  hero: 'hero', slideshow: 'hero', line_hero: 'hero', promo_grid: 'hero',
+  featured_products: 'products', product_tabs: 'products', market_bestsellers: 'products', recently_viewed: 'products',
+  related_products: 'products', frequently_bought: 'products', line_showcase: 'products',
+  collection_list: 'collections', category_circles: 'collections', collection_banner: 'collections', gift_guide: 'collections',
+  image_text: 'story', rich_text: 'story', brand_story: 'story', materials: 'story',
+  features: 'trust', testimonials: 'trust', trust_bar: 'trust', stats_band: 'trust', certifications_bar: 'trust', press_logos: 'trust', product_reviews: 'trust',
+  flash_sale: 'promo', coupon_bar: 'promo', marquee: 'promo', newsletter: 'promo', cart_upsell: 'promo',
+  video: 'media', hotspots: 'media', ugc_wall: 'media',
+  faq: 'page', store_locator: 'page', product_specs: 'page', product_qa: 'page', shipping_eta: 'page',
+}
+export function sectionCategory(type: string): string {
+  return CATEGORY_OF[type] ?? 'page'
+}
+
+/** One block in the "添加模块" panel; disabled ones say why (over the limit, not for this page) */
+export interface PickerItem { key: string; label: string; hint: string; disabled: boolean; reason: string }
+
+/** Filter by category ("all" = every one) and by a search over name, hint and type key (case-insensitive, every word must match) */
+export function filterSections<T extends Pick<PickerItem, 'key' | 'label' | 'hint'>>(items: T[], query: string, category: string): T[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  return items.filter((i) => {
+    if (category !== 'all' && sectionCategory(i.key) !== category) return false
+    const text = `${i.label} ${i.hint} ${i.key}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
 }

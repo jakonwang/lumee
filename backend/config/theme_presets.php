@@ -1,9 +1,10 @@
 <?php
 
 /*
-| Industry templates: ready-made store designs built on the four layouts (aurora, fresh, bold, luxe).
+| Industry templates: ready-made store designs built on the layouts (aurora, fresh, bold, luxe, maison).
 | Each one sets the theme settings it changes (colours, fonts, style, header / product / footer texts)
-| and a complete home page (blocks in order, with the block fields it changes). Everything else is the
+| and a complete home page (blocks in order, with the block fields it changes, optionally a block style:
+| 'scheme' => 's1'…'s4', 'pad' => '0'|'s'|'m'|'l'|'xl', 'width' => 'full'). Everything else is the
 | layout's default, and the result is cleaned against the layout's schema (ThemePresets::config), so a
 | preset can never store anything the theme editor couldn't.
 |
@@ -121,6 +122,120 @@ return [
                 ['rich_text', ['eyebrow' => 'Our promise', 'heading' => 'Heirlooms in the making', 'text' => 'Every pearl is hand-selected for lustre and matched in pairs, so your pieces can be passed down for generations.']],
                 ['featured_products', ['eyebrow' => 'For the bride', 'heading' => 'Bridal favourites', 'columns' => '3', 'limit' => 6]],
                 ['collection_list', ['eyebrow' => 'Shop', 'heading' => 'Bride & bridesmaids']],
+                ['testimonials', ['heading' => 'Real brides']],
+                ['faq', ['heading' => 'Bridal questions', 'q1' => 'How early should I order?', 'a1' => 'We recommend ordering 6–8 weeks before your wedding.', 'q2' => 'Do you offer bridesmaid sets?', 'a2' => 'Yes — order 4 or more pieces and save 15%.']],
+            ],
+        ],
+
+        // Maison (flagship jewelry layout): colour scheme bands alternate down the page ('scheme' / 'pad' on a block)
+        'maison_gold_edit' => [
+            'name' => '金饰旗舰 · Gold Edit', 'industry' => 'jewelry', 'theme' => 'maison',
+            'description' => '象牙白、墨黑与香槟金，分栏大图、图片叠字分类、新品横向滑动、墨黑色带的材质说明，适合 925 银镀 18K 金饰品',
+            'keywords' => ['gold plated', 'demi-fine', 'layering', 'necklace', 'earring'],
+            'settings' => [
+                'colors' => ['primary' => '#1B1A17', 'background' => '#FBF8F3', 'text' => '#1B1A17', 'accent' => '#C9A96E'],
+                'typography' => ['heading_font' => 'Bodoni Moda', 'body_font' => 'Jost', 'heading_weight' => '400', 'label_tracking' => 'wide'],
+                'schemes' => [
+                    's1_background' => '#FBF8F3', 's1_text' => '#1B1A17', 's1_button' => '#1B1A17', 's1_button_text' => '#FBF8F3',
+                    's2_background' => '#F1E7D6', 's2_text' => '#1B1A17', 's2_button' => '#1B1A17', 's2_button_text' => '#F1E7D6',
+                    's3_background' => '#1B1A17', 's3_text' => '#F5EFE4', 's3_button' => '#D8BF8F', 's3_button_text' => '#1B1A17',
+                ],
+                'style' => ['radius' => '0', 'buttons' => 'square', 'cards' => 'plain', 'image_ratio' => '4/5', 'density' => 'airy', 'page_width' => '1440', 'button_variant' => 'solid'],
+                'cards' => ['hover' => 'second_image', 'price_color' => 'ink'],
+                'header' => ['announcement_text' => 'Complimentary shipping over $99 · 925 sterling silver, 18K gold plated'],
+                'product' => ['perks' => "925 sterling silver, 18K gold plated\nHypoallergenic and nickel-free\nComplimentary shipping over \$99\nSignature gift box"],
+                'footer' => ['tagline' => 'Demi-fine jewelry in 925 sterling silver, finished in 18K gold.'],
+            ],
+            'sections' => [
+                ['hero', ['layout' => 'split_right', 'eyebrow' => 'The Gold Edit', 'heading' => 'Gold that glows every day', 'text' => '925 sterling silver, finished in a thick layer of 18K gold. Made to be layered, gifted and worn from morning to night.', 'button_label' => 'Shop the edit', 'button_link' => '/collections/all', 'height' => 'large']],
+                ['collection_list', ['eyebrow' => 'Shop by', 'heading' => 'Category', 'style' => 'overlay']],
+                ['featured_products', ['eyebrow' => 'Just in', 'heading' => 'New arrivals', 'layout' => 'carousel', 'limit' => 8]],
+                ['materials', ['eyebrow' => 'Materials & care', 'heading' => 'Sterling silver at the heart, 18K gold on the surface'], 'scheme' => 's3', 'pad' => 'l'],
+                ['gift_guide', ['eyebrow' => 'Gifting', 'heading' => 'Gifts she will keep forever'], 'scheme' => 's2', 'pad' => 'l'],
+                ['testimonials', ['heading' => 'Worn and loved']],
+                ['newsletter', ['heading' => 'Join the inner circle', 'text' => 'First access to new collections, private sales and styling notes.', 'incentive' => 'Get 10% off your first order'], 'scheme' => 's2'],
+            ],
+        ],
+        'maison_sterling' => [
+            'name' => '银饰极简 · Sterling Minimal', 'industry' => 'jewelry', 'theme' => 'maison',
+            'description' => '冷白配银灰，1440 宽版页面，大写细长标题，适合 925 银饰和极简设计饰品',
+            'keywords' => ['sterling', 'silver', 'minimal', 'stud', 'chain'],
+            'settings' => [
+                'colors' => ['primary' => '#26282B', 'background' => '#FAFBFC', 'text' => '#26282B', 'accent' => '#A7AEB6'],
+                'typography' => ['heading_font' => 'Tenor Sans', 'body_font' => 'Figtree', 'heading_weight' => '400', 'heading_case' => 'uppercase', 'label_tracking' => 'wider'],
+                'schemes' => [
+                    's1_background' => '#FAFBFC', 's1_text' => '#26282B', 's1_button' => '#26282B', 's1_button_text' => '#FAFBFC',
+                    's2_background' => '#EEF0F2', 's2_text' => '#26282B', 's2_button' => '#26282B', 's2_button_text' => '#EEF0F2',
+                    's3_background' => '#26282B', 's3_text' => '#F2F4F6', 's3_button' => '#D5D9DE', 's3_button_text' => '#26282B',
+                ],
+                'style' => ['radius' => '0', 'buttons' => 'square', 'cards' => 'plain', 'image_ratio' => '1/1', 'density' => 'airy', 'page_width' => '1440', 'button_variant' => 'outline'],
+                'cards' => ['hover' => 'second_image', 'price_color' => 'ink', 'badge_style' => 'text'],
+                'header' => ['announcement_text' => 'Free worldwide shipping over $99 · Solid 925 sterling silver'],
+                'product' => ['perks' => "Solid 925 sterling silver\nNickel-free and hypoallergenic\nFree shipping over \$99\n30-day returns"],
+                'footer' => ['tagline' => 'Quiet design in 925 sterling silver.'],
+            ],
+            'sections' => [
+                ['hero', ['layout' => 'boxed', 'eyebrow' => 'Sterling silver', 'heading' => 'Less, but better', 'text' => 'Minimal silhouettes in solid 925 sterling silver, polished by hand.', 'button_label' => 'Shop silver', 'button_link' => '/collections/all', 'height' => 'large']],
+                ['featured_products', ['eyebrow' => 'New in', 'heading' => 'The latest pieces', 'heading_align' => 'left', 'limit' => 8]],
+                ['collection_list', ['eyebrow' => 'Explore', 'heading' => 'Collections', 'style' => 'mosaic']],
+                ['materials', ['eyebrow' => 'Care', 'heading' => 'Silver that lasts a lifetime', 'style' => 'care_list'], 'scheme' => 's2', 'pad' => 'l'],
+                ['promo_grid', ['layout' => '2_equal', 'cell1_eyebrow' => 'Everyday', 'cell1_heading' => 'Studs & huggies', 'cell2_eyebrow' => 'Layering', 'cell2_heading' => 'Fine chains']],
+                ['faq', ['heading' => 'Care & questions', 'q1' => 'Will my silver tarnish?', 'a1' => 'Sterling silver can darken over time. Polish it with a soft cloth and store it in its pouch.', 'q2' => 'Is it safe for sensitive ears?', 'a2' => 'Yes — our pieces are nickel-free and hypoallergenic.']],
+                ['newsletter', ['heading' => 'New pieces, first', 'text' => 'Monthly drops and members-only prices.'], 'scheme' => 's3', 'pad' => 'l'],
+            ],
+        ],
+        'maison_gifting' => [
+            'name' => '轻奢礼物 · Demi-fine Gifting', 'industry' => 'jewelry', 'theme' => 'maison',
+            'description' => '香槟色调，礼物指南放在最前面，配图片拼贴推广，适合送礼为主的 925 银镀 18K 金饰品店',
+            'keywords' => ['gift', 'gifting', 'birthstone', 'initial', 'personalised'],
+            'settings' => [
+                'colors' => ['primary' => '#3A2E24', 'background' => '#FAF4EB', 'text' => '#3A2E24', 'accent' => '#C9A96E'],
+                'typography' => ['heading_font' => 'Gilda Display', 'body_font' => 'Hanken Grotesk', 'heading_weight' => '400', 'label_tracking' => 'wide'],
+                'schemes' => [
+                    's1_background' => '#FAF4EB', 's1_text' => '#3A2E24', 's1_button' => '#3A2E24', 's1_button_text' => '#FAF4EB',
+                    's2_background' => '#F0E2CC', 's2_text' => '#3A2E24', 's2_button' => '#3A2E24', 's2_button_text' => '#F0E2CC',
+                    's3_background' => '#3A2E24', 's3_text' => '#F7EEE1', 's3_button' => '#E2C99A', 's3_button_text' => '#3A2E24',
+                ],
+                'style' => ['radius' => '0', 'buttons' => 'square', 'cards' => 'plain', 'image_ratio' => '4/5', 'density' => 'airy', 'page_width' => '1440', 'button_variant' => 'solid'],
+                'cards' => ['hover' => 'second_image', 'price_color' => 'ink'],
+                'header' => ['announcement_text' => 'Every order arrives gift-wrapped · Free shipping over $99'],
+                'product' => ['perks' => "925 sterling silver, 18K gold plated\nGift-wrapped with a handwritten note\nFree shipping over \$99\n30-day returns"],
+                'footer' => ['tagline' => 'Little luxuries, made to be given.'],
+            ],
+            'sections' => [
+                ['hero', ['layout' => 'split_left', 'eyebrow' => 'The gift shop', 'heading' => 'Gifts in sterling silver and 18K gold', 'text' => 'Demi-fine pieces in 925 sterling silver, 18K gold plated and gift-wrapped by hand.', 'button_label' => 'Find a gift', 'button_link' => '/collections/all', 'height' => 'large']],
+                ['gift_guide', ['eyebrow' => 'Gifting', 'heading' => 'Find the perfect gift'], 'scheme' => 's2', 'pad' => 'l'],
+                ['promo_grid', ['layout' => '1_large_2_stacked', 'cell1_eyebrow' => 'Bestsellers', 'cell1_heading' => 'The Gold Edit', 'cell2_eyebrow' => 'Personal', 'cell2_heading' => 'Initials & birthstones', 'cell3_eyebrow' => 'Under $100', 'cell3_heading' => 'Ready to gift']],
+                ['featured_products', ['eyebrow' => 'Most gifted', 'heading' => 'Bestsellers', 'layout' => 'carousel', 'limit' => 8]],
+                ['materials', ['eyebrow' => 'Made to last', 'heading' => 'Why our pieces keep their glow'], 'scheme' => 's3', 'pad' => 'l'],
+                ['testimonials', ['heading' => 'Gifted and loved']],
+                ['newsletter', ['heading' => 'Never miss a gifting moment', 'text' => 'Gift guides, new arrivals and early access to sales.', 'incentive' => 'Get 10% off your first order'], 'scheme' => 's2'],
+            ],
+        ],
+        'maison_pearl' => [
+            'name' => '珍珠婚礼 · Pearl & Bridal', 'industry' => 'jewelry', 'theme' => 'maison',
+            'description' => '柔和象牙白与珍珠色，Italiana 纤细标题，适合珍珠、婚礼首饰和新娘配饰',
+            'keywords' => ['pearl', 'bridal', 'bride', 'wedding'],
+            'settings' => [
+                'colors' => ['primary' => '#3B342C', 'background' => '#FCFAF5', 'text' => '#3B342C', 'accent' => '#D9CBB0'],
+                'typography' => ['heading_font' => 'Italiana', 'body_font' => 'Jost', 'heading_scale' => '115', 'heading_weight' => '400', 'label_tracking' => 'wide'],
+                'schemes' => [
+                    's1_background' => '#FCFAF5', 's1_text' => '#3B342C', 's1_button' => '#3B342C', 's1_button_text' => '#FCFAF5',
+                    's2_background' => '#F3EDE2', 's2_text' => '#3B342C', 's2_button' => '#3B342C', 's2_button_text' => '#F3EDE2',
+                    's3_background' => '#3B342C', 's3_text' => '#F6F1E8', 's3_button' => '#E6DAC3', 's3_button_text' => '#3B342C',
+                ],
+                'style' => ['radius' => '0', 'buttons' => 'square', 'cards' => 'plain', 'image_ratio' => '3/4', 'density' => 'airy', 'page_width' => '1440', 'button_variant' => 'solid'],
+                'cards' => ['hover' => 'second_image', 'price_color' => 'ink'],
+                'header' => ['announcement_text' => 'Free insured shipping on bridal orders'],
+                'product' => ['perks' => "Hand-selected freshwater pearls\n925 sterling silver, 18K gold plated\nFree insured shipping\nSignature gift box"],
+                'footer' => ['tagline' => 'For the moments you will remember forever.'],
+            ],
+            'sections' => [
+                ['hero', ['layout' => 'split_left', 'eyebrow' => 'Bridal', 'heading' => 'Something to remember', 'text' => 'Freshwater pearls set in 925 sterling silver, 18K gold plated, for your day and every day after.', 'button_label' => 'Shop bridal', 'button_link' => '/collections/all', 'height' => 'large']],
+                ['rich_text', ['eyebrow' => 'Our promise', 'heading' => 'Heirlooms in the making', 'text' => 'Every pearl is hand-selected for its lustre and matched in pairs, so your pieces can be passed down for generations.'], 'scheme' => 's2', 'pad' => 'l'],
+                ['featured_products', ['eyebrow' => 'For the bride', 'heading' => 'Bridal favourites', 'columns' => '3', 'limit' => 6]],
+                ['collection_list', ['eyebrow' => 'Shop', 'heading' => 'Bride & bridesmaids', 'style' => 'overlay']],
+                ['materials', ['eyebrow' => 'Materials & care', 'heading' => 'Pearls that keep their glow', 'style' => 'care_list'], 'scheme' => 's3', 'pad' => 'l'],
                 ['testimonials', ['heading' => 'Real brides']],
                 ['faq', ['heading' => 'Bridal questions', 'q1' => 'How early should I order?', 'a1' => 'We recommend ordering 6–8 weeks before your wedding.', 'q2' => 'Do you offer bridesmaid sets?', 'a2' => 'Yes — order 4 or more pieces and save 15%.']],
             ],

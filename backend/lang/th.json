@@ -820,5 +820,10 @@
     "Complete the set": "ซื้อให้ครบเซ็ต",
     "Buy them together and save :percent% on the set.": "ซื้อพร้อมกันประหยัด :percent% สำหรับทั้งเซ็ต",
     "In the set": "อยู่ในเซ็ต",
-    "Add the set to bag": "ใส่ทั้งเซ็ตลงถุง"
+    "Add the set to bag": "ใส่ทั้งเซ็ตลงถุง",
+    "New": "ใหม่",
+    "Previous": "ก่อนหน้า",
+    "Next": "ถัดไป",
+    "Quick links": "ลิงก์ด่วน",
+    "Payment methods": "วิธีชำระเงิน"
 }

@@ -364,6 +364,7 @@ Route::prefix('admin')->group(function () {
                 Route::put('menus/{handle}', [MenuController::class, 'update']);
                 Route::get('theme', [ThemeController::class, 'show']);
                 Route::put('theme', [ThemeController::class, 'update'])->middleware('throttle:theme-save');
+                Route::post('theme/preview-css', [ThemeController::class, 'previewCss'])->middleware('throttle:theme-save');   // live preview of colors / fonts / style
                 Route::post('theme/publish', [ThemeController::class, 'publish']);
                 Route::post('theme/discard', [ThemeController::class, 'discard']);
                 Route::get('theme/versions', [ThemeController::class, 'versions']);

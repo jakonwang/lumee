@@ -19,6 +19,11 @@ $headingFonts = [
     'Noto Serif SC' => '思源宋体',
     'Fraunces' => 'Fraunces（复古柔和衬线）',
     'Libre Baskerville' => 'Libre Baskerville（经典书卷）',
+    'Bodoni Moda' => 'Bodoni Moda（高对比衬线）',
+    'Italiana' => 'Italiana（纤细时装体）',
+    'Gilda Display' => 'Gilda Display（轻盈典雅）',
+    'EB Garamond' => 'EB Garamond（古典书卷）',
+    'Tenor Sans' => 'Tenor Sans（细长无衬线）',
 ];
 $bodyFonts = [
     'Inter' => 'Inter（清晰现代）',
@@ -30,7 +35,20 @@ $bodyFonts = [
     'Karla' => 'Karla（轻巧个性）',
     'DM Sans' => 'DM Sans（简洁利落）',
     'Manrope' => 'Manrope（科技感）',
+    'Figtree' => 'Figtree（清爽圆润）',
+    'Hanken Grotesk' => 'Hanken Grotesk（精致无衬线）',
 ];
+
+/** Default colours of a theme's four colour schemes: ['s1' => [background, text, button, button text], …]. */
+$schemeDefaults = function (array $schemes): array {
+    $fields = [];
+    foreach ($schemes as $n => [$bg, $text, $button, $buttonText]) {
+        $fields += ["{$n}_background" => ['default' => $bg], "{$n}_text" => ['default' => $text],
+            "{$n}_button" => ['default' => $button], "{$n}_button_text" => ['default' => $buttonText]];
+    }
+
+    return ['fields' => $fields];
+};
 
 $aurora = [
         'name' => 'Aurora',
@@ -52,6 +70,34 @@ $aurora = [
                 'fields' => [
                     'heading_font' => ['type' => 'select', 'label' => '标题字体', 'options' => $headingFonts, 'default' => 'Cormorant Garamond'],
                     'body_font' => ['type' => 'select', 'label' => '正文字体', 'options' => $bodyFonts, 'default' => 'Inter'],
+                    // "theme" / "100" / "normal" keep the theme's own sizes, weights and spacing (ThemeContext::styleCss)
+                    'heading_scale' => ['type' => 'select', 'label' => '标题大小', 'options' => ['90' => '小（90%）', '100' => '标准（100%）', '115' => '大（115%）', '130' => '特大（130%）'], 'default' => '100'],
+                    'heading_weight' => ['type' => 'select', 'label' => '标题粗细', 'options' => ['theme' => '主题默认', '300' => '细', '400' => '常规', '500' => '中等', '600' => '粗'], 'default' => 'theme'],
+                    'heading_case' => ['type' => 'select', 'label' => '标题大小写', 'options' => ['normal' => '主题默认', 'uppercase' => '全部大写'], 'default' => 'normal'],
+                    'body_size' => ['type' => 'select', 'label' => '正文字号', 'options' => ['theme' => '主题默认', '14' => '14 px', '15' => '15 px', '16' => '16 px'], 'default' => 'theme'],
+                    'label_tracking' => ['type' => 'select', 'label' => '小标题字距', 'options' => ['normal' => '主题默认', 'wide' => '宽', 'wider' => '更宽'], 'default' => 'normal'],
+                ],
+            ],
+            // Colour schemes a block can pick (block setting "color_scheme"; "default" = the page colours above)
+            'schemes' => [
+                'label' => '配色方案',
+                'fields' => [
+                    's1_background' => ['type' => 'color', 'label' => '配色 1 · 背景', 'default' => '#FDFBF9'],
+                    's1_text' => ['type' => 'color', 'label' => '配色 1 · 文字', 'default' => '#3E3330'],
+                    's1_button' => ['type' => 'color', 'label' => '配色 1 · 按钮', 'default' => '#B08A78'],
+                    's1_button_text' => ['type' => 'color', 'label' => '配色 1 · 按钮文字', 'default' => '#FFFFFF'],
+                    's2_background' => ['type' => 'color', 'label' => '配色 2 · 背景', 'default' => '#F5ECE6'],
+                    's2_text' => ['type' => 'color', 'label' => '配色 2 · 文字', 'default' => '#3E3330'],
+                    's2_button' => ['type' => 'color', 'label' => '配色 2 · 按钮', 'default' => '#3E3330'],
+                    's2_button_text' => ['type' => 'color', 'label' => '配色 2 · 按钮文字', 'default' => '#FFFFFF'],
+                    's3_background' => ['type' => 'color', 'label' => '配色 3 · 背景', 'default' => '#2E2624'],
+                    's3_text' => ['type' => 'color', 'label' => '配色 3 · 文字', 'default' => '#F7EFEA'],
+                    's3_button' => ['type' => 'color', 'label' => '配色 3 · 按钮', 'default' => '#E2C4B6'],
+                    's3_button_text' => ['type' => 'color', 'label' => '配色 3 · 按钮文字', 'default' => '#2E2624'],
+                    's4_background' => ['type' => 'color', 'label' => '配色 4 · 背景', 'default' => '#8E6A5B'],
+                    's4_text' => ['type' => 'color', 'label' => '配色 4 · 文字', 'default' => '#FFFFFF'],
+                    's4_button' => ['type' => 'color', 'label' => '配色 4 · 按钮', 'default' => '#FFFFFF'],
+                    's4_button_text' => ['type' => 'color', 'label' => '配色 4 · 按钮文字', 'default' => '#5E4438'],
                 ],
             ],
             'header' => [
@@ -214,6 +260,22 @@ foreach ($blocks['placement'] as $type => $on) {
 }
 $aurora['sections'] += $blocks['sections'];
 $aurora['settings']['style'] = $blocks['style'];
+// Page width and button look (ThemeContext::styleCss); the defaults are today's look
+$aurora['settings']['style']['fields'] += [
+    'page_width' => ['type' => 'select', 'label' => '页面宽度', 'options' => ['1200' => '标准（1200 px）', '1440' => '宽（1440 px）', 'full' => '全宽'], 'default' => '1200'],
+    'button_variant' => ['type' => 'select', 'label' => '按钮样式', 'options' => ['solid' => '实心', 'outline' => '描边', 'underline' => '下划线文字'], 'default' => 'solid'],
+];
+// Header / footer / product card / motion fields and extra fields of Aurora's own blocks (theme_blocks.php)
+foreach ($blocks['settings_extra'] ?? [] as $g => $def) {
+    $aurora['settings'][$g] = isset($aurora['settings'][$g])
+        ? ['label' => $aurora['settings'][$g]['label'], 'fields' => $aurora['settings'][$g]['fields'] + $def['fields']]
+        : $def;
+}
+foreach ($blocks['section_fields'] ?? [] as $type => $fields) {
+    if (isset($aurora['sections'][$type])) {   // a field it redefines (e.g. hero "height" + full) keeps its place
+        $aurora['sections'][$type]['fields'] = array_replace($aurora['sections'][$type]['fields'], $fields);
+    }
+}
 $aurora['templates'] = $blocks['templates'];
 $aurora['kits'] = $blocks['kits'];
 
@@ -238,6 +300,10 @@ $fresh = array_replace_recursive($aurora, [
             'heading_font' => ['default' => 'Plus Jakarta Sans'],
             'body_font' => ['default' => 'Inter'],
         ]],
+        'schemes' => $schemeDefaults([
+            's1' => ['#FFFFFF', '#1C2621', '#0E8A5F', '#FFFFFF'], 's2' => ['#EEF7F2', '#1C2621', '#0E8A5F', '#FFFFFF'],
+            's3' => ['#16302A', '#F1F7F4', '#FFFFFF', '#16302A'], 's4' => ['#0B6E4C', '#FFFFFF', '#FFFFFF', '#0B6E4C'],
+        ]),
         'product' => ['fields' => [
             'perks' => ['default' => implode("\n", ['Free shipping on orders over $99', '30-day easy returns', 'Secure checkout'])],
         ]],
@@ -295,6 +361,10 @@ $bold = array_replace_recursive($aurora, [
             'heading_font' => ['default' => 'Oswald'],
             'body_font' => ['default' => 'Inter'],
         ]],
+        'schemes' => $schemeDefaults([
+            's1' => ['#FFFFFF', '#111111', '#111111', '#FFFFFF'], 's2' => ['#F3F3F3', '#111111', '#E4202C', '#FFFFFF'],
+            's3' => ['#111111', '#FFFFFF', '#E4202C', '#FFFFFF'], 's4' => ['#C41923', '#FFFFFF', '#FFFFFF', '#111111'],
+        ]),
         'header' => ['fields' => [
             'announcement_text' => ['default' => 'FREE SHIPPING OVER $49 · EXTRA 15% OFF FIRST ORDER'],
         ]],
@@ -341,6 +411,10 @@ $luxe = array_replace_recursive($aurora, [
             'heading_font' => ['default' => 'Bodoni Moda'],
             'body_font' => ['default' => 'Jost'],
         ]],
+        'schemes' => $schemeDefaults([
+            's1' => ['#FAF8F4', '#1A1A1A', '#1A1A1A', '#FAF8F4'], 's2' => ['#F1EADD', '#1A1A1A', '#1A1A1A', '#F1EADD'],
+            's3' => ['#1A1A1A', '#F4EFE6', '#C8B48A', '#1A1A1A'], 's4' => ['#5B4A2F', '#FAF8F4', '#FAF8F4', '#1A1A1A'],
+        ]),
         'header' => ['fields' => [
             'announcement_text' => ['default' => 'Complimentary shipping over $99 & 30-day returns'],
         ]],
@@ -367,11 +441,131 @@ $luxe['settings']['typography']['fields']['heading_font']['options'] = [
     'Marcellus' => 'Marcellus（柔和罗马体）',
     'Fraunces' => 'Fraunces（复古柔和衬线）',
     'DM Serif Display' => 'DM Serif Display（醒目衬线）',
+    'Italiana' => 'Italiana（纤细时装体）',
+    'Gilda Display' => 'Gilda Display（轻盈典雅）',
+    'EB Garamond' => 'EB Garamond（古典书卷）',
+    'Tenor Sans' => 'Tenor Sans（细长无衬线）',
 ];
+
+/*
+| Maison — flagship fine / demi-fine jewelry theme: ivory, ink and champagne gold, a high-contrast
+| serif over a geometric sans, 1440 px pages, and colour scheme bands (ivory → champagne → ink) that
+| give the home page its rhythm. Like Luxe it reuses Aurora's templates and restyles them
+| (themes/maison/layout.blade.php). "styles" are one-click looks for it, shaped like the style kits.
+*/
+$maison = array_replace_recursive($aurora, [
+    'name' => 'Maison',
+    'description' => '高端珠宝旗舰：象牙白、墨黑与香槟金，高对比衬线标题、宽版页面和交替色带，适合 925 银镀 18K 金等精品饰品',
+    'extends' => 'aurora',
+    'placeholder' => '/brand/placeholder.svg',
+    'settings' => [
+        'colors' => ['fields' => [
+            'primary' => ['default' => '#1B1A17'],
+            'background' => ['default' => '#FBF8F3'],
+            'text' => ['default' => '#1B1A17'],
+            'accent' => ['label' => '点缀色（细线、标签）', 'default' => '#C9A96E'],
+        ]],
+        'typography' => ['fields' => [
+            'heading_font' => ['default' => 'Bodoni Moda'],
+            'body_font' => ['default' => 'Jost'],
+            'heading_weight' => ['default' => '400'],
+            'label_tracking' => ['default' => 'wide'],
+        ]],
+        'schemes' => $schemeDefaults([
+            's1' => ['#FBF8F3', '#1B1A17', '#1B1A17', '#FBF8F3'],   // ivory
+            's2' => ['#F1E7D6', '#1B1A17', '#1B1A17', '#F1E7D6'],   // champagne
+            's3' => ['#1B1A17', '#F5EFE4', '#D8BF8F', '#1B1A17'],   // ink
+            's4' => ['#6E5732', '#FBF8F3', '#FBF8F3', '#1B1A17'],   // deep gold
+        ]),
+        'header' => ['fields' => [
+            'announcement_text' => ['default' => 'Complimentary shipping over $99 · 925 sterling silver, 18K gold plated'],
+        ]],
+        'product' => ['fields' => [
+            'perks' => ['default' => implode("\n", ['925 sterling silver, 18K gold plated', 'Complimentary shipping over $99', '30-day returns', 'Signature gift box'])],
+        ]],
+        'footer' => ['fields' => [
+            'tagline' => ['default' => 'Demi-fine jewelry in 925 sterling silver, finished in 18K gold.'],
+        ]],
+        'style' => ['fields' => [
+            'radius' => ['default' => '0'],
+            'buttons' => ['default' => 'square'],
+            'cards' => ['default' => 'plain'],
+            'density' => ['default' => 'airy'],
+            'page_width' => ['default' => '1440'],
+        ]],
+    ],
+    'sections' => [
+        'hero' => ['fields' => [
+            'eyebrow' => ['default' => 'The new collection'],
+            'text' => ['default' => 'Demi-fine pieces in 925 sterling silver, finished in 18K gold — made to be layered, gifted and worn every day.'],
+            'button_label' => ['default' => 'Discover'],
+            'height' => ['default' => 'large'],
+            'overlay' => ['default' => 20],
+        ]],
+        'featured_products' => ['fields' => [
+            'eyebrow' => ['default' => 'New in'],
+            'heading' => ['default' => 'The latest pieces'],
+        ]],
+        'testimonials' => ['fields' => [
+            'heading' => ['default' => 'Worn and loved'],
+        ]],
+        'newsletter' => ['fields' => [
+            'heading' => ['default' => 'Join the inner circle'],
+            'text' => ['default' => 'First access to new collections, private sales and styling notes.'],
+        ]],
+    ],
+    'styles' => [
+        'champagne' => [
+            'name' => 'Champagne', 'description' => '象牙白与香槟金，Bodoni 高对比衬线，温暖精致',
+            'settings' => ['colors.primary' => '#1B1A17', 'colors.background' => '#FBF8F3', 'colors.text' => '#1B1A17', 'colors.accent' => '#C9A96E',
+                'typography.heading_font' => 'Bodoni Moda', 'typography.body_font' => 'Jost', 'typography.heading_case' => 'normal',
+                'schemes.s2_background' => '#F1E7D6', 'schemes.s3_background' => '#1B1A17', 'schemes.s3_button' => '#D8BF8F'],
+        ],
+        'noir' => [
+            'name' => 'Noir', 'description' => '纯白与墨黑、古金点缀，大写标题，干净利落',
+            'settings' => ['colors.primary' => '#111111', 'colors.background' => '#FFFFFF', 'colors.text' => '#111111', 'colors.accent' => '#B8975A',
+                'typography.heading_font' => 'Gilda Display', 'typography.body_font' => 'Hanken Grotesk', 'typography.heading_case' => 'uppercase',
+                'schemes.s2_background' => '#F4F1EC', 'schemes.s3_background' => '#111111', 'schemes.s3_button' => '#B8975A'],
+        ],
+        'sterling' => [
+            'name' => 'Sterling', 'description' => '冷白与石墨灰、银色点缀，细长无衬线标题，适合 925 银饰',
+            'settings' => ['colors.primary' => '#26282B', 'colors.background' => '#FFFFFF', 'colors.text' => '#26282B', 'colors.accent' => '#A7AEB6',
+                'typography.heading_font' => 'Tenor Sans', 'typography.body_font' => 'Figtree', 'typography.heading_case' => 'uppercase',
+                'schemes.s2_background' => '#EEF0F2', 'schemes.s3_background' => '#26282B', 'schemes.s3_button' => '#D5D9DE'],
+        ],
+    ],
+]);
+// The home page a new Maison store starts with: colour bands alternate (ThemeService::defaults reads "scheme" / "pad").
+// Blocks this build doesn't have yet are left out.
+$maison['default_sections'] = array_values(array_filter([
+    ['type' => 'hero'],
+    ['type' => 'collection_list'],
+    ['type' => 'featured_products'],
+    ['type' => 'materials', 'scheme' => 's3', 'pad' => 'l'],
+    ['type' => 'promo_grid'],
+    ['type' => 'gift_guide', 'scheme' => 's2', 'pad' => 'l'],
+    ['type' => 'testimonials'],
+    ['type' => 'newsletter', 'scheme' => 's2'],
+], fn ($s) => isset($maison['sections'][$s['type']])));
+// Layout choices of the shared header / footer / product cards / blocks (theme_blocks.php), set only where
+// that field and option exist, so Maison works with or without them.
+foreach ([
+    'settings.header.layout' => 'logo_center', 'settings.header.sticky' => 'scroll_up',
+    'settings.footer.layout' => 'columns', 'settings.style.animation' => 'subtle',
+    'settings.cards.hover' => 'second_image', 'settings.cards.price_color' => 'ink', 'settings.cards.badge_style' => 'text',
+    'sections.hero.layout' => 'split_right', 'sections.collection_list.style' => 'overlay', 'sections.featured_products.layout' => 'carousel',
+] as $path => $value) {
+    [$kind, $owner, $field] = explode('.', $path);
+    $def = $maison[$kind][$owner]['fields'][$field] ?? null;
+    if ($def && (! isset($def['options']) || array_key_exists($value, $def['options']))) {
+        $maison[$kind][$owner]['fields'][$field]['default'] = $value;
+    }
+}
 
 return [
     'aurora' => $aurora,
     'fresh' => $fresh,
     'bold' => $bold,
     'luxe' => $luxe,
+    'maison' => $maison,
 ];

@@ -23,6 +23,9 @@ return [
 
     // Merchant admin SPA URL (linked from the platform landing page)
     'admin_url' => env('LUMEE_ADMIN_URL', 'http://localhost:5280'),
+    // More admin origins allowed to frame storefront pages (theme editor preview), comma separated,
+    // e.g. "https://admin.example.com,http://localhost:5173". Each must be scheme://host[:port].
+    'admin_origins' => env('LUMEE_ADMIN_ORIGINS', ''),
 
     'payments' => [
         // Instant "test payment" option at checkout — never enable in production

@@ -86,7 +86,31 @@ const thumb = ref<HTMLElement>()
 const scale = ref(0.45)
 const ro = new ResizeObserver(([e]) => { if (e) scale.value = e.contentRect.width / 1280 })
 watch(thumb, (el, old) => { if (old) ro.unobserve(old); if (el) ro.observe(el) })
-onBeforeUnmount(() => ro.disconnect())
+// The thumbnail says "ready" (storefront preview helper); 10 s without it (blocked from this admin address,
+// offline, a server error) shows the theme's colors and a preview link instead of an empty card
+const thumbFrame = ref<HTMLIFrameElement>()
+const thumbFailed = ref(false)
+let thumbTimer: ReturnType<typeof setTimeout> | undefined
+let thumbReady = false
+watch(() => live.value?.preview_url, (url) => {
+  clearTimeout(thumbTimer)
+  thumbReady = false
+  thumbFailed.value = false
+  if (url) thumbTimer = setTimeout(() => { if (!thumbReady) thumbFailed.value = true }, 10000)
+}, { immediate: true })
+function onThumbMessage(e: MessageEvent) {
+  if (e.source && e.source === thumbFrame.value?.contentWindow && e.data?.type === 'lumee:preview-ready') {
+    thumbReady = true
+    thumbFailed.value = false
+    clearTimeout(thumbTimer)
+  }
+}
+onMounted(() => window.addEventListener('message', onThumbMessage))
+onBeforeUnmount(() => {
+  ro.disconnect()
+  clearTimeout(thumbTimer)
+  window.removeEventListener('message', onThumbMessage)
+})
 
 function edit(x: LibraryTheme) {
   router.push({ name: 'theme-editor', params: { id: x.id } })
@@ -272,8 +296,17 @@ function onAdd(key: string) {
     <NCard v-if="loading" size="small"><NSkeleton height="260px" /></NCard>
     <NCard v-else-if="live" class="live-card" content-style="padding: 0">
       <div class="live">
-        <div ref="thumb" class="thumb" aria-hidden="true" :style="{ '--s': scale }">
-          <iframe :src="live.preview_url" tabindex="-1" loading="lazy" scrolling="no" :title="t('店铺预览')" />
+        <div ref="thumb" class="thumb" :aria-hidden="thumbFailed ? undefined : 'true'" :style="{ '--s': scale }">
+          <iframe v-if="!thumbFailed" ref="thumbFrame" :src="live.preview_url" tabindex="-1" scrolling="no" :title="t('店铺预览')" />
+          <div v-else class="thumb-fallback" :style="{ background: live.swatches[1] ?? 'var(--surface-muted)' }">
+            <div class="tf-bars">
+              <span v-for="c in live.swatches" :key="c" :style="{ background: c }" />
+            </div>
+            <div class="tf-note">
+              <span>{{ t('缩略图没有加载出来') }}</span>
+              <a :href="live.preview_url" target="_blank" rel="noopener">{{ t('打开预览') }} →</a>
+            </div>
+          </div>
         </div>
         <div class="live-info">
           <div class="live-top">
@@ -440,6 +473,11 @@ function onAdd(key: string) {
 
 .live { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-muted); border-right: 1px solid var(--border); pointer-events: none; }
+.thumb-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; pointer-events: auto; }
+.tf-bars { display: flex; gap: 8px; }
+.tf-bars span { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .08); }
+.tf-note { display: grid; justify-items: center; gap: 4px; padding: 10px 16px; border-radius: 10px; background: rgba(255, 255, 255, .94); font-size: 12.5px; color: var(--ink-muted); }
+.tf-note a { color: var(--brand-700); font-weight: 500; text-decoration: none; }
 .thumb iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; border: 0; transform: scale(var(--s, .45)); transform-origin: 0 0; }
 .live-info { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
 .live-top { display: flex; gap: 6px; }

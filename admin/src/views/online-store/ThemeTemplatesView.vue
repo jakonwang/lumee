@@ -117,10 +117,35 @@ const upper = (p: Preset) => p.theme === 'bold'
 const previewing = ref<Preset | null>(null)
 const device = ref<'desktop' | 'mobile'>('desktop')
 const frameLoading = ref(false)
+// The storefront preview says "ready"; 10 s without it (blocked from this admin address, offline, a server
+// error) shows an error with "open in a new tab" / "retry" instead of an empty frame
+const pvFrame = ref<HTMLIFrameElement>()
+const frameError = ref(false)
+const frameTry = ref(0)
+let frameTimer: ReturnType<typeof setTimeout> | undefined
+function startFrame() {
+  frameLoading.value = true
+  frameError.value = false
+  clearTimeout(frameTimer)
+  frameTimer = setTimeout(() => { frameLoading.value = false; frameError.value = true }, 10000)
+}
+function retryFrame() {
+  frameTry.value++
+  startFrame()
+}
+function onFrameMessage(e: MessageEvent) {
+  if (e.source && e.source === pvFrame.value?.contentWindow && e.data?.type === 'lumee:preview-ready') {
+    clearTimeout(frameTimer)
+    frameLoading.value = false
+    frameError.value = false
+  }
+}
+onMounted(() => window.addEventListener('message', onFrameMessage))
+onBeforeUnmount(() => { window.removeEventListener('message', onFrameMessage); clearTimeout(frameTimer) })
 const list = computed(() => filtered.value.length ? filtered.value : presets.value)
 function openPreview(p: Preset) {
   previewing.value = p
-  frameLoading.value = true
+  startFrame()
 }
 function step(d: number) {
   if (!previewing.value) return
@@ -135,7 +160,8 @@ function onKey(e: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
-watch(previewing, (p) => { if (!p) device.value = 'desktop' })
+watch(previewing, (p) => { if (!p) { device.value = 'desktop'; clearTimeout(frameTimer); frameError.value = false } })
+watch(device, () => { if (previewing.value) startFrame() })   // the other size is a new frame
 
 // Desktop preview renders the storefront at least 1280px wide and scales it into the modal
 const stage = ref<HTMLElement>()
@@ -292,11 +318,21 @@ async function use(p: Preset) {
         </header>
         <div ref="stage" class="pv-stage" :class="device">
           <div v-if="frameLoading" class="pv-loading">{{ t('正在加载预览…') }}</div>
+          <div v-if="frameError" class="pv-error" role="alert">
+            <strong>{{ t('预览加载失败') }}</strong>
+            <p>{{ t('预览 10 秒内没有加载出来。可能是网络问题，或者当前后台地址不在店铺允许嵌入的来源中（请让管理员把它加入 LUMEE_ADMIN_ORIGINS）。') }}</p>
+            <div class="pv-error-acts">
+              <a :href="previewing.preview_url" target="_blank" rel="noopener" class="plain">
+                <NButton size="small" secondary><template #icon><NIcon><OpenOutline /></NIcon></template>{{ t('在新标签页打开') }}</NButton>
+              </a>
+              <NButton size="small" type="primary" @click="retryFrame">{{ t('重试') }}</NButton>
+            </div>
+          </div>
           <div v-if="device === 'desktop'" class="pv-desktop" :style="{ width: `${frameWidth}px`, height: `${100 / scale}%`, transform: `scale(${scale})` }">
-            <iframe :key="previewing.key + 'd'" :src="previewing.preview_url" :title="previewing.name" @load="frameLoading = false" />
+            <iframe ref="pvFrame" :key="previewing.key + 'd' + frameTry" :src="previewing.preview_url" :title="previewing.name" @load="frameLoading = false" />
           </div>
           <div v-else class="pv-phone">
-            <iframe :key="previewing.key + 'm'" :src="previewing.preview_url" :title="previewing.name" @load="frameLoading = false" />
+            <iframe ref="pvFrame" :key="previewing.key + 'm' + frameTry" :src="previewing.preview_url" :title="previewing.name" @load="frameLoading = false" />
           </div>
         </div>
       </div>
@@ -366,6 +402,14 @@ async function use(p: Preset) {
 .pv-acts { display: flex; align-items: center; gap: 8px; }
 .pv-stage { position: relative; flex: 1; overflow: hidden; background: #F3F4F3; }
 .pv-loading { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 12px; color: var(--ink-muted); background: #fff; border: 1px solid var(--border); padding: 4px 12px; border-radius: 999px; }
+.pv-error {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; width: min(400px, 90%);
+  display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface, #fff); box-shadow: 0 8px 30px rgba(28, 38, 33, .1);
+}
+.pv-error strong { font-size: 15px; }
+.pv-error p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-muted); }
+.pv-error-acts { display: flex; gap: 8px; margin-top: 6px; }
 .pv-desktop { width: 1280px; transform-origin: 0 0; }
 .pv-desktop iframe { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
 .pv-stage.mobile { display: flex; justify-content: center; align-items: center; padding: 18px; }

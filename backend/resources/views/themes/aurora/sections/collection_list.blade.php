@@ -1,12 +1,13 @@
-{{-- The chosen collections in order, else the first 4 (App\Themes\SectionData) --}}
+{{-- The chosen collections in order (up to 8), else the first 4 (App\Themes\SectionData) --}}
 @php
-    $list = app(\App\Themes\SectionData::class)->collections([$s['collection_1'], $s['collection_2'], $s['collection_3'], $s['collection_4']], 4);
+    $list = app(\App\Themes\SectionData::class)->collections(array_map(fn ($n) => $s["collection_$n"] ?? null, range(1, 8)), 4);
 @endphp
+{{-- Shoppers never see an empty list or an admin hint; only the editor preview says what to do --}}
 @if ($list->isNotEmpty() || $theme->preview)
 <section class="section" data-section-id="{{ $section['id'] }}">
     <div class="wrap">
         @if ($s['eyebrow'] || $s['heading'])
-            <div class="section-head">
+            <div class="section-head" data-reveal>
                 @if ($s['eyebrow'])<div class="eyebrow">{{ $s['eyebrow'] }}</div>@endif
                 @if ($s['heading'])<h2 class="display">{{ $s['heading'] }}</h2>@endif
             </div>
@@ -14,7 +15,7 @@
         @if ($list->isEmpty())
             <div class="empty" style="text-align:center;color:var(--ink-muted)">{{ __('Create collections in the admin to show them here.') }}</div>
         @else
-            @include($theme->view('partials.collection-grid'), ['collections' => $list])
+            @include($theme->view('partials.collection-grid'), ['collections' => $list, 'style' => $s['style'] ?? 'below', 'ratio' => $s['ratio'] ?? 'theme'])
         @endif
     </div>
 </section>

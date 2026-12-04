@@ -148,8 +148,32 @@ class ThemeContext
             '--font-display' => "'".$this->setting('typography.heading_font')."', ".(($sf = self::scriptFont()) ? "'$sf', " : '')."'Noto Serif SC', serif",
             '--font-body' => "'".$this->setting('typography.body_font')."', ".($sf ? "'$sf', " : '')."-apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif",
         ];
+        // Type scale, page width and block spacing (design system). Every value comes from a fixed list.
+        $t = fn (string $k) => (string) $this->raw("typography.$k");
+        $vars['--heading-scale'] = ['90' => '.9', '115' => '1.15', '130' => '1.3'][$t('heading_scale')] ?? '1';
+        if (in_array($t('heading_weight'), ['300', '400', '500', '600'], true)) {
+            $vars['--heading-weight'] = $t('heading_weight');
+        }
+        $vars['--heading-case'] = $t('heading_case') === 'uppercase' ? 'uppercase' : 'none';
+        $vars['--label-tracking'] = ['wide' => '.38em', 'wider' => '.48em'][$t('label_tracking')] ?? 'var(--tracking-wide)';
+        if (in_array($t('body_size'), ['14', '15', '16'], true)) {
+            $vars['--body-size'] = $t('body_size').'px';
+        }
+        $vars['--page-width'] = ['1440' => '1440px', 'full' => '100%'][(string) $this->raw('style.page_width')] ?? '1200px';
+        $vars += self::SECTION_PADS;
 
         return implode(' ', array_map(fn ($k, $v) => "$k: $v;", array_keys($vars), $vars));
+    }
+
+    /** Block spacing steps (block settings "padding_top" / "padding_bottom"); smaller on phones (styleCss). */
+    public const SECTION_PADS = ['--section-pad-s' => '32px', '--section-pad-m' => '56px', '--section-pad-l' => '88px', '--section-pad-xl' => '128px'];
+
+    private const SECTION_PADS_MOBILE = ['--section-pad-s' => '24px', '--section-pad-m' => '40px', '--section-pad-l' => '56px', '--section-pad-xl' => '80px'];
+
+    /** A setting as saved (never a translation): for colours and fixed-list values written into CSS. */
+    private function raw(string $path): mixed
+    {
+        return Arr::get($this->config['settings'], $path);
     }
 
     /** Fonts for scripts the theme's (Latin) fonts don't cover, by language. */
@@ -196,16 +220,106 @@ class ThemeContext
             default => '',
         };
 
+        $css[] = $this->designCss();
+
+        return implode("\n", array_filter($css));
+    }
+
+    /**
+     * Design system: type scale, page width, button look and the per-block colour schemes, spacing and width
+     * (classes on the block wrapper, partials/blocks.blade.php). With every setting at its default nothing
+     * here changes how a page looks. Colours are validated hex values, everything else comes from a fixed list.
+     */
+    private function designCss(): string
+    {
+        $t = fn (string $k) => (string) $this->raw("typography.$k");
+        $headings = ':is(.display, .section-head h2, .hero h1, .hero h2, .ss-copy h2, .coll-head h1, .pdp h1)';
+        $css = [];
+
+        // Type
+        if ($t('heading_scale') !== '' && $t('heading_scale') !== '100') {
+            $css[] = "$headings { zoom: var(--heading-scale); }";
+        }
+        if (in_array($t('heading_weight'), ['300', '400', '500', '600'], true)) {
+            $css[] = "$headings { font-weight: var(--heading-weight); }";
+        }
+        if ($t('heading_case') === 'uppercase') {
+            $css[] = "$headings { text-transform: var(--heading-case); letter-spacing: .06em; }";
+        }
+        if (in_array($t('label_tracking'), ['wide', 'wider'], true)) {
+            $css[] = '.eyebrow { letter-spacing: var(--label-tracking); }';
+        }
+        if (in_array($t('body_size'), ['14', '15', '16'], true)) {
+            $css[] = 'body { font-size: var(--body-size); }';
+        }
+
+        // Page width (1200 = the layout's own .wrap)
+        if (in_array((string) $this->raw('style.page_width'), ['1440', 'full'], true)) {
+            $css[] = '.wrap { max-width: var(--page-width); }';
+            if ($this->raw('style.page_width') === 'full') {
+                $css[] = '.wrap { padding-inline: clamp(16px, 3vw, 48px); }';
+            }
+        }
+
+        // Buttons: outline, or a quiet underlined text link (solid = the theme's own)
+        $onImage = '.hero.has-img .btn, .ss-slide.has-img .btn';   // buttons over a photo stay white
+        $css[] = match ((string) $this->raw('style.button_variant')) {
+            'outline' => '.btn { background: transparent; color: var(--ink); border: 1px solid currentColor; box-shadow: none; } .btn:hover { background: var(--ink); color: var(--ivory); filter: none; }'
+                ." $onImage { background: transparent; color: #fff; border-color: #fff; } :is($onImage):hover { background: #fff; color: #111; }",
+            'underline' => '.btn { background: none; color: var(--ink); border: 0; border-bottom: 1px solid currentColor; border-radius: 0; box-shadow: none; padding: 6px 0; min-height: 0; } .btn:hover { background: none; color: var(--ink); opacity: .7; filter: none; }'
+                ." $onImage { background: none; color: #fff; } :is($onImage):hover { color: #fff; }",
+            default => '',
+        };
+
+        // Colour schemes: a block with "scheme-sN" re-colours everything inside it through the theme's variables
+        foreach (['s1', 's2', 's3', 's4'] as $n) {
+            [$bg, $text, $button, $on] = array_map(fn ($k) => $this->raw("schemes.{$n}_$k"), ['background', 'text', 'button', 'button_text']);
+            if (! Color::isHex($bg) || ! Color::isHex($text) || ! Color::isHex($button) || ! Color::isHex($on)) {
+                continue;
+            }
+            $vars = [
+                '--ivory' => $bg, '--surface' => $bg, '--ink' => $text,
+                '--ink-muted' => Color::readable(Color::mix($text, $bg, 0.35), $bg, 4.6),
+                '--surface-muted' => Color::mix($bg, $text, 0.06),
+                '--border' => Color::mix($bg, $text, 0.18),
+                '--hairline' => Color::mix($bg, $text, 0.14),
+                '--rose-gold-500' => $button, '--rose-gold-600' => Color::mix($button, $text, 0.1),
+                '--rose-gold-700' => Color::readable($button, $bg, 4.5),   // text in the button colour (links, labels)
+                '--rose-gold-300' => Color::mix($button, $bg, 0.5), '--rose-gold-100' => Color::mix($button, $bg, 0.8), '--rose-gold-50' => Color::mix($button, $bg, 0.9),
+                '--gradient-metal' => $button, '--on-primary' => $on,
+            ];
+            $css[] = ".blk.scheme-$n { ".implode(' ', array_map(fn ($k, $v) => "$k: $v;", array_keys($vars), $vars)).' }';
+        }
+        $css[] = '.blk[class*="scheme-"] > [data-section-id] { background: var(--ivory); color: var(--ink); }';
+
+        // Block spacing and width
+        foreach (['0' => '0', 's' => 'var(--section-pad-s)', 'm' => 'var(--section-pad-m)', 'l' => 'var(--section-pad-l)', 'xl' => 'var(--section-pad-xl)'] as $k => $v) {
+            $css[] = ".blk.pt-$k > [data-section-id] { padding-top: $v; } .blk.pb-$k > [data-section-id] { padding-bottom: $v; }";
+        }
+        $css[] = '@media (max-width: 720px) { :root { '.implode(' ', array_map(fn ($k, $v) => "$k: $v;", array_keys(self::SECTION_PADS_MOBILE), self::SECTION_PADS_MOBILE)).' } }';
+        $css[] = '.blk.w-full > [data-section-id] .wrap, .blk.w-full > .wrap[data-section-id] { max-width: none; }';
+
         return implode("\n", array_filter($css));
     }
 
     public function fontsUrl(): string
     {
         // Google Fonts rejects the whole request if a family lacks a requested weight
-        $weights = ['Marcellus' => '400', 'Bebas Neue' => '400', 'Anton' => '400', 'DM Serif Display' => '400', 'Libre Baskerville' => '400;700', 'Lato' => '400;700', 'Noto Nastaliq Urdu' => '400;700'];
-        $families = array_values(array_unique(array_filter([$this->setting('typography.heading_font'), $this->setting('typography.body_font'), self::scriptFont()])));
+        $weights = ['Marcellus' => '400', 'Bebas Neue' => '400', 'Anton' => '400', 'DM Serif Display' => '400', 'Libre Baskerville' => '400;700', 'Lato' => '400;700', 'Noto Nastaliq Urdu' => '400;700',
+            'Italiana' => '400', 'Gilda Display' => '400', 'Tenor Sans' => '400'];
+        // Families that also have a light (300) weight, asked for when headings are set to light
+        $light = ['Cormorant Garamond', 'Fraunces', 'Jost', 'Inter', 'Montserrat', 'Manrope', 'Karla', 'Nunito Sans', 'DM Sans', 'Figtree', 'Hanken Grotesk', 'Lato', 'Noto Sans SC', 'Noto Serif SC'];
+        $heading = $this->setting('typography.heading_font');
+        $families = array_values(array_unique(array_filter([$heading, $this->setting('typography.body_font'), self::scriptFont()])));
         $q = implode('&', array_map(
-            fn ($f) => 'family='.str_replace(' ', '+', $f).':wght@'.($weights[$f] ?? '400;500;600;700'),
+            function ($f) use ($weights, $light, $heading) {
+                $w = $weights[$f] ?? '400;500;600;700';
+                if ($f === $heading && $this->raw('typography.heading_weight') === '300' && in_array($f, $light, true)) {
+                    $w = '300;'.$w;
+                }
+
+                return 'family='.str_replace(' ', '+', $f).':wght@'.$w;
+            },
             $families,
         ));
 

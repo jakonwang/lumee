@@ -62,6 +62,36 @@ class ThemeController extends Controller
         return $this->respond($row, $market);
     }
 
+    /**
+     * Live preview of colors / fonts / style settings without saving or reloading the preview: the
+     * editor sends the settings it has, gets back the CSS variables and style CSS they produce (and the
+     * fonts URL) and swaps them into the preview frame. Values go through the same sanitizing as a
+     * save, so only validated colors and select values ever reach the CSS.
+     */
+    public function previewCss(Request $request): JsonResponse
+    {
+        $row = $this->row($request);
+        $market = $this->market($request);
+        $request->validate(['settings' => ['required', 'array']]);
+        $config = $this->themes->sanitize($row->theme, ['settings' => $request->input('settings')], checkMedia: false);
+        if ($market?->default_locale) {
+            app()->setLocale($market->default_locale);   // script font (Arabic, Japanese…) follows the market's language
+        }
+        $ctx = new \App\Themes\ThemeContext($this->current()->getOrFail(), $config, [], true, $row->theme);
+
+        $variables = $ctx->cssVariables();
+        $style = $ctx->styleCss();
+
+        return response()->json([
+            'css' => ':root{'.$variables.'}'."
+".$style,
+            // The same two parts separately: the preview rewrites its own variables / style tags with them
+            'variables' => $variables,
+            'style' => $style,
+            'fonts_url' => $ctx->fontsUrl(),
+        ]);
+    }
+
     /** Publish the draft. Publishing a theme that isn't live also makes it the store's theme; a market's design is published on its own. */
     public function publish(Request $request): JsonResponse
     {
@@ -295,7 +325,8 @@ class ThemeController extends Controller
         $mediaIds = [];
         $walk = [$config, $market ? $base : []];   // main-site images too, for "restore" in a market
         array_walk_recursive($walk, function ($v, $k) use (&$mediaIds) {
-            if (in_array($k, ['image', 'logo'], true) && is_int($v)) {
+            // image, slide1_image, tile1_image, cell1_mobile_image, logo, logo_inverse, logo1…
+            if (is_string($k) && (str_contains($k, 'image') || str_starts_with($k, 'logo')) && is_int($v)) {
                 $mediaIds[] = $v;
             }
         });

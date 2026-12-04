@@ -2,19 +2,24 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NDrawer, NDrawerContent, NEmpty, NIcon, NModal, NTabs, NTabPane, NPopover, NCollapse, NCollapseItem, NTooltip, NSelect, NSpin, NTag, NInput,
+  NAlert, NButton, NDrawer, NDrawerContent, NEmpty, NIcon, NModal, NTabs, NTabPane, NCollapse, NCollapseItem, NTooltip, NSelect, NSpin, NTag, NInput,
   useMessage, useDialog,
 } from 'naive-ui'
 import {
   AddOutline, ArrowBackOutline, EyeOutline, EyeOffOutline, TrashOutline, ReorderTwoOutline, TimeOutline, SparklesOutline, CheckmarkDoneOutline, CalendarOutline,
   DesktopOutline, PhonePortraitOutline, OpenOutline, ChevronForwardOutline, CopyOutline, ArrowUndoOutline, ArrowRedoOutline, FlaskOutline,
+  ArrowUpOutline, ArrowDownOutline, TabletPortraitOutline, ExpandOutline, ContractOutline, RefreshOutline, AlertCircleOutline,
 } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import { formatDate } from '@/api/orders'
 import FieldInput from '@/components/theme/FieldInput.vue'
 import ThemeSchedulesDrawer from '@/components/theme/ThemeSchedulesDrawer.vue'
 import AiDesignPanel from '@/components/theme/AiDesignPanel.vue'
-import { type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type ThemeVersion, type Section, newSection } from '@/api/theme'
+import SectionPicker from '@/components/theme/SectionPicker.vue'
+import {
+  type Field, type PickerItem, type PreviewCss, type ThemeConfig, type ThemePlace, type ThemeResponse, type ThemeSchema, type ThemeVersion, type Section,
+  newSection, fieldVisible, schemeColors, previewCss, LIVE_SETTING_GROUPS,
+} from '@/api/theme'
 import { t } from '@/i18n'
 
 const message = useMessage()
@@ -201,20 +206,24 @@ function restoreVersion(v: ThemeVersion) {
   })
 }
 const selectedId = ref<string | null>(null)
-const device = ref<'desktop' | 'mobile'>('desktop')
+const device = ref<'desktop' | 'tablet' | 'mobile'>('desktop')
+// Full screen: the preview only (side panel hidden); Esc leaves it
+const fullscreen = ref(false)
 
 // Save status: idle → pending (typing) → saving → saved
 const saveState = ref<'saved' | 'pending' | 'saving' | 'error'>('saved')
 const publishing = ref(false)
-const frameKey = ref(0)
-const frameLoading = ref(true)
-const iframe = ref<HTMLIFrameElement>()
 
 const selected = computed(() => list.value.find((s) => s.id === selectedId.value) ?? null)
 const selectedDef = computed(() => (selected.value && schema.value ? schema.value.sections[selected.value.type] : null))
 const previewOrigin = computed(() => { try { return new URL(previewUrl.value).origin } catch { return '' } })
 
 const sectionHints: Record<string, string> = {
+  gift_guide: t('按价位或送礼对象分组的礼物入口卡片'),
+  promo_grid: t('一大两小或等分的图片促销格，适合活动和新品'),
+  materials: t('材质与保养说明，如 925 银、18K 镀金、防过敏'),
+  recently_viewed: t('顾客最近看过的商品'),
+  line_showcase: t('展示几个产品线或品牌'),
   hero: t('大图 + 标题 + 按钮，适合放在首页顶部'),
   featured_products: t('展示某个分类或最新的商品'),
   collection_list: t('用图片卡片展示几个分类'),
@@ -256,9 +265,23 @@ const canAdd = (type: string) => {
   const count = list.value.filter((s) => s.type === type).length
   return list.value.length < schema.value.max_sections && (def.max_per_page === undefined || count < def.max_per_page)
 }
-const addOptions = computed(() => Object.entries(schema.value?.sections ?? {})
-  .filter(([key, def]) => def.on?.includes(placeKind.value) && key !== fixedType.value)
-  .map(([key, def]) => ({ key, label: def.label, hint: sectionHints[key] ?? '', disabled: !canAdd(key) })))
+/** Why a block can't be added to this page ('' = it can) */
+function addReason(type: string): string {
+  const def = schema.value?.sections[type]
+  if (!def || !schema.value) return t('这个页面不能使用')
+  if (!def.on?.includes(placeKind.value)) return t('这个页面不能使用')
+  if (list.value.length >= schema.value.max_sections) return t('页面模块已满（最多 {0} 个）', [schema.value.max_sections])
+  if (def.max_per_page !== undefined && list.value.filter((s) => s.type === type).length >= def.max_per_page) return t('已达到数量上限')
+  return ''
+}
+// Every block, greyed out with the reason when it can't go here; the fixed block of each page template is never offered
+const fixedTypes = computed(() => new Set(Object.values(schema.value?.templates ?? {}).map((x) => x.fixed).filter(Boolean)))
+const addOptions = computed<PickerItem[]>(() => Object.entries(schema.value?.sections ?? {})
+  .filter(([key]) => !fixedTypes.value.has(key))
+  .map(([key, def]) => {
+    const reason = canAdd(key) ? '' : addReason(key) || t('已达到数量上限')
+    return { key, label: def.label, hint: sectionHints[key] ?? '', disabled: !!reason, reason }
+  }))
 const addOpen = ref(false)
 
 function apply(data: ThemeResponse) {
@@ -284,6 +307,7 @@ function apply(data: ThemeResponse) {
 
 async function load() {
   loading.value = true
+  frames.value = []   // the stage is rebuilt; the caller loads the preview again
   try {
     const { data } = await http.get<ThemeResponse>('/theme', { params: { id: themeId.value, market: marketId.value ?? undefined } })
     apply(data)
@@ -305,6 +329,9 @@ watch(config, () => {
   if (skipNext) { skipNext = false; return }
   if (loading.value) return
   record()
+  // Colors, fonts and style restyle the preview right away (no reload); the draft still saves as usual
+  const live = liveKey(config.value)
+  if (live !== lastLive) { lastLive = live; scheduleLiveCss() }
   saveState.value = 'pending'
   clearTimeout(timer)
   timer = setTimeout(saveDraft, 600)
@@ -314,6 +341,7 @@ async function saveDraft() {
   if (!config.value) return
   clearTimeout(timer)
   saveState.value = 'saving'
+  const sent = structKey(config.value)
   try {
     const { data } = await http.put<ThemeResponse>('/theme', { ...config.value, id: themeId.value, market: marketId.value, own_sections: ownSections.value })
     hasUnpublished.value = data.has_unpublished_changes
@@ -322,16 +350,117 @@ async function saveDraft() {
     places.value = data.places
     previewUrl.value = placeInfo.value?.preview_url ?? data.preview_url
     saveState.value = 'saved'
-    reloadPreview()
+    // Only blocks / content / other settings need the page rendered again; live styling is already in the preview
+    if (sent !== previewedStruct || liveFailed) reloadPreview(sent)
   } catch (e) {
     saveState.value = 'error'
     message.error(t('草稿保存失败：') + errorMessage(e))
   }
 }
 
-function reloadPreview() {
-  frameLoading.value = true
-  frameKey.value++
+// ── Preview frames, double-buffered: a new frame loads under the one on screen and replaces it once it says it's ready ──
+interface Frame { key: number; src: string; ready: boolean }
+const frames = ref<Frame[]>([])
+const frameEls = new Map<number, HTMLIFrameElement>()
+let frameSeq = 0
+let frameTimer: ReturnType<typeof setTimeout> | undefined
+/** No "ready" from the preview within 10 s: blocked (opened from another admin address), offline or a server error */
+const frameError = ref(false)
+const frameLoading = computed(() => frames.value.some((f) => !f.ready))
+const FRAME_TIMEOUT = 10000
+/** What the preview shows (the part of the config that needs a reload), to skip reloads after live-only changes */
+let previewedStruct = ''
+function setFrameEl(key: number, el: unknown) {
+  if (el instanceof HTMLIFrameElement) frameEls.set(key, el)
+  else frameEls.delete(key)
+}
+function frameWindows(readyOnly = true): Window[] {
+  return frames.value.filter((f) => !readyOnly || f.ready).map((f) => frameEls.get(f.key)?.contentWindow).filter((w): w is Window => !!w)
+}
+function post(msg: Record<string, unknown>) {
+  for (const w of frameWindows()) w.postMessage(msg, previewOrigin.value || '*')
+}
+
+function reloadPreview(struct?: string) {
+  const src = proposalUrl.value ?? previewUrl.value
+  if (!src) return
+  previewedStruct = struct ?? structKey(config.value)
+  lastLive = liveKey(config.value)
+  liveFailed = false
+  const shown = [...frames.value].reverse().find((f) => f.ready)
+  frames.value = [...(shown ? [shown] : []), { key: ++frameSeq, src, ready: false }]
+  frameError.value = false
+  clearTimeout(frameTimer)
+  frameTimer = setTimeout(() => { if (frames.value.some((f) => !f.ready)) frameError.value = true }, FRAME_TIMEOUT)
+}
+function onFrameReady(win: MessageEventSource | null) {
+  const f = frames.value.find((x) => frameEls.get(x.key)?.contentWindow === win)
+  if (!f) return
+  f.ready = true
+  frames.value = frames.value.filter((x) => x.key >= f.key)   // the new frame replaces the older ones
+  if (!frames.value.some((x) => !x.ready)) { clearTimeout(frameTimer); frameError.value = false }
+  if (selectedId.value) select(selectedId.value)
+  postSectionMeta()
+  // Styling changed while this frame was loading: bring it up to date
+  if (liveCss && liveCss.key === liveKey(config.value) && !proposalUrl.value) post({ type: 'lumee:css', ...liveCss.data })
+  else if (liveKey(config.value) !== lastLive) scheduleLiveCss()
+}
+function openPreviewTab() {
+  window.open(proposalUrl.value ?? previewUrl.value, '_blank', 'noopener')
+}
+
+// ── Live styling: colors / typography / style / color schemes → POST /theme/preview-css → the preview swaps its CSS ──
+const liveGroups = LIVE_SETTING_GROUPS
+function liveKey(c: ThemeConfig | null): string {
+  return JSON.stringify(liveGroups.map((g) => c?.settings?.[g] ?? null))
+}
+function structKey(c: ThemeConfig | null): string {
+  if (!c) return ''
+  const settings = { ...c.settings }
+  for (const g of liveGroups) delete settings[g]
+  return JSON.stringify({ ...c, settings })
+}
+let lastLive = ''
+let liveCss: { key: string; data: PreviewCss } | null = null
+let liveFailed = false
+let cssTimer: ReturnType<typeof setTimeout> | undefined
+let cssBusy = false
+let cssAgain = false
+function scheduleLiveCss() {
+  clearTimeout(cssTimer)
+  cssTimer = setTimeout(fetchLiveCss, 150)
+}
+async function fetchLiveCss() {
+  if (!config.value) return
+  if (cssBusy) { cssAgain = true; return }   // one request at a time; the newest settings go next
+  cssBusy = true
+  const key = liveKey(config.value)
+  try {
+    const data = await previewCss(themeId.value, config.value.settings, marketId.value)
+    liveCss = { key, data }
+    if (key === liveKey(config.value) && !proposalUrl.value) post({ type: 'lumee:css', ...data })
+  } catch {
+    liveFailed = true   // the reload after the next save shows it instead
+  } finally {
+    cssBusy = false
+    if (cssAgain) { cssAgain = false; fetchLiveCss() }
+  }
+}
+
+// Section names and the toolbar buttons each section gets in the preview (in the admin's language)
+function sectionActions(s: Section, i: number): string[] {
+  if (followsMain.value) return s.type === fixedType.value ? [] : ['hide']
+  const move = [...(i > 0 ? ['up'] : []), ...(i < list.value.length - 1 ? ['down'] : [])]
+  return s.type === fixedType.value ? move : [...move, 'duplicate', 'hide', 'delete']
+}
+function postSectionMeta() {
+  const labels: Record<string, string> = {}
+  const actions: Record<string, string[]> = {}
+  list.value.forEach((s, i) => {
+    labels[s.id] = schema.value?.sections[s.type]?.label ?? s.type
+    actions[s.id] = sectionActions(s, i)
+  })
+  post({ type: 'lumee:section-meta', labels, actions, titles: { up: t('上移'), down: t('下移'), duplicate: t('复制模块'), hide: t('隐藏'), delete: t('删除模块') } })
 }
 
 // ── Automatic design, the design check, campaign schedules ──
@@ -524,6 +653,7 @@ function redo() {
   restore(next)
 }
 function onKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && fullscreen.value) { fullscreen.value = false; return }
   const el = e.target as HTMLElement
   if (el.closest('input, textarea, [contenteditable="true"]')) return   // keep the browser's own undo while typing
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return
@@ -573,8 +703,36 @@ function duplicateSection(s: Section) {
 
 function select(id: string | null) {
   selectedId.value = id
-  if (id) iframe.value?.contentWindow?.postMessage({ type: 'lumee:select-section', id }, previewOrigin.value || '*')
+  if (id) post({ type: 'lumee:select-section', id })
 }
+
+function moveSection(id: string, by: -1 | 1) {
+  if (followsMain.value) return
+  const i = list.value.findIndex((s) => s.id === id)
+  const j = i + by
+  if (i < 0 || j < 0 || j >= list.value.length) return
+  const [moved] = list.value.splice(i, 1)
+  list.value.splice(j, 0, moved!)
+}
+
+/** The preview's section toolbar: same actions as the list on the left (and undoable the same way) */
+function onSectionAction(id: string, action: string) {
+  const i = list.value.findIndex((s) => s.id === id)
+  const s = list.value[i]
+  if (!s || !sectionActions(s, i).includes(action)) return
+  if (action === 'up') moveSection(id, -1)
+  else if (action === 'down') moveSection(id, 1)
+  else if (action === 'duplicate') duplicateSection(s)
+  else if (action === 'hide') s.enabled = false
+  else if (action === 'delete') removeSection(id)
+}
+
+// Fields of the selected block: content fields, then its "模块样式" group (contract C3); visible_if hides fields (C4)
+const visibleFields = (fields: Record<string, Field>, values: Record<string, unknown> | undefined, style: boolean) =>
+  Object.entries(fields).filter(([, f]) => (f.group === 'style') === style && fieldVisible(f, values))
+const contentFields = computed(() => (selected.value && selectedDef.value ? visibleFields(selectedDef.value.fields, selected.value.settings, false) : []))
+const styleFields = computed(() => (selected.value && selectedDef.value ? visibleFields(selectedDef.value.fields, selected.value.settings, true) : []))
+const schemes = computed(() => schemeColors(config.value?.settings))
 
 function sectionSummary(s: { type: string; settings: Record<string, unknown> }) {
   const h = s.settings.heading || s.settings.eyebrow || s.settings.item1_title
@@ -595,28 +753,32 @@ function onDragEnter(i: number) {
 // ── Preview iframe messages ──
 function onMessage(e: MessageEvent) {
   if (e.origin !== previewOrigin.value || !e.data || typeof e.data !== 'object') return
+  if (!frameWindows(false).some((w) => w === e.source)) return   // only our preview frames
   if (e.data.type === 'lumee:section-clicked' && typeof e.data.id === 'string') {
     tab.value = 'sections'
     selectedId.value = e.data.id
   }
-  if (e.data.type === 'lumee:preview-ready') {
-    frameLoading.value = false
-    if (selectedId.value) select(selectedId.value)
+  if (e.data.type === 'lumee:section-action' && typeof e.data.id === 'string' && typeof e.data.action === 'string') {
+    onSectionAction(e.data.id, e.data.action)
   }
+  if (e.data.type === 'lumee:preview-ready') onFrameReady(e.source)
 }
 
 function onUploaded(id: number, url: string) {
   mediaUrls.value[id] = url
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('message', onMessage)
   window.addEventListener('keydown', onKey)
-  load()
+  await load()
+  reloadPreview()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('message', onMessage)
   window.removeEventListener('keydown', onKey)
+  clearTimeout(frameTimer)
+  clearTimeout(cssTimer)
   if (saveState.value === 'pending') saveDraft()
 })
 onBeforeRouteLeave(async () => {
@@ -660,8 +822,16 @@ onBeforeRouteLeave(async () => {
             <button type="button" :class="{ on: device === 'desktop' }" :aria-label="t('电脑')" @click="device = 'desktop'"><NIcon size="18"><DesktopOutline /></NIcon></button>
           </template>{{ t('电脑') }}</NTooltip>
           <NTooltip><template #trigger>
+            <button type="button" :class="{ on: device === 'tablet' }" :aria-label="t('平板')" @click="device = 'tablet'"><NIcon size="18"><TabletPortraitOutline /></NIcon></button>
+          </template>{{ t('平板') }}</NTooltip>
+          <NTooltip><template #trigger>
             <button type="button" :class="{ on: device === 'mobile' }" :aria-label="t('手机')" @click="device = 'mobile'"><NIcon size="18"><PhonePortraitOutline /></NIcon></button>
           </template>{{ t('手机') }}</NTooltip>
+          <NTooltip><template #trigger>
+            <button type="button" :class="{ on: fullscreen }" :aria-pressed="fullscreen" :aria-label="fullscreen ? t('退出全屏') : t('全屏预览')" @click="fullscreen = !fullscreen">
+              <NIcon size="17"><ContractOutline v-if="fullscreen" /><ExpandOutline v-else /></NIcon>
+            </button>
+          </template>{{ fullscreen ? t('退出全屏（Esc）') : t('全屏预览') }}</NTooltip>
         </div>
         <NTooltip><template #trigger>
           <NButton quaternary size="small" :loading="generating" :aria-label="t('自动装修')" @click="generate"><template #icon><NIcon><SparklesOutline /></NIcon></template></NButton>
@@ -691,8 +861,8 @@ onBeforeRouteLeave(async () => {
 
     <div v-if="loading" class="center"><NSpin /></div>
 
-    <div v-else-if="schema && config" class="body">
-      <aside class="panel">
+    <div v-else-if="schema && config" class="body" :class="{ full: fullscreen }">
+      <aside v-show="!fullscreen" class="panel">
         <div class="place-pick">
           <span>{{ t('正在装修') }}</span>
           <NSelect :value="place" :options="placeOptions" size="small" :aria-label="t('装修哪个页面')" @update:value="switchPlace" />
@@ -727,16 +897,27 @@ onBeforeRouteLeave(async () => {
             </template>
           </div>
           <div class="panel-body">
-            <div v-for="(field, key) in selectedDef.fields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, String(key)) }">
-              <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" @uploaded="onUploaded" />
-              <div v-if="sectionOver(selected, String(key))" class="over-bar">
+            <div v-for="[key, field] in contentFields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, key) }">
+              <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
+              <div v-if="sectionOver(selected, key)" class="over-bar">
                 <span>{{ t('本市场') }}</span>
-                <button type="button" @click="restoreSectionField(selected, String(key))">{{ t('恢复主站点') }}</button>
+                <button type="button" @click="restoreSectionField(selected, key)">{{ t('恢复主站点') }}</button>
               </div>
               <div v-else-if="overriddenBy(`sections.${selected.id}.${key}`).length" class="mk-note">
                 {{ t('{0} 单独设置了这一项，这里的修改不会影响这些站点', [overriddenBy(`sections.${selected.id}.${key}`).join('、')]) }}
               </div>
             </div>
+            <NCollapse v-if="styleFields.length" class="style-group">
+              <NCollapseItem :title="t('模块样式')" name="style">
+                <div v-for="[key, field] in styleFields" :key="selected.id + key" class="fwrap" :class="{ over: sectionOver(selected, key) }">
+                  <FieldInput v-model="selected.settings[key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
+                  <div v-if="sectionOver(selected, key)" class="over-bar">
+                    <span>{{ t('本市场') }}</span>
+                    <button type="button" @click="restoreSectionField(selected, key)">{{ t('恢复主站点') }}</button>
+                  </div>
+                </div>
+              </NCollapseItem>
+            </NCollapse>
           </div>
         </template>
 
@@ -771,6 +952,14 @@ onBeforeRouteLeave(async () => {
                     <span class="sec-name">{{ schema.sections[s.type]?.label ?? s.type }}<NTag v-if="s.type === fixedType" size="tiny" :bordered="false" style="margin-inline-start: 6px">{{ t('固定') }}</NTag><NTag v-if="s.settings.visibility && s.settings.visibility !== 'all'" size="tiny" :bordered="false" type="info" style="margin-inline-start: 6px">{{ s.settings.visibility === 'mobile' ? t('仅手机') : t('仅电脑') }}</NTag></span>
                     <span v-if="sectionSummary(s)" class="sec-sub">{{ sectionSummary(s) }}</span>
                   </button>
+                  <span v-if="!followsMain" class="mv">
+                    <button type="button" class="icon-btn" :disabled="i === 0" :aria-label="t('上移')" :title="t('上移')" @click="moveSection(s.id, -1)">
+                      <NIcon size="14"><ArrowUpOutline /></NIcon>
+                    </button>
+                    <button type="button" class="icon-btn" :disabled="i === list.length - 1" :aria-label="t('下移')" :title="t('下移')" @click="moveSection(s.id, 1)">
+                      <NIcon size="14"><ArrowDownOutline /></NIcon>
+                    </button>
+                  </span>
                   <button v-if="s.type !== fixedType" type="button" class="icon-btn" :aria-label="s.enabled ? t('隐藏') : t('显示')" @click="s.enabled = !s.enabled">
                     <NIcon size="16"><EyeOutline v-if="s.enabled" /><EyeOffOutline v-else /></NIcon>
                   </button>
@@ -782,21 +971,12 @@ onBeforeRouteLeave(async () => {
               </ul>
               <p v-if="!list.length" class="hint">{{ t('这个页面还没有模块，添加一个吧。') }}</p>
 
-              <NPopover v-if="!followsMain" v-model:show="addOpen" trigger="click" placement="bottom" :show-arrow="false" style="padding: 6px; width: 288px">
-                <template #trigger>
-                  <NButton dashed block>
-                    <template #icon><NIcon><AddOutline /></NIcon></template>
-                    {{ t('添加模块') }}
-                  </NButton>
-                </template>
-                <div class="picker">
-                  <button v-for="o in addOptions" :key="o.key" type="button" class="pick" :disabled="o.disabled" @click="addSection(o.key)">
-                    <span class="pick-name">{{ o.label }}</span>
-                    <span class="pick-hint">{{ o.disabled ? t('已达到数量上限') : o.hint }}</span>
-                  </button>
-                </div>
-              </NPopover>
-              <p class="hint">{{ followsMain ? t('在右侧预览中点击模块也可以直接编辑。') : t('拖动模块调整顺序；在右侧预览中点击模块也可以直接编辑。') }}</p>
+              <NButton v-if="!followsMain" dashed block @click="addOpen = true">
+                <template #icon><NIcon><AddOutline /></NIcon></template>
+                {{ t('添加模块') }}
+              </NButton>
+              <SectionPicker v-model:show="addOpen" :items="addOptions" @pick="addSection" />
+              <p class="hint">{{ followsMain ? t('在右侧预览中点击模块也可以直接编辑。') : t('拖动或用箭头调整顺序；在右侧预览中点击模块，或用模块上的工具条直接操作。') }}</p>
             </div>
           </NTabPane>
 
@@ -820,8 +1000,8 @@ onBeforeRouteLeave(async () => {
               </div>
               <NCollapse :default-expanded-names="['colors']" accordion>
                 <NCollapseItem v-for="(group, gkey) in schema.settings" :key="gkey" :title="group.label" :name="gkey">
-                  <div v-for="(field, key) in group.fields" :key="gkey + key" class="fwrap" :class="{ over: settingOver(gkey, key) }">
-                    <FieldInput v-model="config.settings[gkey]![key]" :field="field" :media-urls="mediaUrls" @uploaded="onUploaded" />
+                  <div v-for="(field, key) in group.fields" v-show="fieldVisible(field, config.settings[gkey])" :key="gkey + key" class="fwrap" :class="{ over: settingOver(gkey, key) }">
+                    <FieldInput v-model="config.settings[gkey]![key]" :field="field" :media-urls="mediaUrls" :schemes="schemes" @uploaded="onUploaded" />
                     <div v-if="settingOver(gkey, key)" class="over-bar">
                       <span>{{ t('本市场') }}</span>
                       <button type="button" @click="restoreSetting(gkey, key)">{{ t('恢复主站点') }}</button>
@@ -840,13 +1020,33 @@ onBeforeRouteLeave(async () => {
       <section class="stage">
         <div class="frame-wrap" :class="device">
           <iframe
-            :key="frameKey"
-            ref="iframe"
-            :src="proposalUrl ?? previewUrl"
+            v-for="f in frames"
+            :key="f.key"
+            :ref="(el) => setFrameEl(f.key, el)"
+            :src="f.src"
             :title="t('店铺预览')"
-            @load="frameLoading = false"
+            :class="{ pending: !f.ready }"
+            :tabindex="f.ready ? undefined : -1"
+            :aria-hidden="f.ready ? undefined : 'true'"
           />
-          <div v-if="frameLoading" class="frame-loading"><NSpin size="small" /></div>
+          <div v-if="frameLoading && !frameError" class="frame-loading"><NSpin size="small" /></div>
+          <div v-if="frameError" class="frame-error" role="alert">
+            <div class="fe-card">
+              <NIcon size="28" class="fe-icon"><AlertCircleOutline /></NIcon>
+              <strong>{{ t('预览加载失败') }}</strong>
+              <p>{{ t('预览 10 秒内没有加载出来。可能是网络问题，或者当前后台地址不在店铺允许嵌入的来源中（请让管理员把它加入 LUMEE_ADMIN_ORIGINS）。') }}</p>
+              <div class="fe-actions">
+                <NButton size="small" secondary @click="openPreviewTab">
+                  <template #icon><NIcon><OpenOutline /></NIcon></template>
+                  {{ t('在新标签页打开') }}
+                </NButton>
+                <NButton size="small" type="primary" @click="reloadPreview()">
+                  <template #icon><NIcon><RefreshOutline /></NIcon></template>
+                  {{ t('重试') }}
+                </NButton>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -898,12 +1098,6 @@ onBeforeRouteLeave(async () => {
 .bar-left, .bar-right { display: flex; align-items: center; gap: 10px; }
 .title { font-size: 15px; font-weight: 600; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .divider { width: 1px; height: 20px; background: var(--border); }
-.picker { display: grid; gap: 2px; max-height: 60vh; overflow-y: auto; }
-.pick { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 8px; border: none; background: none; cursor: pointer; font: inherit; color: var(--ink); }
-.pick:hover:not(:disabled) { background: var(--brand-50); }
-.pick:disabled { cursor: not-allowed; opacity: .5; }
-.pick-name { font-size: 14px; font-weight: 500; }
-.pick-hint { font-size: 12px; color: var(--ink-muted); line-height: 1.4; }
 .device button:disabled { opacity: .4; cursor: not-allowed; }
 .status { font-size: 12px; color: var(--ink-muted); }
 .status.saving, .status.pending { color: var(--warning); }
@@ -933,7 +1127,11 @@ onBeforeRouteLeave(async () => {
 .sec-name { display: block; font-size: 14px; font-weight: 500; }
 .sec-sub { display: block; font-size: 12px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn { border: none; background: none; padding: 4px; cursor: pointer; color: var(--ink-muted); display: flex; border-radius: 6px; }
-.icon-btn:hover { background: var(--brand-100); color: var(--brand-700); }
+.icon-btn:hover:not(:disabled) { background: var(--brand-100); color: var(--brand-700); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.mv { display: none; }
+.sec:hover .mv, .sec:focus-within .mv { display: flex; }
+.style-group { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 4px; }
 .chev { color: var(--ink-muted); }
 .hint { font-size: 12px; color: var(--ink-muted); margin: 10px 0 0; }
 .market-pick { width: 190px; }
@@ -966,8 +1164,18 @@ onBeforeRouteLeave(async () => {
 .stage { background: #E9EFEC; padding: 20px; overflow: auto; display: flex; justify-content: center; min-height: 0; }
 .frame-wrap { position: relative; width: 100%; height: 100%; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px rgba(28, 38, 33, .12); transition: width .25s ease; }
 .frame-wrap.mobile { width: 390px; max-width: 100%; }
-.frame-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
-.frame-loading { position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,.9); border-radius: 999px; padding: 6px; display: flex; }
+.frame-wrap.tablet { width: 820px; max-width: 100%; }
+/* Frames stack: the one loading sits under the one on screen until it's ready */
+.frame-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #fff; z-index: 1; }
+.frame-wrap iframe.pending { z-index: 0; pointer-events: none; }
+.frame-error { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(255, 255, 255, .92); }
+.fe-card { max-width: 380px; display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 30px rgba(28, 38, 33, .08); }
+.fe-card strong { font-size: 15px; }
+.fe-card p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-muted); }
+.fe-icon { color: var(--ink-muted); }
+.fe-actions { display: flex; gap: 8px; margin-top: 6px; }
+.body.full { grid-template-columns: 1fr; }
+.frame-loading { position: absolute; z-index: 2; top: 12px; right: 12px; background: rgba(255,255,255,.9); border-radius: 999px; padding: 6px; display: flex; }
 @media (max-width: 900px) {
   .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .panel { max-height: 45vh; border-right: none; border-bottom: 1px solid var(--border); }

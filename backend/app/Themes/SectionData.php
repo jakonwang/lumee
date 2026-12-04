@@ -21,6 +21,19 @@ class SectionData
 {
     public const VARIANTS = 'variants:id,product_id,price,compare_at_price,inventory_quantity,position';
 
+    /** Pictures a product card can use (the second one shows on hover, see partials/product-grid). */
+    public const IMAGES = 'images:id,product_id,disk,path,position,media_type,video_url';
+
+    /**
+     * What every product list here loads up front: one query per relation, however many products. Pictures only when
+     * the theme's cards show a second one on hover (theme settings › product cards), so other stores pay nothing.
+     */
+    private function card(): array
+    {
+        return $this->memo('card', fn () => rescue(fn () => app(ThemeContext::class)->setting('cards.hover'), null, false) === 'second_image'
+            ? [self::VARIANTS, self::IMAGES] : [self::VARIANTS]);
+    }
+
     private array $memo = [];
 
     private function memo(string $key, callable $fn): mixed
@@ -34,11 +47,11 @@ class SectionData
         return $this->memo("p|$source|$collectionId|$limit|$days", fn () => match ($source) {
             'bestsellers' => $this->bestsellers($days, $limit),
             'for_market' => $this->forMarket($limit),
-            'sale' => Product::active()->with(self::VARIANTS)
+            'sale' => Product::active()->with($this->card())
                 ->whereHas('variants', fn ($q) => $q->whereColumn('compare_at_price', '>', 'price'))->latest('id')->take($limit)->get(),
             'collection' => ($c = $collectionId ? Collection::published()->find($collectionId) : null)
-                ? $c->sortedProducts()->with(self::VARIANTS)->take($limit)->get() : collect(),
-            default => Product::active()->with(self::VARIANTS)->latest('id')->take($limit)->get(),
+                ? $c->sortedProducts()->with($this->card())->take($limit)->get() : collect(),
+            default => Product::active()->with($this->card())->latest('id')->take($limit)->get(),
         });
     }
 
@@ -57,7 +70,7 @@ class SectionData
                 ->whereNotNull('order_items.product_id')
                 ->groupBy('order_items.product_id')->orderByRaw('SUM(order_items.quantity) DESC')
                 ->limit($limit * 2)->pluck('order_items.product_id')->all();
-            $products = $ids ? Product::active()->with(self::VARIANTS)->whereIn('id', $ids)->get()
+            $products = $ids ? Product::active()->with($this->card())->whereIn('id', $ids)->get()
                 ->sortBy(fn ($p) => array_search($p->id, $ids))->values()->take($limit) : collect();
             if ($products->count() < $limit) {
                 $products = $products->concat($this->forMarket($limit, $products->pluck('id')->all())->take($limit - $products->count()));
@@ -82,7 +95,7 @@ class SectionData
     public function forMarket(int $limit, array $except = []): Items
     {
         return $this->memo("f|$limit|".implode(',', $except), function () use ($limit, $except) {
-            $newest = fn (array $not, int $n) => $n > 0 ? Product::active()->with(self::VARIANTS)->when($not, fn ($q) => $q->whereNotIn('id', $not))->latest('id')->take($n)->get() : collect();
+            $newest = fn (array $not, int $n) => $n > 0 ? Product::active()->with($this->card())->when($not, fn ($q) => $q->whereNotIn('id', $not))->latest('id')->take($n)->get() : collect();
             $market = app(MarketContext::class)->market();
             if (! $market) {
                 return $newest($except, $limit);
@@ -92,11 +105,11 @@ class SectionData
                 ->orderByDesc('score')->orderByDesc('product_id')->limit($limit * 2)->pluck('product_id')->all();
             $low = \App\Models\ProductMarketFit::where('market_id', $market->id)->where('score', '<', self::LOW_FIT)
                 ->orderByDesc('score')->limit(500)->pluck('product_id')->all();
-            $products = $good ? Product::active()->with(self::VARIANTS)->whereIn('id', $good)->get()
+            $products = $good ? Product::active()->with($this->card())->whereIn('id', $good)->get()
                 ->sortBy(fn ($p) => array_search($p->id, $good))->values()->take($limit) : collect();
             $products = $products->concat($newest([...$except, ...$products->pluck('id')->all(), ...$low], $limit - $products->count()));
             if ($products->count() < $limit && $low) {
-                $products = $products->concat(Product::active()->with(self::VARIANTS)->whereIn('id', array_diff($low, $except))->get()
+                $products = $products->concat(Product::active()->with($this->card())->whereIn('id', array_diff($low, $except))->get()
                     ->sortBy(fn ($p) => array_search($p->id, $low))->take($limit - $products->count()));
             }
 
@@ -303,7 +316,7 @@ class SectionData
     {
         $ids = array_values(array_unique(array_filter($ids)));
 
-        return $ids ? Product::active()->with(self::VARIANTS)->whereIn('id', $ids)->get()->keyBy('id') : collect();
+        return $ids ? Product::active()->with($this->card())->whereIn('id', $ids)->get()->keyBy('id') : collect();
     }
 
     /**

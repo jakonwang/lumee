@@ -71,6 +71,48 @@ $showcase = [];
 foreach (range(1, 8) as $n) {
     $showcase["line_{$n}"] = ['type' => 'line', 'label' => $n === 1 ? '产品线 1（都不选则显示全部产品线 / 品牌）' : "产品线 {$n}"];
 }
+// Premium jewelry blocks (gift guide, promo grid, materials). Numbered fields for now; phase 2 moves them to blocks.
+$giftTiles = [];
+foreach ([1, 2, 3, 4] as $n) {
+    $giftTiles += [
+        "tile{$n}_image" => ['type' => 'image', 'label' => "卡片 {$n} · 图片（不上传则用店铺商品图）"],
+        "tile{$n}_label" => ['type' => 'text', 'label' => "卡片 {$n} · 名称（留空则不显示这张）", 'max' => 60, 'default' => [1 => 'Gifts under $50', 2 => 'Gifts under $100', 3 => 'For Her', 4 => 'Anniversary'][$n]],
+        "tile{$n}_sub" => ['type' => 'text', 'label' => "卡片 {$n} · 说明", 'max' => 80, 'default' => [1 => 'Little luxuries', 2 => 'Treasured pieces', 3 => 'Everyday favourites', 4 => 'Mark the moment'][$n]],
+        "tile{$n}_link" => ['type' => 'url', 'label' => "卡片 {$n} · 链接", 'default' => '/collections/all'],
+    ];
+}
+$positions = ['top_left' => '左上', 'center' => '居中', 'bottom_left' => '左下', 'bottom_center' => '底部居中'];
+$promoCells = [];
+foreach ([1, 2, 3] as $n) {
+    $promoCells += [
+        "cell{$n}_image" => ['type' => 'image', 'label' => "第 {$n} 格 · 图片（不上传则用店铺商品图）"],
+        "cell{$n}_mobile_image" => ['type' => 'image', 'label' => "第 {$n} 格 · 手机图片（可选）"],
+        "cell{$n}_eyebrow" => ['type' => 'text', 'label' => "第 {$n} 格 · 小标题", 'max' => 60, 'default' => [1 => 'New in', 2 => 'Bestsellers', 3 => 'Gifting'][$n]],
+        "cell{$n}_heading" => ['type' => 'text', 'label' => "第 {$n} 格 · 标题（留空则不显示这格）", 'max' => 100, 'default' => [1 => 'The Gold Edit', 2 => 'Everyday Essentials', 3 => 'Ready to Gift'][$n]],
+        "cell{$n}_button" => ['type' => 'text', 'label' => "第 {$n} 格 · 按钮文字", 'max' => 40, 'default' => [1 => 'Shop now', 2 => 'Discover', 3 => 'Shop gifts'][$n]],
+        "cell{$n}_link" => ['type' => 'url', 'label' => "第 {$n} 格 · 链接", 'default' => '/collections/all'],
+        "cell{$n}_position" => ['type' => 'select', 'label' => "第 {$n} 格 · 文字位置", 'options' => $positions, 'default' => 'bottom_left'],
+    ];
+}
+$materialCards = [];
+foreach ([1, 2, 3, 4] as $n) {
+    $materialCards += [
+        "card{$n}_image" => ['type' => 'image', 'label' => "卡片 {$n} · 图片（不上传则显示色块）"],
+        "card{$n}_swatch" => ['type' => 'color', 'label' => "卡片 {$n} · 色块颜色", 'default' => [1 => '#C9CCD1', 2 => '#D4AF6A', 3 => '#EADBC8', 4 => '#B9A58A'][$n]],
+        "card{$n}_title" => ['type' => 'text', 'label' => "卡片 {$n} · 名称（留空则不显示这张）", 'max' => 60, 'default' => [1 => '925 Sterling Silver', 2 => '18K Gold Plated', 3 => 'Hypoallergenic', 4 => 'Tarnish-resistant'][$n]],
+        "card{$n}_text" => ['type' => 'textarea', 'label' => "卡片 {$n} · 说明（建议两行以内）", 'max' => 200, 'default' => [
+            1 => 'Solid sterling silver at the core: strong, bright and made to last.',
+            2 => 'A generous layer of 18K gold over sterling silver for a warm, lasting glow.',
+            3 => 'Nickel-free and gentle on sensitive skin, from morning to night.',
+            4 => 'A protective finish keeps the shine. Store dry and wipe with a soft cloth.',
+        ][$n]],
+        "card{$n}_link" => ['type' => 'url', 'label' => "卡片 {$n} · 链接（可选）", 'default' => ''],
+    ];
+}
+$moreCollections = [];
+foreach (range(5, 8) as $n) {
+    $moreCollections["collection_{$n}"] = ['type' => 'collection', 'label' => "分类 {$n}"];
+}
 
 return [
     'sections' => [
@@ -159,6 +201,31 @@ return [
                 'heading' => ['type' => 'text', 'label' => '标题（可选）', 'max' => 100, 'default' => 'Shop the look'],
                 'image' => ['type' => 'image', 'label' => '场景图'],
                 ...$points,
+            ],
+        ],
+        'gift_guide' => [
+            'label' => '礼物指南（按预算、对象、场合挑礼物）', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Gifting'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Find the perfect gift'],
+                'style' => ['type' => 'select', 'label' => '样式', 'options' => ['tiles' => '图片卡片', 'pills' => '文字胶囊'], 'default' => 'tiles'],
+                ...$giftTiles,
+            ],
+        ],
+        'promo_grid' => [
+            'label' => '图片拼贴（大图推广格）', 'on' => ['home', 'page'],
+            'fields' => [
+                'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['1_large_2_stacked' => '左边一大格 + 右边两小格', '3_equal' => '三格等宽', '2_equal' => '两格等宽'], 'default' => '1_large_2_stacked'],
+                ...$promoCells,
+            ],
+        ],
+        'materials' => [
+            'label' => '材质与保养（925 银、18K 镀金、防过敏…）', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Materials & care'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Made to be worn every day'],
+                'style' => ['type' => 'select', 'label' => '样式', 'options' => ['cards' => '卡片', 'care_list' => '保养清单'], 'default' => 'cards'],
+                ...$materialCards,
             ],
         ],
 
@@ -362,6 +429,84 @@ return [
             'cards' => ['type' => 'select', 'label' => '商品卡片', 'options' => ['theme' => '主题默认', 'plain' => '无边框', 'bordered' => '描边', 'shadow' => '阴影'], 'default' => 'theme'],
             'image_ratio' => ['type' => 'select', 'label' => '商品图片比例', 'options' => ['4/5' => '4:5 竖图', '3/4' => '3:4 竖图', '1/1' => '1:1 方图', '4/3' => '4:3 横图'], 'default' => '4/5'],
             'density' => ['type' => 'select', 'label' => '模块间距', 'options' => ['compact' => '紧凑（适合促销）', 'regular' => '标准', 'airy' => '宽松（适合品牌）'], 'default' => 'regular'],
+            'animation' => ['type' => 'select', 'label' => '滚动动效', 'options' => ['none' => '无', 'subtle' => '轻柔渐显', 'expressive' => '明显（错落入场）'], 'default' => 'none'],
+        ],
+    ],
+
+    /*
+     | Extra fields for the theme's own settings groups (header, footer) and a new "cards" group, merged into
+     | every theme by config/themes.php. Every new field defaults to today's look ("theme" = what the theme does).
+     */
+    'settings_extra' => [
+        'header' => [
+            'label' => '页头',
+            'fields' => [
+                'layout' => ['type' => 'select', 'label' => '页头布局', 'options' => ['theme' => '主题默认', 'logo_left' => 'Logo 居左', 'logo_center' => 'Logo 居中（菜单在左）', 'logo_center_menu_below' => 'Logo 居中，菜单在下方'], 'default' => 'theme'],
+                'sticky' => ['type' => 'select', 'label' => '滚动时页头', 'options' => ['always' => '始终固定在顶部', 'scroll_up' => '往上滚时出现', 'none' => '不固定'], 'default' => 'always'],
+                'transparent_on_home' => ['type' => 'checkbox', 'label' => '首页首屏页头透明（叠在首屏大图或轮播上）', 'default' => false],
+                'logo_inverse' => ['type' => 'image', 'label' => '透明页头时的 Logo（浅色版，可选）', 'visible_if' => ['transparent_on_home' => [true]]],
+                'announcement_messages' => ['type' => 'textarea', 'label' => '轮播公告（每行一条，填写后代替上面的公告内容）', 'max' => 600, 'default' => ''],
+                'announcement_style' => ['type' => 'select', 'label' => '公告栏颜色', 'options' => ['theme' => '主题默认', 'ink' => '深色', 'primary' => '主色', 'accent' => '点缀色', 'soft' => '浅色'], 'default' => 'theme'],
+            ],
+        ],
+        'footer' => [
+            'label' => '页脚',
+            'fields' => [
+                'layout' => ['type' => 'select', 'label' => '页脚布局', 'options' => ['centered' => '居中', 'columns' => '分栏（菜单按一级分栏）'], 'default' => 'centered'],
+                'instagram' => ['type' => 'url', 'label' => 'Instagram 链接', 'default' => ''],
+                'tiktok' => ['type' => 'url', 'label' => 'TikTok 链接', 'default' => ''],
+                'pinterest' => ['type' => 'url', 'label' => 'Pinterest 链接', 'default' => ''],
+                'facebook' => ['type' => 'url', 'label' => 'Facebook 链接', 'default' => ''],
+                'youtube' => ['type' => 'url', 'label' => 'YouTube 链接', 'default' => ''],
+                'show_newsletter' => ['type' => 'checkbox', 'label' => '页脚显示订阅框', 'default' => false],
+                'newsletter_heading' => ['type' => 'text', 'label' => '订阅框标题', 'max' => 80, 'default' => 'Join our newsletter', 'visible_if' => ['show_newsletter' => [true]]],
+                'newsletter_text' => ['type' => 'text', 'label' => '订阅框说明', 'max' => 160, 'default' => 'New arrivals, restocks and members-only offers.', 'visible_if' => ['show_newsletter' => [true]]],
+                'show_payment_icons' => ['type' => 'checkbox', 'label' => '显示可用的支付方式', 'default' => false],
+            ],
+        ],
+        'cards' => [
+            'label' => '商品卡片',
+            'fields' => [
+                'hover' => ['type' => 'select', 'label' => '鼠标悬停', 'options' => ['zoom' => '图片轻微放大', 'second_image' => '切换到第二张图', 'none' => '无变化'], 'default' => 'zoom'],
+                'price_color' => ['type' => 'select', 'label' => '价格颜色', 'options' => ['theme' => '主题默认', 'ink' => '文字色（黑色）', 'primary' => '主色'], 'default' => 'theme'],
+                'badge_style' => ['type' => 'select', 'label' => '角标样式', 'options' => ['theme' => '主题默认', 'solid' => '实底', 'outline' => '描边', 'text' => '纯文字'], 'default' => 'theme'],
+                'show_new_badge' => ['type' => 'range', 'label' => '新品角标（上架多少天内显示，0 = 不显示）', 'min' => 0, 'max' => 90, 'step' => 1, 'unit' => '天', 'default' => 0],
+            ],
+        ],
+    ],
+
+    /* Extra fields for the theme's own blocks (hero, collection list…), appended by config/themes.php. Defaults = today's look. */
+    'section_fields' => [
+        'hero' => [
+            // Redefined in place (config/themes.php replaces existing keys): adds the full-screen height
+            'height' => ['type' => 'select', 'label' => '高度', 'options' => ['small' => '小', 'medium' => '中', 'large' => '大', 'full' => '整屏'], 'default' => 'medium'],
+            'layout' =>['type' => 'select', 'label' => '版式', 'options' => ['full' => '通栏大图', 'boxed' => '居中卡片大图', 'split_left' => '左图右文', 'split_right' => '左文右图'], 'default' => 'full'],
+            'content_position' => ['type' => 'select', 'label' => '文字位置', 'options' => [
+                'top_left' => '左上', 'top_center' => '顶部居中', 'top_right' => '右上',
+                'middle_left' => '左侧居中', 'middle_center' => '正中', 'middle_right' => '右侧居中',
+                'bottom_left' => '左下', 'bottom_center' => '底部居中', 'bottom_right' => '右下',
+            ], 'default' => 'middle_center', 'visible_if' => ['layout' => ['full', 'boxed']]],
+            'text_color' => ['type' => 'select', 'label' => '文字颜色', 'options' => ['auto' => '自动', 'light' => '白色', 'dark' => '深色'], 'default' => 'auto'],
+            'mobile_image' => ['type' => 'image', 'label' => '手机图片（可选，竖图更好）'],
+            'video_url' => ['type' => 'url', 'label' => '背景视频（MP4 链接，可选；图片作为封面）', 'default' => '', 'visible_if' => ['layout' => ['full', 'boxed']]],
+            'button2_label' => ['type' => 'text', 'label' => '第二个按钮文字（可选）', 'max' => 40, 'default' => ''],
+            'button2_link' => ['type' => 'url', 'label' => '第二个按钮链接', 'default' => ''],
+            'overlay_style' => ['type' => 'select', 'label' => '遮罩样式', 'options' => ['flat' => '整图均匀', 'gradient' => '底部渐变'], 'default' => 'flat'],
+        ],
+        'collection_list' => [
+            ...$moreCollections,
+            'style' => ['type' => 'select', 'label' => '卡片样式', 'options' => ['below' => '名称在图片下方', 'overlay' => '名称叠在图片上', 'mosaic' => '大小拼贴', 'rail' => '横向滑动'], 'default' => 'below'],
+            'ratio' => ['type' => 'select', 'label' => '图片比例', 'options' => ['theme' => '主题默认', '1/1' => '1:1 方图', '3/4' => '3:4 竖图', '4/5' => '4:5 竖图'], 'default' => 'theme'],
+        ],
+        'featured_products' => [
+            'layout' => ['type' => 'select', 'label' => '排列方式', 'options' => ['grid' => '网格', 'carousel' => '横向滑动（带箭头）'], 'default' => 'grid'],
+            'heading_align' => ['type' => 'select', 'label' => '标题对齐', 'options' => ['center' => '居中', 'left' => '左对齐'], 'default' => 'center'],
+        ],
+        'newsletter' => [
+            'layout' => ['type' => 'select', 'label' => '版式', 'options' => ['centered' => '居中', 'split' => '左图右文'], 'default' => 'centered'],
+            'image' => ['type' => 'image', 'label' => '图片', 'visible_if' => ['layout' => ['split']]],
+            'incentive' => ['type' => 'text', 'label' => '优惠提示（可选，例如 Get 10% off your first order）', 'max' => 80, 'default' => ''],
+            'disclaimer' => ['type' => 'text', 'label' => '表单下方的小字（可选，例如隐私说明）', 'max' => 200, 'default' => ''],
         ],
     ],
 

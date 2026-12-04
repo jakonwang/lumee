@@ -60,7 +60,7 @@ class ThemeSwitchTest extends TestCase
             ->assertJsonPath('config.settings.colors.primary', '#0E8A5F')
             ->assertJsonPath('config.settings.colors.background', '#FFFFFF')
             ->assertJsonPath('config.settings.typography.heading_font', 'Plus Jakarta Sans');
-        $this->assertSame(['aurora', 'fresh', 'bold', 'luxe'], array_column($res->json('themes'), 'key'));
+        $this->assertSame(['aurora', 'fresh', 'bold', 'luxe', 'maison'], array_column($res->json('themes'), 'key'));
         $this->assertArrayHasKey('collection_list', $res->json('schema.sections'));   // sections inherited
 
         $this->as()->getJson('/api/admin/theme?theme=nope')->assertNotFound();

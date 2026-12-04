@@ -1,20 +1,37 @@
-{{-- Product card grid. Expects $products (with variants loaded), optional $columns (3|4|5), $mobileColumns (1|2) and $compare (false hides "Compare"). --}}
+{{--
+    Product card grid. Expects $products (with variants loaded), optional $columns (3|4|5), $mobileColumns (1|2),
+    $compare (false hides "Compare") and $rail (true = one scrolling row, see featured_products).
+    Theme settings › product cards: hover effect (second picture), price colour, badge style, "New" badge.
+--}}
 @php($cardSwatches = \App\Catalog\Swatches::forCards($products))
-<div class="grid cols-{{ $columns ?? 4 }} m-cols-{{ $mobileColumns ?? 2 }}">
+@php($cardHover = $theme->setting('cards.hover') ?: 'zoom')
+@php($cardBadges = $theme->setting('cards.badge_style') ?: 'theme')
+@php($newDays = (int) $theme->setting('cards.show_new_badge'))
+{{-- Second pictures: one query for the whole grid, a list or a page of results (SectionData lists already have them) --}}
+@php($cardHover === 'second_image' ? (new \Illuminate\Database\Eloquent\Collection(array_filter($products instanceof \Illuminate\Contracts\Pagination\Paginator ? $products->items() : collect($products)->all(), fn ($p) => $p instanceof \App\Models\Product)))->loadMissing(\App\Themes\SectionData::IMAGES) : null)
+<div class="grid cols-{{ $columns ?? 4 }} m-cols-{{ $mobileColumns ?? 2 }} hover-{{ $cardHover }} price-{{ $theme->setting('cards.price_color') ?: 'theme' }} badges-{{ $cardBadges }} {{ ($rail ?? false) ? 'rail' : '' }}">
     @foreach ($products as $product)
         @php($min = $product->variants->min('price'))
         @php($cheapest = $product->variants->firstWhere('price', $min))
         @php($preorder = \App\Catalog\Preorders::config($product)['enabled'])
         @php($soldOut = ! $preorder && $product->variants->sum('inventory_quantity') <= 0)
-        <div class="card-cell">
+        @php($alt = $cardHover === 'second_image' && $product->featured_image && $product->relationLoaded('images') ? $product->images->reject->isVideo()->values()->get(1)?->url() : null)
+        <div class="card-cell" data-reveal>
         <a class="card" href="{{ route('store.product', $product->handle, false) }}">
-            <div class="img">
+            <div class="img {{ $alt ? 'has-alt' : '' }}">
                 @if ($product->featured_image)
                     <img {{ \App\Media\Img::attrs($product->featured_image, 'card') }} alt="{{ $product->title }}" loading="lazy">
+                    @if ($alt)<img class="img-alt" {{ \App\Media\Img::attrs($alt, 'card') }} alt="" loading="lazy" aria-hidden="true">@endif
                 @else
                     <img class="ph" src="{{ $theme->placeholderUrl() }}" alt="">
                 @endif
-                @if ($cheapest?->compare_at_price > $min && ! $soldOut)<span class="badge">{{ __('Sale') }}</span>@endif
+                @if ($soldOut && $cardBadges !== 'theme')
+                    <span class="badge badge-sold">{{ __('Sold out') }}</span>
+                @elseif ($cheapest?->compare_at_price > $min && ! $soldOut)
+                    <span class="badge">{{ __('Sale') }}</span>
+                @elseif ($newDays > 0 && $product->created_at && $product->created_at->gt(now()->subDays($newDays)))
+                    <span class="badge badge-new">{{ __('New') }}</span>
+                @endif
             </div>
             @if (! empty($cardSwatches[$product->id]))
                 {{-- Colour swatches: hovering one shows that colour's picture on the card --}}
@@ -34,7 +51,8 @@
                     <span class="was">{{ $px->display($cheapest->compare_at_price) }}</span>
                 @endif
                 @endif
-                @if ($soldOut)<span class="sold">{{ __('Sold out') }}</span>@elseif ($preorder && $product->variants->sum('inventory_quantity') <= 0)<span class="sold">{{ __('Pre-order') }}</span>@endif
+                {{-- Sold out: on the picture when a badge style is chosen, else after the price --}}
+                @if ($soldOut)@if ($cardBadges === 'theme')<span class="sold">{{ __('Sold out') }}</span>@endif @elseif ($preorder && $product->variants->sum('inventory_quantity') <= 0)<span class="sold">{{ __('Pre-order') }}</span>@endif
             </div>
         </a>
         @if ($compare ?? true)
@@ -78,6 +96,28 @@
     .sw-dot:hover, .sw-dot.on { border-color: var(--ink); }
     .empty { text-align: center; color: var(--ink-muted); padding: 48px 0; }
     @media (max-width: 900px) { .grid, .grid.cols-3, .grid.cols-5 { grid-template-columns: repeat(2, 1fr); gap: 28px 14px; } .grid.m-cols-1 { grid-template-columns: 1fr; } .card h3 { font-size: 13.5px; margin-top: 12px; } }
+
+    /* Theme settings › product cards. Hover: the second picture fades in (mouse only; touch screens keep the first) */
+    .grid.hover-none .card:hover .img img, .grid.hover-second_image .card:hover .img img { transform: none; }
+    .card .img .img-alt { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; }
+    @media (hover: hover) { .grid.hover-second_image .card:hover .img-alt { opacity: 1; } }
+    @media (hover: none) { .card .img .img-alt { display: none; } }
+    .grid.price-ink .card .price { color: var(--ink); }
+    .grid.price-primary .card .price { color: var(--rose-gold-700); }
+    .grid.badges-solid .card .badge { border: 0; border-radius: 0; background: var(--ink); color: var(--ivory); font-size: 10px; letter-spacing: .16em; padding: 5px 10px; }
+    .grid.badges-outline .card .badge { border: 1px solid var(--ink); border-radius: 0; background: var(--ivory); color: var(--ink); font-size: 10px; letter-spacing: .16em; padding: 4px 10px; }
+    .grid.badges-text .card .badge { border: 0; border-radius: 0; background: none; color: var(--ink); font-size: 10.5px; letter-spacing: .18em; padding: 0; }
+    .grid.badges-outline .card .badge-sold, .grid.badges-solid .card .badge-sold { background: var(--ivory); color: var(--ink-muted); border: 1px solid var(--border); }
+    .grid.badges-text .card .badge-sold { color: var(--ink-muted); }
+
+    /* One scrolling row (featured products › carousel); phones see part of the next card */
+    .grid.rail { --cols: 4; --rail-gap: 24px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--cols) - 1) * var(--rail-gap)) / var(--cols)); column-gap: var(--rail-gap); overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .grid.rail::-webkit-scrollbar { display: none; }
+    .grid.rail.cols-3 { --cols: 3; }
+    .grid.rail.cols-5 { --cols: 5; }
+    .grid.rail > .card-cell { scroll-snap-align: start; }
+    @media (max-width: 900px) { .grid.rail, .grid.rail.cols-3, .grid.rail.cols-5 { grid-template-columns: none; grid-auto-columns: 42%; --rail-gap: 14px; } }
+    @media (max-width: 560px) { .grid.rail, .grid.rail.cols-3, .grid.rail.cols-5 { grid-auto-columns: 72%; } }
 </style>
 @endpush
 @push('scripts')

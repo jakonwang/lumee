@@ -4,9 +4,9 @@ import { listCollections } from '@/api/collections'
 import { listProductLines, lineOptions as toLineOptions } from '@/api/productLines'
 import { NInput, NSelect, NSlider, NInputNumber, NSwitch, NColorPicker, NButton, NSpin, NDatePicker, useMessage } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
-import type { Field } from '@/api/theme'
+import type { Field, SchemeColors } from '@/api/theme'
 
-const props = defineProps<{ field: Field; mediaUrls: Record<number, string> }>()
+const props = defineProps<{ field: Field; mediaUrls: Record<number, string>; schemes?: Record<string, SchemeColors> }>()
 const value = defineModel<unknown>({ required: true })
 const emit = defineEmits<{ uploaded: [id: number, url: string] }>()
 const message = useMessage()
@@ -74,6 +74,9 @@ const dateTs = computed({
 const selectOptions = computed(() =>
   Object.entries(props.field.options ?? {}).map(([value, label]) => ({ value, label })),
 )
+// ui: 'scheme' — one swatch per option, showing its background, text and button colors
+const schemeOptions = computed(() => selectOptions.value.map((o) => ({ ...o, colors: props.schemes?.[o.value] })))
+
 const str = computed({ get: () => (value.value as string) ?? '', set: (v: string) => { value.value = v } })
 const num = computed({ get: () => Number(value.value ?? props.field.min ?? 0), set: (v: number | null) => { value.value = v ?? props.field.min } })
 const bool = computed({ get: () => Boolean(value.value), set: (v: boolean) => { value.value = v } })
@@ -112,6 +115,17 @@ async function onFile(e: Event) {
 
     <NColorPicker v-else-if="field.type === 'color'" v-model:value="str" :modes="['hex']" :show-alpha="false"
       :swatches="['#0E8A5F', '#14A06E', '#B08A78', '#8A6655', '#C9B4E8', '#F2B5BC', '#9FD8E0', '#F2E19B', '#FDFBF9', '#3E3330', '#1F2933', '#FFFFFF']" />
+
+    <div v-else-if="field.type === 'select' && field.ui === 'scheme'" class="schemes" role="radiogroup" :aria-label="field.label">
+      <button v-for="o in schemeOptions" :key="o.value" type="button" role="radio" class="scheme" :class="{ on: str === o.value }"
+        :aria-checked="str === o.value" :title="o.label" @click="str = o.value">
+        <span class="chip" :style="o.colors ? { background: o.colors.background, color: o.colors.text } : undefined">
+          <span class="aa">Aa</span>
+          <span v-if="o.colors?.button" class="btn-dot" :style="{ background: o.colors.button }" />
+        </span>
+        <span class="scheme-name">{{ o.label }}</span>
+      </button>
+    </div>
 
     <NSelect v-else-if="field.type === 'select'" v-model:value="str" :options="selectOptions" />
 
@@ -162,4 +176,16 @@ async function onFile(e: Event) {
 }
 .image .preview img { display: block; width: 100%; max-height: 160px; object-fit: contain; }
 .image-actions { display: flex; gap: 6px; }
+.schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.scheme { display: grid; gap: 4px; justify-items: center; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+.scheme:hover { background: var(--brand-50); }
+.scheme.on { border-color: var(--brand-500, #12A06B); background: var(--brand-50); }
+.scheme:focus-visible { outline: 2px solid var(--brand-500, #12A06B); outline-offset: 1px; }
+.chip {
+  position: relative; width: 100%; height: 34px; border-radius: 6px; border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--ink);
+}
+.aa { font-size: 13px; font-weight: 600; }
+.btn-dot { position: absolute; right: 4px; bottom: 4px; width: 10px; height: 6px; border-radius: 3px; }
+.scheme-name { font-size: 11px; color: var(--ink-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

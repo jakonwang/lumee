@@ -23,12 +23,29 @@ class ThemeService
     /** Shown on every block: show it everywhere, or only on computers / phones. */
     public const VISIBILITY_FIELD = ['type' => 'select', 'label' => '显示在', 'options' => ['all' => '电脑和手机', 'desktop' => '只在电脑上', 'mobile' => '只在手机上'], 'default' => 'all'];
 
+    /**
+     * Shown on every block, in the editor's "block style" group: a colour scheme (settings.schemes; "default" =
+     * the page colours), top / bottom spacing ("theme" = the block's own) and width. The defaults are today's look.
+     * A block that already has a field of the same name (the video's own "width") keeps it.
+     */
+    public const SECTION_STYLE_FIELDS = [
+        'color_scheme' => ['type' => 'select', 'label' => '配色方案', 'group' => 'style', 'ui' => 'scheme',
+            'options' => ['default' => '跟随页面', 's1' => '配色 1', 's2' => '配色 2', 's3' => '配色 3', 's4' => '配色 4'], 'default' => 'default'],
+        'padding_top' => ['type' => 'select', 'label' => '上边距', 'group' => 'style',
+            'options' => ['theme' => '主题默认', '0' => '无', 's' => '小', 'm' => '中', 'l' => '大', 'xl' => '特大'], 'default' => 'theme'],
+        'padding_bottom' => ['type' => 'select', 'label' => '下边距', 'group' => 'style',
+            'options' => ['theme' => '主题默认', '0' => '无', 's' => '小', 'm' => '中', 'l' => '大', 'xl' => '特大'], 'default' => 'theme'],
+        'width' => ['type' => 'select', 'label' => '内容宽度', 'group' => 'style',
+            'options' => ['contained' => '居中（页面宽度）', 'full' => '通栏'], 'default' => 'contained'],
+    ];
+
     public function schema(string $theme): array
     {
         $schema = config("themes.$theme") ?? throw new InvalidArgumentException("Unknown theme [$theme]");
         foreach ($schema['sections'] as $type => $def) {
             $schema['sections'][$type]['on'] = $def['on'] ?? self::DEFAULT_PLACEMENT;
-            $schema['sections'][$type]['fields'] = [...$def['fields'], 'visibility' => self::VISIBILITY_FIELD];
+            $schema['sections'][$type]['fields'] = [...$def['fields'], 'visibility' => self::VISIBILITY_FIELD]
+                + self::SECTION_STYLE_FIELDS;
         }
         $schema['templates'] ??= [];
 
@@ -41,7 +58,7 @@ class ThemeService
         $schema = $this->schema($theme);
         $sections = [];
         foreach ($schema['default_sections'] as $i => $s) {
-            $sections[] = $this->newSection($theme, $s['type'], $s['type'].'-'.($i + 1));
+            $sections[] = $this->withStyle($this->newSection($theme, $s['type'], $s['type'].'-'.($i + 1)), $s);
         }
 
         return ['settings' => $this->fieldDefaults($schema['settings']), 'sections' => $sections,
@@ -77,6 +94,23 @@ class ThemeService
             'enabled' => true,
             'settings' => array_map(fn ($f) => $f['default'] ?? null, $def['fields']),
         ];
+    }
+
+    /**
+     * A block's style from a short form (theme default home pages, industry templates):
+     * "scheme" => s1…s4, "pad" => top and bottom spacing, "width" => contained / full. Cleaned by sanitize().
+     */
+    public function withStyle(array $section, array $style): array
+    {
+        foreach (['scheme' => ['color_scheme'], 'pad' => ['padding_top', 'padding_bottom'], 'width' => ['width']] as $key => $fields) {
+            if (isset($style[$key])) {
+                foreach ($fields as $f) {
+                    $section['settings'][$f] = (string) $style[$key];
+                }
+            }
+        }
+
+        return $section;
     }
 
     /**

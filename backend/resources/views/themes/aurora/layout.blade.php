@@ -161,7 +161,91 @@
             .logo { position: static; transform: none; flex: 1; min-width: 0; max-width: none; font-size: 17px; letter-spacing: .1em; }
             .header-right, .header-icons { gap: 14px; }
         }
+
+        /* ── Theme settings › header: announcement colours and rotation ── */
+        .announce.ann-ink { background: var(--ink); color: var(--ivory); }
+        .announce.ann-primary { background: var(--rose-gold-500); color: var(--on-primary); }
+        .announce.ann-accent { background: var(--gem-blush); color: var(--on-accent); }
+        .announce.ann-soft { background: var(--rose-gold-100); color: var(--rose-gold-700); }
+        .announce-rotator { position: relative; }
+        .announce-rotator .ann-msg { display: block; }
+        .announce-rotator .ann-msg[hidden] { display: none; }
+        .announce-rotator .ann-msg.is-in { animation: ann-in .6s ease both; }
+        a.ann-msg:hover { text-decoration: underline; }
+        @keyframes ann-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+        /* Header layouts (computers; phones keep menu · logo · icons) */
+        @media (min-width: 721px) {
+            header.site.hl-logo_left .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding-block: 10px; }
+            header.site.hl-logo_left .header-right { display: flex; }
+            header.site.hl-logo_left .logo { text-align: start; margin-inline-end: 0; }
+            header.site.hl-logo_left nav.main { padding-bottom: 0; }
+            header.site.hl-logo_center .wrap, header.site.hl-logo_center_menu_below .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 24px; }
+            header.site.hl-logo_center .wrap { grid-template-areas: "nav logo icons"; min-height: 72px; padding-block: 10px; row-gap: 0; }
+            header.site.hl-logo_center_menu_below .wrap { grid-template-areas: "menu logo icons" "nav nav nav"; min-height: 0; padding-block: 20px 0; row-gap: 12px; }
+            header.site.hl-logo_center .header-right, header.site.hl-logo_center_menu_below .header-right { display: contents; }
+            header.site.hl-logo_center .logo, header.site.hl-logo_center_menu_below .logo { grid-area: logo; justify-self: center; text-align: center; }
+            header.site.hl-logo_center nav.main { grid-area: nav; justify-self: start; justify-content: flex-start; flex-wrap: wrap; gap: 8px 24px; padding-bottom: 0; }
+            header.site.hl-logo_center_menu_below nav.main { grid-area: nav; justify-content: center; padding-bottom: 12px; }
+            header.site.hl-logo_center .header-icons, header.site.hl-logo_center_menu_below .header-icons { grid-area: icons; justify-self: end; }
+        }
+        /* Sticky: always (default), only when scrolling back up, or not at all */
+        header.site.sticky-none { position: relative; }
+        header.site.sticky-scroll_up { transition: transform .35s ease, background-color .3s, color .3s; }
+        header.site.sticky-scroll_up.is-hidden { transform: translateY(-100%); }
+        /* Transparent header over the home page's first hero / slideshow; solid again once it scrolls away */
+        body.has-overlay-header header.site { margin-bottom: calc(-1 * var(--hdr-h, 73px)); transition: background-color .3s, border-color .3s, color .3s, transform .35s ease; }
+        body.has-overlay-header header.site:not(.is-solid):not(:hover):not(:focus-within) { background: transparent; border-bottom-color: transparent; backdrop-filter: none; box-shadow: none; }
+        body.overlay-light header.site:not(.is-solid):not(:hover):not(:focus-within) :is(.logo, nav.main, .bag, .menu-btn) { color: #fff; }
+        body.overlay-light header.site:not(.is-solid):not(:hover):not(:focus-within) .has-sub .sub { color: var(--ink); }
+        body.has-overlay-header main > .blk:first-child > .hero { padding-top: var(--hdr-h, 73px); }
+        .logo .logo-inverse { display: none; }
+        body.overlay-light header.site:not(.is-solid):not(:hover):not(:focus-within) .logo.has-inverse .logo-main { display: none; }
+        body.overlay-light header.site:not(.is-solid):not(:hover):not(:focus-within) .logo.has-inverse .logo-inverse { display: block; }
+
+        /* ── Theme settings › footer: columns, social links, newsletter, payment methods ── */
+        .footer-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(auto-fit, minmax(150px, 1fr)); gap: 32px 48px; text-align: start; padding-bottom: 48px; }
+        .footer-cols .footer-name { font-size: 22px; }
+        .footer-cols .tagline { margin-inline: 0; }
+        .fcol summary { list-style: none; margin-bottom: 14px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; font-weight: 600; color: var(--footer-heading, var(--ink)); }
+        .fcol summary::-webkit-details-marker { display: none; }
+        .fcol ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+        .fcol a { display: inline-block; padding-block: 4px; }
+        .fcol a:hover, .social a:hover { color: var(--rose-gold-500); }
+        .social { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 20px 0 0; padding: 0; }
+        .footer-top .social { justify-content: center; margin-top: 0; }
+        .social a { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; color: var(--footer-heading, var(--ink)); transition: color .2s, border-color .2s; }
+        .social a:hover { border-color: currentColor; }
+        .foot-nl { width: 100%; max-width: 440px; }
+        .foot-nl h2 { font-family: var(--font-display); font-size: 20px; font-weight: 400; margin: 0 0 6px; color: var(--footer-heading, var(--ink)); }
+        .foot-nl p { margin: 0 0 14px; }
+        .foot-nl form { display: flex; gap: 8px; }
+        .foot-nl .field { flex: 1; min-width: 0; padding-block: 10px; }
+        .foot-nl .btn { min-height: 44px; padding: 10px 20px; }
+        .footer-top .foot-nl { margin-inline: auto; }
+        .pay-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+        .pay-list li { padding: 3px 9px; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; letter-spacing: .04em; }
+        @media (min-width: 721px) { .fcol summary { pointer-events: none; } }
+        @media (max-width: 720px) {
+            .footer-cols { grid-template-columns: 1fr; gap: 0; padding-bottom: 28px; }
+            .footer-cols .fcol-brand { padding-bottom: 24px; }
+            .fcol { border-bottom: 1px solid var(--border); }
+            .fcol summary { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 16px 0; cursor: pointer; }
+            .fcol summary::after { content: '+'; font-size: 16px; font-weight: 400; letter-spacing: 0; }
+            .fcol[open] summary::after { content: '\2212'; }
+            .fcol ul { padding-bottom: 14px; }
+            .footer-cols .foot-nl { padding-top: 24px; }
+        }
+
+        /* ── Theme settings › style › animation: blocks fade in as they scroll into view ── */
+        .reveal-on [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.6,.2,1); transition-delay: var(--rd, 0ms); }
+        .reveal-on.reveal-expressive [data-reveal] { transform: translateY(32px); transition-duration: 1s, 1s; }
+        .reveal-on [data-reveal].is-revealed { opacity: 1; transform: none; }
     </style>
+    @if (($revealMode = $theme->preview ? 'none' : ($theme->setting('style.animation') ?: 'none')) !== 'none')
+        {{-- Only once the script can reveal them (and never for shoppers who ask for less motion) are blocks hidden --}}
+        <script>if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('reveal-on', 'reveal-{{ $revealMode === 'expressive' ? 'expressive' : 'subtle' }}');</script>
+    @endif
     @stack('head')
     {{-- Child themes (e.g. Fresh) restyle here: printed after page styles so they win --}}
     @stack('theme-overrides')
@@ -169,24 +253,89 @@
     <style>{!! $theme->styleCss() !!}</style>
     @include('storefront.tracking')
 </head>
-<body>
-    @if ($theme->setting('header.announcement_enabled') && $theme->setting('header.announcement_text'))
-        @if ($link = $theme->setting('header.announcement_link'))
-            <a class="announce" href="{{ $link }}">{{ $theme->setting('header.announcement_text') }}</a>
+@php
+    // Theme settings › header. Every new setting defaults to today's look (older configs don't have them).
+    $annMessages = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $theme->setting('header.announcement_messages')))));
+    if (! $annMessages && $theme->setting('header.announcement_text')) {
+        $annMessages = [$theme->setting('header.announcement_text')];   // the single announcement (older setting)
+    }
+    $annStyle = in_array($theme->setting('header.announcement_style'), ['ink', 'primary', 'accent', 'soft'], true) ? ' ann-'.$theme->setting('header.announcement_style') : '';
+    $hdrLayout = $theme->setting('header.layout');
+    $hdrSticky = $theme->setting('header.sticky') ?: 'always';
+    // Transparent header: only on the home page, and only over a hero / slideshow that opens it. Light (white) text
+    // over a picture or video, else the theme's own colours.
+    $overlay = null;
+    if ($theme->setting('header.transparent_on_home') && request()->routeIs('store.home', 'l.store.home', 'm.store.home')) {
+        $first = $theme->sections()[0] ?? null;
+        if ($first && $first['type'] === 'hero') {
+            $fs = $first['settings'];
+            $media = ! str_starts_with($fs['layout'] ?? 'full', 'split')
+                && ($theme->image($fs['image'] ?? null) || preg_match('~\.(mp4|webm)$~i', (string) parse_url((string) ($fs['video_url'] ?? ''), PHP_URL_PATH)));
+            $overlay = match ($fs['text_color'] ?? 'auto') { 'light' => 'light', 'dark' => 'dark', default => $media ? 'light' : 'dark' };
+        } elseif ($first && $first['type'] === 'slideshow') {
+            $overlay = $theme->image($first['settings']['slide1_image'] ?? null) ? 'light' : 'dark';
+        }
+    }
+    $logoInverse = $overlay ? $theme->image($theme->setting('header.logo_inverse')) : null;
+    $headerClasses = trim(implode(' ', array_filter([
+        in_array($hdrLayout, ['logo_left', 'logo_center', 'logo_center_menu_below'], true) ? 'hl-'.$hdrLayout : '',
+        $hdrSticky !== 'always' ? 'sticky-'.$hdrSticky : '',
+    ])));
+    // Theme settings › footer: social links (sanitized url fields), newsletter, the payment methods shoppers here can use
+    $socialIcons = [
+        'instagram' => ['Instagram', '<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor"/>'],
+        'tiktok' => ['TikTok', '<path fill="currentColor" d="M16 3c.4 2.4 1.9 4 4.3 4.2v3.3a7.6 7.6 0 0 1-4.3-1.4v6.4A5.5 5.5 0 1 1 10.5 10v3.4a2.2 2.2 0 1 0 2.2 2.2V3H16z"/>'],
+        'pinterest' => ['Pinterest', '<path fill="currentColor" d="M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.6 1.3 1.4 0 .9-.5 2.1-.8 3.3-.2 1 .5 1.8 1.5 1.8 1.8 0 3.1-1.9 3.1-4.6 0-2.4-1.7-4.1-4.2-4.1-2.9 0-4.5 2.1-4.5 4.4 0 .9.3 1.8.8 2.3.1.1.1.2.1.3l-.3 1.2c0 .2-.2.2-.4.1-1.3-.6-2.1-2.5-2.1-4 0-3.3 2.4-6.3 6.9-6.3 3.6 0 6.4 2.6 6.4 6 0 3.6-2.3 6.5-5.4 6.5-1.1 0-2.1-.6-2.4-1.2l-.7 2.5c-.2.9-.9 2.1-1.3 2.8A10 10 0 1 0 12 2z"/>'],
+        'facebook' => ['Facebook', '<path fill="currentColor" d="M13.5 21v-7.5H16l.4-3H13.5V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4a21 21 0 0 0-2.3-.1c-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/>'],
+        'youtube' => ['YouTube', '<path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3L10 15z"/>'],
+    ];
+    $socials = array_filter(array_map(fn ($k) => $theme->setting("footer.$k") ?: null, array_combine(array_keys($socialIcons), array_keys($socialIcons))));
+    $footColumns = $theme->setting('footer.layout') === 'columns';
+    $footNewsletter = (bool) $theme->setting('footer.show_newsletter');
+    $payNames = $theme->setting('footer.show_payment_icons')
+        ? array_values(array_unique(array_filter(array_map('trim', explode(' · ', implode(' · ', app(\App\Themes\SectionData::class)->paymentNames())))))) : [];
+    $storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu);
+@endphp
+<body{!! $overlay ? ' class="has-overlay-header overlay-'.$overlay.'"' : '' !!}>{{-- $overlay: "light" or "dark" --}}
+    @if ($theme->setting('header.announcement_enabled') && $annMessages)
+        @php($annLink = $theme->setting('header.announcement_link'))
+        @if (count($annMessages) === 1)
+            @if ($annLink)
+                <a class="announce{{ $annStyle }}" href="{{ $annLink }}">{{ $annMessages[0] }}</a>
+            @else
+                <div class="announce{{ $annStyle }}">{{ $annMessages[0] }}</div>
+            @endif
         @else
-            <div class="announce">{{ $theme->setting('header.announcement_text') }}</div>
+            {{-- Several announcements: one at a time, every 5 seconds; pauses on hover / focus and for reduced motion --}}
+            <div class="announce announce-rotator{{ $annStyle }}" aria-live="off">
+                @foreach (array_slice($annMessages, 0, 8) as $msg)
+                    @if ($annLink)
+                        <a class="ann-msg" href="{{ $annLink }}" @unless ($loop->first) hidden @endunless>{{ $msg }}</a>
+                    @else
+                        <div class="ann-msg" @unless ($loop->first) hidden @endunless>{{ $msg }}</div>
+                    @endif
+                @endforeach
+            </div>
         @endif
     @endif
 
-    <header class="site">
+    <header class="site{{ $headerClasses !== '' ? ' '.$headerClasses : '' }}">
         <div class="wrap">
             @if ($mainMenu)
                 <button type="button" class="menu-btn" aria-label="{{ __('Open menu') }}" aria-controls="drawer" aria-expanded="false">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                 </button>
             @endif
-            <a class="logo" href="/" aria-label="{{ __(':store home', ['store' => $store->name]) }}">
-                @if ($theme->logoUrl())
+            <a class="logo{{ $logoInverse ? ' has-inverse' : '' }}" href="/" aria-label="{{ __(':store home', ['store' => $store->name]) }}">
+                @if ($logoInverse)
+                    {{-- Light logo while the header is transparent over the picture --}}
+                    @if ($theme->logoUrl())
+                        <img class="logo-main" src="{{ $theme->logoUrl() }}" alt="{{ $store->name }}" style="height: {{ (int) $theme->setting('header.logo_height') }}px">
+                    @else
+                        <span class="logo-main">{{ $store->name }}</span>
+                    @endif
+                    <img class="logo-inverse" src="{{ $logoInverse }}" alt="{{ $store->name }}" style="height: {{ (int) $theme->setting('header.logo_height') }}px">
+                @elseif ($theme->logoUrl())
                     <img src="{{ $theme->logoUrl() }}" alt="{{ $store->name }}" style="height: {{ (int) $theme->setting('header.logo_height') }}px">
                 @else
                     {{ $store->name }}
@@ -280,8 +429,47 @@
 
     <main>@yield('content')</main>
 
-    <footer class="site">
+    <footer class="site{{ $footColumns ? ' footer-columns' : '' }}">
         <div class="wrap">
+            @if ($footColumns)
+                {{-- Columns: each top-level footer menu item heads a column of its sub-items; single links share one column --}}
+                @php($footLinks = array_values(array_filter($footerMenu, fn ($item) => ! $item['children'])))
+                <div class="footer-cols">
+                    <div class="fcol-brand">
+                        <div class="footer-name">{{ $store->name }}</div>
+                        @if ($theme->setting('footer.tagline'))
+                            <div class="tagline">{{ $theme->setting('footer.tagline') }}</div>
+                        @endif
+                        @include($theme->view('partials.social-links'), ['socials' => $socials, 'icons' => $socialIcons])
+                    </div>
+                    @foreach ($footerMenu as $item)
+                        @if ($item['children'])
+                            <details class="fcol" open>
+                                <summary>{{ $item['title'] }}</summary>
+                                <ul>
+                                    @foreach ($item['children'] as $child)
+                                        <li><a href="{{ $child['href'] }}">{{ $child['title'] }}</a></li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
+                    @endforeach
+                    @if ($footLinks || $storesLink)
+                        <details class="fcol" open>
+                            <summary>{{ __('Quick links') }}</summary>
+                            <ul>
+                                @foreach ($footLinks as $item)
+                                    <li><a href="{{ $item['href'] }}">{{ $item['title'] }}</a></li>
+                                @endforeach
+                                @if ($storesLink)<li><a href="/stores">{{ __('Find a store') }}</a></li>@endif
+                            </ul>
+                        </details>
+                    @endif
+                    @if ($footNewsletter)
+                        @include($theme->view('partials.footer-newsletter'))
+                    @endif
+                </div>
+            @else
             <div class="footer-top">
                 <div class="footer-brand">
                     <div class="footer-name">{{ $store->name }}</div>
@@ -289,7 +477,6 @@
                         <div class="tagline">{{ $theme->setting('footer.tagline') }}</div>
                     @endif
                 </div>
-                @php($storesLink = \App\Inventory\Locations::footerLink($store, $footerMenu))
                 @if ($footerMenu || $storesLink)
                     <nav class="footer-links" aria-label="{{ __('Footer') }}">
                         @foreach ($footerMenu as $item)
@@ -301,7 +488,12 @@
                         @if ($storesLink)<a href="/stores">{{ __('Find a store') }}</a>@endif
                     </nav>
                 @endif
+                @include($theme->view('partials.social-links'), ['socials' => $socials, 'icons' => $socialIcons])
+                @if ($footNewsletter)
+                    @include($theme->view('partials.footer-newsletter'))
+                @endif
             </div>
+            @endif
             <div class="footer-bottom">
             <div class="footer-prefs">
                 @if (count($seoLanguages) > 1)
@@ -341,6 +533,11 @@
                 @endif
             </div>
             <div class="footer-legal">&copy; {{ date('Y') }} {{ $store->name }}@if ($theme->setting('footer.show_powered_by')) · {{ __('Powered by Lumée') }} @endif</div>
+            @if ($payNames)
+                <ul class="pay-list" aria-label="{{ __('Payment methods') }}">
+                    @foreach ($payNames as $name)<li>{{ $name }}</li>@endforeach
+                </ul>
+            @endif
             </div>
         </div>
     </footer>
@@ -378,6 +575,74 @@
             });
             document.addEventListener('DOMContentLoaded', paint);
             return { read, write, paint };
+        })();
+    </script>
+    <script>
+        // Theme settings › header, footer and animation
+        (function () {
+            const header = document.querySelector('header.site');
+            const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // Transparent header: measured so the hero slides under it; solid once the hero has scrolled away
+            if (header && document.body.classList.contains('has-overlay-header')) {
+                const measure = () => document.documentElement.style.setProperty('--hdr-h', header.offsetHeight + 'px');
+                measure();
+                window.addEventListener('resize', measure);
+                const first = document.querySelector('main .blk [data-section-id]');
+                if (first && 'IntersectionObserver' in window) {
+                    new IntersectionObserver(function (entries) {
+                        header.classList.toggle('is-solid', !entries[0].isIntersecting);
+                    }, { rootMargin: '-' + header.offsetHeight + 'px 0px 0px 0px' }).observe(first);
+                } else {
+                    header.classList.add('is-solid');
+                }
+            }
+
+            // Header shown only when scrolling back up
+            if (header && header.classList.contains('sticky-scroll_up')) {
+                let last = window.scrollY;
+                window.addEventListener('scroll', function () {
+                    const y = window.scrollY;
+                    header.classList.toggle('is-hidden', y > last && y > header.offsetHeight * 2 && !header.contains(document.activeElement));
+                    last = y;
+                }, { passive: true });
+            }
+
+            // Several announcements: the next one every 5 seconds, paused while hovered or focused
+            document.querySelectorAll('.announce-rotator').forEach(function (bar) {
+                const msgs = bar.querySelectorAll('.ann-msg');
+                let i = 0, paused = false;
+                if (calm || msgs.length < 2) return;
+                ['mouseenter', 'focusin'].forEach((e) => bar.addEventListener(e, () => { paused = true; }));
+                ['mouseleave', 'focusout'].forEach((e) => bar.addEventListener(e, () => { paused = false; }));
+                setInterval(function () {
+                    if (paused || document.hidden) return;
+                    msgs[i].hidden = true; msgs[i].classList.remove('is-in');
+                    i = (i + 1) % msgs.length;
+                    msgs[i].hidden = false; msgs[i].classList.add('is-in');
+                }, 5000);
+            });
+
+            // Footer columns fold away on phones
+            if (window.matchMedia && matchMedia('(max-width: 720px)').matches) {
+                document.querySelectorAll('details.fcol').forEach((d) => { d.open = false; });
+            }
+
+            // Blocks fade in as they scroll into view (staggered when several arrive together)
+            const root = document.documentElement;
+            if (root.classList.contains('reveal-on')) {
+                const step = root.classList.contains('reveal-expressive') ? 90 : 45;
+                const io = new IntersectionObserver(function (entries) {
+                    let n = 0;
+                    entries.forEach(function (e) {
+                        if (!e.isIntersecting) return;
+                        e.target.style.setProperty('--rd', Math.min(n++, 6) * step + 'ms');
+                        e.target.classList.add('is-revealed');
+                        io.unobserve(e.target);
+                    });
+                }, { rootMargin: '0px 0px -8% 0px' });
+                document.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+            }
         })();
     </script>
     {{-- Block scripts (slideshow, countdowns, tabs…), after the page so they find their elements --}}

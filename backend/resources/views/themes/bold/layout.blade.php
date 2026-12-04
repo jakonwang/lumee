@@ -56,5 +56,11 @@
     footer.site { background: #111; color: #bbb; }
     footer .tagline, .footer-links, .footer-name { color: #fff; }
     footer.site .footer-bottom { border-color: #333; }
+    /* Footer columns, social links, newsletter and payment methods on the black panel */
+    footer.site { --footer-heading: #fff; }
+    footer.site .fcol summary { font-weight: 700; letter-spacing: .08em; }
+    footer.site .social a, footer.site .pay-list li { border-color: #333; }
+    footer.site .foot-nl h2 { text-transform: uppercase; font-weight: 700; }
+    @media (max-width: 720px) { footer.site .fcol { border-color: #333; } }
 </style>
 @endpush

@@ -21,7 +21,7 @@ class ThemePresets
         return is_array($p) && config('themes.'.($p['theme'] ?? ''));
     }
 
-    /** The layout a preset is built on (aurora, fresh, bold, luxe). */
+    /** The layout a preset is built on (aurora, fresh, bold, luxe, maison). */
     public static function theme(string $key): string
     {
         return (string) config("theme_presets.presets.$key.theme");
@@ -44,13 +44,15 @@ class ThemePresets
 
         $schema = $this->themes->schema($theme);
         $sections = [];
-        foreach ($p['sections'] ?? [] as $i => [$type, $values]) {
+        // A block: [type, values] plus optional style — 'scheme' => 's2', 'pad' => 'l', 'width' => 'full'
+        foreach ($p['sections'] ?? [] as $i => $block) {
+            [$type, $values] = $block;
             if (! isset($schema['sections'][$type])) {
                 continue;
             }
             $s = $this->themes->newSection($theme, $type, $type.'-'.($i + 1));
             $s['settings'] = array_replace($s['settings'], array_intersect_key($values, $s['settings']));
-            $sections[] = $s;
+            $sections[] = $this->themes->withStyle($s, $block);
         }
         $config['sections'] = $sections ?: $config['sections'];
 
@@ -86,8 +88,29 @@ class ThemePresets
                     'button' => $hero ? ($hero[1]['button_label'] ?? $hero[1]['slide1_button'] ?? '') : '',
                     'announcement' => $s['header']['announcement_text'] ?? '',
                     'blocks' => array_map(fn ($x) => $x[0], $p['sections'] ?? []),
+                    // The layout's one-click looks (Maison: Champagne / Noir / Sterling), for switching later
+                    'theme_styles' => self::themeStyles($p['theme']),
                 ];
             })->values()->all();
+    }
+
+    /**
+     * A layout's styles (config/themes.php "styles", shaped like the style kits): key, name, description
+     * and the colours a card shows. Empty for layouts without any.
+     *
+     * @return list<array{key:string,name:string,description:string,colors:array<string,?string>}>
+     */
+    public static function themeStyles(string $theme): array
+    {
+        return collect(config("themes.$theme.styles") ?? [])->map(fn ($st, $key) => [
+            'key' => $key,
+            'name' => $st['name'],
+            'description' => $st['description'],
+            'colors' => [
+                'primary' => $st['settings']['colors.primary'] ?? null, 'background' => $st['settings']['colors.background'] ?? null,
+                'text' => $st['settings']['colors.text'] ?? null, 'accent' => $st['settings']['colors.accent'] ?? null,
+            ],
+        ])->values()->all();
     }
 
     /**

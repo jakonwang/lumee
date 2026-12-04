@@ -188,5 +188,18 @@
     footer.site .currency-form select { border-radius: 0; background: transparent; color: var(--ivory); border-color: color-mix(in srgb, var(--ivory) 25%, transparent); }
     footer.site .currency-form option { color: #111; }
     footer.site :focus-visible { outline-color: var(--gold); }
+    /* Footer columns, social links, newsletter and payment methods on the ink panel */
+    footer.site { --footer-heading: var(--ivory); }
+    footer.site .fcol summary { font-weight: 400; letter-spacing: .26em; }
+    footer.site .fcol a:hover, footer.site .social a:hover { color: var(--gold); }
+    footer.site .social a, footer.site .pay-list li { border-color: color-mix(in srgb, var(--ivory) 22%, transparent); }
+    footer.site .foot-nl h2 { font-weight: 400; }
+    footer.site .foot-nl .field { background: transparent; color: var(--ivory); border-color: color-mix(in srgb, var(--ivory) 30%, transparent); }
+    footer.site .foot-nl .btn { background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
+    footer.site .foot-nl .btn:hover { background: transparent; color: var(--ivory); }
+    @media (max-width: 720px) { footer.site .fcol { border-color: color-mix(in srgb, var(--ivory) 14%, transparent); } }
+
+    /* Transparent header over the first picture: hairline-free, white type; announcement rotator keeps the ink bar */
+    body.has-overlay-header header.site:not(.is-solid):not(:hover):not(:focus-within) .bag-count { background: #fff; color: #111; }
 </style>
 @endpush

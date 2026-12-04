@@ -13,8 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
  *  - Referrer-Policy: other sites see only our origin, never full URLs (order / reset-password tokens are in some).
  *  - Permissions-Policy: no camera, microphone or location for any page.
  *  - HSTS on HTTPS: browsers stop trying plain http.
- *  - Framing: storefront pages may be framed by the store itself and the admin (the theme editor previews them);
- *    everything else (API, platform pages) not at all — no clickjacking.
+ *  - Framing: storefront pages may be framed by the store itself and the admin (the theme editor previews them):
+ *    lumee.admin_url plus any extra origins in lumee.admin_origins (the admin may be served from more than one host
+ *    or port). Everything else (API, platform pages) not at all — no clickjacking.
  *  - Embeds: storefront pages may embed the hosts in FRAME_HOSTS (videos, the store locator's OpenStreetMap map, which
  *    needs no API key). There is no frame-src restriction today; the list is what a future one must allow.
  */
@@ -37,7 +38,7 @@ class SecurityHeaders
         if (! $h->has('Content-Security-Policy') && ! $h->has('X-Frame-Options')) {
             $html = str_contains((string) $h->get('Content-Type'), 'text/html');
             $h->set('Content-Security-Policy', $html && app(CurrentStore::class)->check()
-                ? "frame-ancestors 'self' ".self::adminOrigin()
+                ? "frame-ancestors 'self' ".implode(' ', self::adminOrigins())
                 : "frame-ancestors 'none'");
         }
 
@@ -50,5 +51,25 @@ class SecurityHeaders
         $u = parse_url((string) config('lumee.admin_url'));
 
         return ($u['scheme'] ?? 'https').'://'.($u['host'] ?? 'localhost').(isset($u['port']) ? ':'.$u['port'] : '');
+    }
+
+    /**
+     * Every admin origin allowed to frame storefront pages: admin_url first, then lumee.admin_origins
+     * (comma separated). Anything that isn't a bare http(s)://host[:port] (a path, credentials, another
+     * scheme, characters that could end the CSP directive) is ignored.
+     *
+     * @return array<int, string>
+     */
+    public static function adminOrigins(): array
+    {
+        $out = [self::adminOrigin()];
+        foreach (explode(',', (string) config('lumee.admin_origins')) as $raw) {
+            $raw = rtrim(trim($raw), '/');
+            if (preg_match('#^(https?)://([a-z0-9]([a-z0-9.-]*[a-z0-9])?)(:(\d{1,5}))?$#i', $raw, $m)) {
+                $out[] = strtolower($m[1].'://'.$m[2]).(isset($m[5]) ? ':'.$m[5] : '');
+            }
+        }
+
+        return array_values(array_unique($out));
     }
 }
