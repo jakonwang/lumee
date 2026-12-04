@@ -38,12 +38,22 @@ class ImageStudio
             throw new RuntimeException('无法读取这张图片');
         }
         imagepalettetotruecolor($src);
-        $scene = $this->isScene($src);
+        // A supplier shot pasted onto a plain canvas (a grey backing round a white photo): keep just the photo, so its
+        // own backdrop is what gets shifted to the brand colour and no box of it is left on the canvas
+        $framed = null;   // the shot's own backdrop colour when it was cut out of such a canvas
+        if (! $removeBackground && ($box = \App\Media\Img::frame($src))
+            && ($inner = imagecrop($src, ['x' => $box[0], 'y' => $box[1], 'width' => $box[2], 'height' => $box[3]]))) {
+            imagedestroy($src);
+            $src = $inner;
+            $framed = $box[4];
+        }
+        // A white framed shot is a product on white (a chain may touch a corner); a tinted one is a photo that fills the frame
+        $scene = $framed === null ? $this->isScene($src) : ! $framed;
         $backdrop = null;   // a product photo's own plain backdrop colour (none for a cut-out or a scene)
         $clipped = ['left' => false, 'right' => false, 'top' => false, 'bottom' => false];
         if (! $scene) {
             if (imagecolorsforindex($src, imagecolorat($src, 0, 0))['alpha'] < 100) {
-                $backdrop = $this->backdrop($src);
+                $backdrop = $framed ? [255, 255, 255] : $this->backdrop($src);
                 $clipped = $this->clippedSides($src, $backdrop);
             }
             $src = $this->trim($src);

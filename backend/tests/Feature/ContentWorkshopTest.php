@@ -172,6 +172,38 @@ class ContentWorkshopTest extends TestCase
             ->assertOk()->assertJsonPath('done', 0)->assertJsonPath('errors.0.product_id', $this->productId);
     }
 
+    public function test_a_supplier_photo_pasted_on_a_grey_canvas_comes_out_on_one_even_colour(): void
+    {
+        $this->as()->putJson('/api/admin/content/brand-kit', $this->kit(['ratio' => '3:4', 'background' => '#F7F5F2', 'padding' => 8]))->assertOk();
+        // A white product shot pasted in the middle of a grey backing, a dark pendant on it
+        $im = imagecreatetruecolor(960, 1280);
+        imagefill($im, 0, 0, imagecolorallocate($im, 241, 240, 236));
+        imagefilledrectangle($im, 252, 108, 708, 1172, imagecolorallocate($im, 255, 255, 255));
+        imagefilledellipse($im, 480, 800, 160, 160, imagecolorallocate($im, 150, 20, 30));
+        imagesetthickness($im, 6);
+        imageline($im, 480, 108, 480, 720, imagecolorallocate($im, 190, 150, 60));   // the chain, cut by the shot's top edge
+        ob_start();
+        imagepng($im);
+        $path = "stores/{$this->a['store_id']}/products/framed.png";
+        Storage::disk(config('lumee.media_disk'))->put($path, ob_get_clean());
+        $img = ProductImage::withoutGlobalScope('store')->forceCreate(['store_id' => $this->a['store_id'], 'product_id' => $this->productId,
+            'disk' => config('lumee.media_disk'), 'path' => $path, 'width' => 960, 'height' => 1280, 'size' => 1000, 'position' => 0]);
+
+        $this->as()->postJson('/api/admin/content/images/standardize', ['product_ids' => [$this->productId], 'scope' => 'main'])->assertJsonPath('done', 1);
+        $img->refresh();
+        $this->assertFalse($img->processed['scene']);   // still a product shot, not blown up to fill the frame
+        $out = imagecreatefromstring(Storage::disk(config('lumee.media_disk'))->get($img->path));
+        [$w, $h] = [imagesx($out), imagesy($out)];
+        // Everything that isn't the pendant or its chain is the brand colour: no lighter box where the shot was
+        foreach ([[5, 5], [$w - 5, $h - 5], [60, $h / 2], [$w - 60, $h / 2], [$w * 0.3, $h * 0.3], [$w * 0.7, $h * 0.85], [$w * 0.25, $h * 0.6]] as [$x, $y]) {
+            $c = imagecolorsforindex($out, imagecolorat($out, (int) $x, (int) $y));
+            foreach ([[0xF7, 'red'], [0xF5, 'green'], [0xF2, 'blue']] as [$want, $ch]) {
+                $this->assertEqualsWithDelta($want, $c[$ch], 4, "($x, $y) $ch");
+            }
+        }
+        $this->assertLessThan(200, imagecolorsforindex($out, imagecolorat($out, (int) ($w / 2), 2))['blue']);   // the chain runs to the top edge
+    }
+
     public function test_a_scene_photo_fills_the_frame_instead_of_floating_in_a_margin(): void
     {
         $this->as()->putJson('/api/admin/content/brand-kit', $this->kit(['ratio' => '3:4', 'background' => '#F7F5F2', 'padding' => 8]))->assertOk();
