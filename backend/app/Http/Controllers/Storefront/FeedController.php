@@ -29,7 +29,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * Google also gets what it asks of jewelry (apparel & accessories): google_product_category, gender, age_group and
  * color (App\Storefront\GoogleAttributes); identifier_exists=no, since a store brand has no GTIN and our SKU is not a
- * manufacturer part number. A crossed-out price is sent as the regular price (with sale_price) only when the variant
+ * manufacturer part number. g:shipping gives each item's rate and delivery time per country, from the store's shipping
+ * zones (the same as the product page's structured data), so items aren't held back for "missing shipping information". A crossed-out price is sent as the regular price (with sale_price) only when the variant
  * really sold at it in the last 90 days.
  */
 class FeedController extends Controller
@@ -70,7 +71,8 @@ class FeedController extends Controller
             .'<title>'.$x($store->name).'</title><link>'.$x($store->storefrontUrl().$l10n->prefix().'/').'</link><description>'.$x($store->name).'</description>'."\n";
 
         $gender = \App\Storefront\GoogleAttributes::gender($store);
-        $this->each($current, $l10n, function (array $i) use (&$xml, $x, $platform, $gender) {
+        $schema = new \App\Storefront\ProductSchema($store);
+        $this->each($current, $l10n, function (array $i) use (&$xml, $x, $platform, $gender, $schema, $store) {
             $google = $platform === 'google';
             $availability = $platform === 'meta' ? ($i['in_stock'] ? 'in stock' : 'out of stock') : ($i['in_stock'] ? 'in_stock' : 'out_of_stock');
             $xml .= '<item>'
@@ -91,6 +93,12 @@ class FeedController extends Controller
                     .'<g:age_group>adult</g:age_group><g:gender>'.$gender.'</g:gender>' : '')
                 .($i['color'] ? '<g:color>'.$x($i['color']).'</g:color>' : '')
                 .($i['product_type'] ? '<g:product_type>'.$x($i['product_type']).'</g:product_type>' : '')
+                .($google ? implode('', array_map(fn ($o) => '<g:shipping><g:country>'.$o['country'].'</g:country><g:service>'.$x($o['service']).'</g:service>'
+                    .'<g:price>'.number_format($o['price'] / 100, 2, '.', '').' '.$x($store->currency).'</g:price>'
+                    .'<g:min_handling_time>'.$o['handling'][0].'</g:min_handling_time><g:max_handling_time>'.$o['handling'][1].'</g:max_handling_time>'
+                    .'<g:min_transit_time>'.$o['transit'][0].'</g:min_transit_time><g:max_transit_time>'.$o['transit'][1].'</g:max_transit_time></g:shipping>',
+                    $schema->shippingOptions($i['amount'], (int) $i['weight'])
+                )) : '')
                 .($i['weight'] ? '<g:shipping_weight>'.$x($i['weight'].' g').'</g:shipping_weight>' : '')
                 .'<g:custom_label_0>'.$x($i['labels'][0]).'</g:custom_label_0>'
                 .'<g:custom_label_1>'.$x($i['labels'][1]).'</g:custom_label_1>'
@@ -146,6 +154,7 @@ class FeedController extends Controller
                         'in_stock' => $v->inventory_quantity > 0,
                         'price' => $money($onSale ? $compare : $price),
                         'sale_price' => $onSale ? $money($price) : null,
+                        'amount' => $price,   // what the shopper pays (minor units): free-shipping thresholds depend on it
                         'brand' => $p->vendor ?: $store->name,
                         'product_type' => $p->product_type ?: null,
                         'category' => $category,

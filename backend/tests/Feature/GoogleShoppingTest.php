@@ -54,6 +54,10 @@ class GoogleShoppingTest extends TestCase
         $this->assertSame('194', (string) $g->google_product_category);
         $this->assertSame(['adult', 'female', 'Gold'], [(string) $g->age_group, (string) $g->gender, (string) $g->color]);
         $this->assertSame('Everyday pearls. Material: 925 silver', (string) $g->description);   // no "pearls.Material"
+        // Shipping per country, as on the page: Merchant Center holds items back for "missing shipping information" without it
+        $ship = $g->shipping[0]->children('http://base.google.com/ns/1.0');
+        $this->assertSame(['US', '9.90 USD', '0', '3', '7', '12'], [(string) $ship->country, (string) $ship->price,
+            (string) $ship->min_handling_time, (string) $ship->max_handling_time, (string) $ship->min_transit_time, (string) $ship->max_transit_time]);
 
         // The page's structured data: condition, shipping to the US (the $9.90 standard rate under $99) and 30-day returns
         $html = $this->get(self::HOST.'/products/'.$p['handle'])->assertOk()->getContent();
@@ -70,5 +74,7 @@ class GoogleShoppingTest extends TestCase
         $big = $this->product(['title' => 'Gold Necklace Set', 'price' => 120]);
         preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $this->get(self::HOST.'/products/'.$big['handle'])->getContent(), $m);
         $this->assertSame('0.00', json_decode(html_entity_decode($m[1]), true)['offers'][0]['shippingDetails'][0]['shippingRate']['value']);
+        $items = simplexml_load_string($this->get(self::HOST.'/feeds/google.xml')->getContent())->channel->item;
+        $this->assertSame('0.00 USD', (string) $items[1]->children('http://base.google.com/ns/1.0')->shipping->children('http://base.google.com/ns/1.0')->price);
     }
 }

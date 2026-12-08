@@ -52,7 +52,13 @@ class ProductSchema
             ->unique()->take(10)->values()->all() ?: ['US'];
     }
 
-    private function shipping(int $price, int $grams): ?array
+    /**
+     * The cheapest rate an item at this price and weight gets in each country the store sells to (the product page's
+     * structured data and the Merchant Center feed's g:shipping both read it). Countries not shipped to are left out.
+     *
+     * @return list<array{country: string, price: int, service: string, handling: array{int, int}, transit: array{int, int}}>
+     */
+    public function shippingOptions(int $price, int $grams = 0): array
     {
         $this->zones ??= ShippingZone::forRequest()->all();
         $out = [];
@@ -63,18 +69,30 @@ class ProductSchema
             if (! $rate) {
                 continue;   // not shipped there: say nothing rather than something wrong
             }
-            $transit = $rate->transit_min_days && $rate->transit_max_days ? [(int) $rate->transit_min_days, (int) $rate->transit_max_days] : self::TRANSIT;
             $out[] = [
-                '@type' => 'OfferShippingDetails',
-                'shippingRate' => ['@type' => 'MonetaryAmount', 'value' => Money::format((int) $rate->price), 'currency' => $this->store->currency],
-                'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => $country],
-                'deliveryTime' => [
-                    '@type' => 'ShippingDeliveryTime',
-                    'handlingTime' => ['@type' => 'QuantitativeValue', 'minValue' => self::HANDLING[0], 'maxValue' => self::HANDLING[1], 'unitCode' => 'DAY'],
-                    'transitTime' => ['@type' => 'QuantitativeValue', 'minValue' => $transit[0], 'maxValue' => $transit[1], 'unitCode' => 'DAY'],
-                ],
+                'country' => $country,
+                'price' => (int) $rate->price,
+                'service' => (string) ($rate->name ?: 'Standard'),
+                'handling' => self::HANDLING,
+                'transit' => $rate->transit_min_days && $rate->transit_max_days ? [(int) $rate->transit_min_days, (int) $rate->transit_max_days] : self::TRANSIT,
             ];
         }
+
+        return $out;
+    }
+
+    private function shipping(int $price, int $grams): ?array
+    {
+        $out = array_map(fn ($o) => [
+            '@type' => 'OfferShippingDetails',
+            'shippingRate' => ['@type' => 'MonetaryAmount', 'value' => Money::format($o['price']), 'currency' => $this->store->currency],
+            'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => $o['country']],
+            'deliveryTime' => [
+                '@type' => 'ShippingDeliveryTime',
+                'handlingTime' => ['@type' => 'QuantitativeValue', 'minValue' => $o['handling'][0], 'maxValue' => $o['handling'][1], 'unitCode' => 'DAY'],
+                'transitTime' => ['@type' => 'QuantitativeValue', 'minValue' => $o['transit'][0], 'maxValue' => $o['transit'][1], 'unitCode' => 'DAY'],
+            ],
+        ], $this->shippingOptions($price, $grams));
 
         return $out ?: null;
     }
