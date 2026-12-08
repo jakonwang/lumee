@@ -990,7 +990,7 @@ class Tools
         $c = LeadProfiles::countries()[$country];
         $search = LeadSearch::create([
             'name' => 'AI 店长 · '.$c['zh'].($cities ? ' · '.implode('、', array_slice($cities, 0, 3)) : '').' · '.Str::limit($keywords[0], 40),
-            'industry' => 'custom', 'keywords' => array_slice($keywords, 0, 6), 'country' => $country, 'cities' => $cities,
+            'industry' => LeadSettings::industry($this->store), 'keywords' => array_slice($keywords, 0, 6), 'country' => $country, 'cities' => $cities,
             'source' => $source, 'channels' => $source === 'web' ? ['web', 'instagram'] : null, 'status' => 'queued',
         ]);
         RunLeadSearch::dispatch($search->id, 60);

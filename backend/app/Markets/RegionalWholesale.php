@@ -108,7 +108,7 @@ class RegionalWholesale
         $cities = array_slice((array) ($profile['cities'] ?? []), 0, 3);
         $search = LeadSearch::create([
             'name' => $profile['zh'].' · 饰品批发客户'.($cities ? ' · '.implode('、', $cities) : ''),
-            'industry' => 'custom', 'keywords' => $keywords, 'country' => $country, 'cities' => $cities,
+            'industry' => 'jewelry', 'keywords' => $keywords, 'country' => $country, 'cities' => $cities,
             'source' => $source, 'channels' => $source === 'web' ? ['web', 'instagram'] : null, 'status' => 'queued', 'repeat_daily' => false,
         ]);
         RunLeadSearch::dispatch($search->id, 60);

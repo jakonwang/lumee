@@ -33,9 +33,55 @@ final class LeadProfiles
             || (bool) preg_match('/\b(by|authorized (retailer|dealer)( of| for)?|premium retailer)\s+(verizon|t-?mobile|at&t|cricket|boost|metro)\b/iu', $name);
     }
 
+    /**
+     * A place found for this profile that is plainly another trade (a phone repair shop on a jewelry search):
+     * dropped before it is saved. Matched on the name and the listing category.
+     */
+    public static function offTopic(string $profile, string $name, ?string $category = null): bool
+    {
+        $re = self::get($profile)['exclude'] ?? null;
+
+        return $re !== null && (bool) preg_match($re, $name.' '.str_replace('_', ' ', (string) $category));
+    }
+
+    /** Phone, computer and repair trades: never buyers of jewelry or fashion accessories. */
+    private const NOT_FASHION = '/(?<![\p{L}\p{N}])(cell ?phones?|cellular|mobile ?phones?|mobiles?|phones?|smartphones?|iphone|gsm|wireless|telecom\w*|celulares?|m[oó]viles?|handy|t[ée]l[ée]phon\w*|telefon\w*|cellulari|'
+        .'repairs?|reparaci[oó]n|reparo|conserto|reparatur|r[ée]paration|riparazion\w*|reparatie|naprawa|tamir|ремонт|servis|electronics?|electr[oó]nica|computers?|laptops?|'
+        .'mobile phone|electronics repair|telecommunication|computer|car repair|auto ?parts|hardware)(?![\p{L}\p{N}])/iu';
+
     public static function all(): array
     {
         return [
+            'jewelry' => [
+                'label' => '饰品 / 时尚首饰',
+                'pitch' => '时尚饰品：项链、耳环、手链、戒指、珍珠与金色基础款',
+                'buyers' => ['饰品 / 首饰批发商', '精品服饰店与饰品店', '礼品店与概念店', '电商卖家（Shopify、Instagram 等）'],
+                'keywords' => [
+                    'en' => ['jewelry boutique', 'fashion jewelry store', 'accessories boutique', 'gift shop', 'jewelry wholesale', 'fashion jewelry distributor'],
+                    'es' => ['joyería boutique', 'tienda de bisutería', 'boutique de accesorios de moda', 'tienda de regalos', 'bisutería mayoreo'],
+                    'pt' => ['loja de bijuterias', 'loja de semijoias', 'boutique de acessórios', 'loja de presentes', 'semijoias atacado'],
+                    'de' => ['Schmuck Boutique', 'Modeschmuck Laden', 'Accessoires Boutique', 'Geschenkeladen', 'Modeschmuck Großhandel'],
+                    'fr' => ['bijouterie fantaisie', 'boutique bijoux', 'boutique accessoires de mode', 'boutique cadeaux', 'bijoux grossiste'],
+                    'it' => ['bigiotteria', 'gioielleria moda', 'boutique accessori moda', 'negozio regali', 'bigiotteria ingrosso'],
+                    'nl' => ['sieraden boutique', 'sieradenwinkel', 'cadeauwinkel', 'sieraden groothandel'],
+                    'pl' => ['biżuteria sklep', 'butik z biżuterią', 'sklep z prezentami', 'biżuteria hurtownia'],
+                    'tr' => ['takı butik', 'bijuteri mağazası', 'hediyelik eşya', 'takı toptan'],
+                    'ru' => ['бижутерия магазин', 'ювелирный бутик', 'магазин подарков', 'бижутерия оптом'],
+                    'id' => ['toko aksesoris wanita', 'toko perhiasan', 'toko kado', 'grosir aksesoris'],
+                    'vi' => ['cửa hàng phụ kiện thời trang', 'cửa hàng trang sức', 'shop quà tặng', 'phụ kiện bán sỉ'],
+                    'ar' => ['محل اكسسوارات نسائية', 'متجر مجوهرات', 'محل هدايا', 'اكسسوارات جملة'],
+                ],
+                'relevance' => ['jewelry', 'jewellery', 'jewelers', 'jeweler', 'jeweller', 'fashion jewelry', 'costume jewelry', 'accessories', 'fashion accessories', 'boutique', 'necklace', 'necklaces',
+                    'earrings', 'earring', 'bracelet', 'bracelets', 'rings', 'pendant', 'pearl', 'pearls', 'charm', 'charms', 'anklet', 'hair accessories', 'gift shop', 'gifts', 'concept store',
+                    'joyería', 'joyeria', 'bisutería', 'bisuteria', 'aretes', 'collares', 'pulseras', 'accesorios', 'bijuteria', 'bijuterias', 'semijoias', 'joias', 'brincos', 'colares',
+                    'schmuck', 'modeschmuck', 'ohrringe', 'halsketten', 'bijoux', 'bijouterie', 'boucles d\'oreilles', 'colliers', 'gioielli', 'bigiotteria', 'orecchini', 'collane',
+                    'sieraden', 'biżuteria', 'takı', 'bijuteri', 'бижутерия', 'украшения', 'perhiasan', 'aksesoris', 'trang sức', 'phụ kiện', 'مجوهرات', 'اكسسوارات', 'jewelry store', 'clothing'],
+                'category' => '/jewel|accessor|boutique|clothes|fashion|gift|bag|cosmetic|beauty/i',
+                'exclude' => self::NOT_FASHION,
+                'segment_points' => ['repair' => 0],
+                'osm' => ['shop' => ['jewelry', 'fashion_accessories', 'boutique', 'clothes', 'gift', 'bag', 'wholesale']],
+                'osm_name' => 'jewel|joy|bijou|schmuck|gioiell|bigiott|sieraden|accessor|accesorio|boutique|pearl|perla|gift|regalo|presente',
+            ],
             'phone_film' => [
                 'label' => '手机膜 / 钢化膜',
                 'pitch' => '钢化膜、水凝膜、防窥膜、镜头膜等手机屏幕保护产品',
@@ -59,6 +105,7 @@ final class LeadProfiles
                     'cell phone', 'cellphone', 'mobile phone', 'smartphone', 'iphone', 'samsung', 'phone case', 'gsm', 'protector de pantalla', 'mica', 'vidrio templado', 'cristal templado',
                     'celulares', 'celular', 'película', 'pelicula', 'displayschutz', 'panzerglas', 'handy', 'protection écran', 'verre trempé', 'téléphone', 'vetro temperato',
                     'cellulari', 'screenprotector', 'telefoon', 'szkło hartowane', 'ekran koruyucu', 'telefon', 'защитное стекло', 'телефон', 'tempered glass', 'hp', 'điện thoại', 'جوال', 'موبايل'],
+                'category' => '/mobile phone|mobile_phone|cell phone|electronics repair|telecommunication|phone/i',
                 'osm' => ['shop' => ['mobile_phone', 'mobile_phone_accessories', 'electronics', 'telecommunication', 'computer', 'wholesale'], 'craft' => ['electronics_repair']],
                 'osm_name' => 'phone|mobile|cell|celular|movil|móvil|handy|gsm|smart|telefon|téléphone|cellulari|tech|accessor|repair|fix',
             ],
@@ -76,6 +123,7 @@ final class LeadProfiles
                 ],
                 'relevance' => ['phone case', 'phone cases', 'cover', 'charger', 'cable', 'power bank', 'phone accessories', 'mobile accessories', 'cell phone', 'smartphone', 'iphone',
                     'funda', 'fundas', 'capinha', 'capas', 'handyhülle', 'coque', 'celulares', 'celular', 'handy', 'cellulari', 'téléphone'],
+                'category' => '/mobile phone|mobile_phone|cell phone|electronics repair|telecommunication|phone/i',
                 'osm' => ['shop' => ['mobile_phone', 'mobile_phone_accessories', 'electronics', 'gift', 'wholesale'], 'craft' => ['electronics_repair']],
                 'osm_name' => 'phone|mobile|cell|celular|handy|gsm|case|funda|accessor|gadget',
             ],

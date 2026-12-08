@@ -132,6 +132,30 @@ class SourcingTest extends TestCase
         $this->assertFalse($d['tasks'][0]['by_ai']);
     }
 
+    public function test_products_unrelated_to_the_search_are_dropped_before_collecting(): void
+    {
+        config(['services.anthropic.key' => null]);   // no AI: the keyword's words must be in the title
+        $this->as()->postJson('/api/admin/collect/sourcing', ['site' => 'temu', 'keyword' => 'gold huggie hoop earrings', 'max_items' => 5])->assertCreated();
+        $key = $this->key();
+        $t = $this->postJson('/api/collector/tasks/next', [], ['X-Collector-Key' => $key])->json('task');
+
+        $r = $this->postJson('/api/collector/tasks/'.$t['id'].'/screen', ['items' => [
+            ['url' => 'https://www.temu.com/a-g-1.html', 'title' => '18K Gold Plated Huggie Hoop Earrings for Women'],
+            ['url' => 'https://www.temu.com/b-g-2.html', 'title' => 'Small Gold Hoops Earring Set, 3 Pairs'],
+            ['url' => 'https://www.temu.com/c-g-3.html', 'title' => 'Shockproof iPhone 15 Case with Card Holder'],
+            ['url' => 'https://www.temu.com/d-g-4.html', 'title' => 'Wireless Car Phone Charger Mount'],
+        ]], ['X-Collector-Key' => $key])->assertOk();
+        $this->assertSame(['https://www.temu.com/a-g-1.html', 'https://www.temu.com/b-g-2.html'], $r['keep']);
+        $this->assertSame(2, $r['dropped']);
+        $this->postJson('/api/collector/tasks/'.$t['id'].'/screen', ['items' => []], ['X-Collector-Key' => $key.'x'])->assertUnauthorized();
+
+        // Chinese keywords match Chinese titles by their two-character pieces
+        $this->assertTrue(\App\Collect\Sourcing::matches('316L钛钢 耳环', '韩版316L钛钢珍珠耳环 不掉色'));
+        $this->assertFalse(\App\Collect\Sourcing::matches('316L钛钢 耳环', '手机壳 硅胶防摔'));
+        // Untitled results (nothing to judge by) are all kept
+        $this->assertSame(['u1'], app(\App\Collect\Sourcing::class)->screen($this->store(), SourcingTask::findOrFail($t['id']), [['url' => 'u1', 'title' => '']])['keep']);
+    }
+
     public function test_missing_supplier_facts_are_a_note_not_a_risk(): void
     {
         $store = $this->store();

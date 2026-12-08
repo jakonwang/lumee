@@ -47,7 +47,7 @@ class LeadController extends Controller
         }
 
         return response()->json(['profiles' => $profiles, 'countries' => $countries, 'keywords' => $keywords, 'settings' => LeadSettings::public($store),
-            'segments' => LeadScorer::SEGMENT_LABELS]);
+            'segments' => LeadScorer::SEGMENT_LABELS, 'default_industry' => LeadSettings::industry($store)]);
     }
 
     public function settings(Request $request, CurrentStore $current): JsonResponse
@@ -390,7 +390,7 @@ class LeadController extends Controller
     public function recheck(int $id, CurrentStore $current, LeadPipeline $pipeline): JsonResponse
     {
         $lead = Lead::with('search')->findOrFail($id);
-        $terms = $lead->search?->industry === 'custom' ? ($lead->search->keywords ?? []) : [];
+        $terms = $lead->search?->keywords ?? [];
         $pipeline->enrich($lead);
         $pipeline->score($lead, $terms);
 
@@ -404,7 +404,7 @@ class LeadController extends Controller
             if ($lead->website && ! $lead->site_text && $lead->enrich_status !== 'done') {
                 $pipeline->enrich($lead);
             }
-            $pipeline->analyze($current->getOrFail(), $lead, $lead->search?->industry === 'custom' ? ($lead->search->keywords ?? []) : []);
+            $pipeline->analyze($current->getOrFail(), $lead, $lead->search?->keywords ?? []);
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

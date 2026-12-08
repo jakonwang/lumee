@@ -322,14 +322,35 @@ async function autopilot() {
       await chrome.storage.local.set({ autopilotLast: 0 });
       return;
     }
+    // Products already on the page before the search ran (1688 跨境找货's landing picks): never results
+    let landing = new Set();
     if (task.search) {
       // The search page can't take the keyword in its address: type it in
       await inject(tab.id, 'MAIN');
+      landing = new Set(((await run(tab.id, () => window.__lumeeLinks(), [], 'MAIN')) || []).map((l) => l.url));
       if (!(await run(tab.id, (k) => window.__lumeeSearch(k), [task.keyword], 'MAIN'))) throw new Error('搜索页上找不到搜索框');
-      await sleep(4000 + Math.random() * 2000);
+      // Wait for the results to replace the landing picks (up to ~25 s), not a fixed few seconds
+      for (let i = 0; i < 10; i++) {
+        await sleep(2500);
+        const now = (await run(tab.id, () => window.__lumeeLinks(), [], 'MAIN')) || [];
+        if (now.some((l) => !landing.has(l.url))) break;
+      }
+      await sleep(1500 + Math.random() * 1500);
     }
     const pages = Math.min(5, Math.max(1, Math.ceil(task.max_items / 20) + 1));
-    const links = await scan(tab.id, pages, true, task.search ? 'MAIN' : 'ISOLATED');
+    let links = (await scan(tab.id, pages, true, task.search ? 'MAIN' : 'ISOLATED')).filter((l) => !landing.has(l.url));
+    // Only what the search was for: ads, "recommended" strips and other product types are dropped by the store
+    // (Claude reads the titles when the store has AI, else the keyword's words must appear). Old servers: keep all.
+    const total = links.length;
+    let dropped = 0;
+    if (links.length) {
+      const sc = await api('/api/collector/tasks/' + task.id + '/screen', { items: links.slice(0, 300).map((l) => ({ url: l.url, title: l.title || '' })) }).catch(() => null);
+      if (sc && Array.isArray(sc.keep)) {
+        const keep = new Set(sc.keep);
+        links = links.filter((l) => keep.has(l.url));
+        dropped = total - links.length;
+      }
+    }
     // Best sellers first when the site tells us (1688 跨境找货: sales and repurchase rate)
     links.sort((a, b) => (b.sold || 0) - (a.sold || 0) || (b.repurchase || 0) - (a.repurchase || 0));
     // Skip what the store already has
@@ -340,7 +361,8 @@ async function autopilot() {
       chunk.forEach((l) => { if (!st.collected?.[l.url] && fresh.length < task.max_items) fresh.push(l); });
     }
     if (!fresh.length) {
-      await reportTask(task.id, { status: links.length ? 'done' : 'failed', found: links.length, error: links.length ? '' : '搜索结果页上没有找到商品（可能要先登录这个网站）' });
+      const why = links.length ? '' : dropped ? `搜索结果里的 ${dropped} 个商品都和搜索词不相关，没有采集（换个更具体的搜索词试试）` : '搜索结果页上没有找到商品（可能要先登录这个网站）';
+      await reportTask(task.id, { status: links.length ? 'done' : 'failed', found: links.length, error: why });
       return;
     }
     await chrome.storage.local.set({ autopilotTask: { id: task.id, site: task.site, keyword: task.keyword, found: links.length } });

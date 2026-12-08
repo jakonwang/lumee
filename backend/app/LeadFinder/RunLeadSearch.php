@@ -42,14 +42,14 @@ class RunLeadSearch implements ShouldQueue
         }
         $current->set($search->store);
         $store = $search->store;
-        $terms = $search->industry === 'custom' ? $search->keywords : [];
+        $terms = $search->keywords ?? [];   // the words searched for also count as "related" when scoring
 
         try {
             // 1. Find
             if ($this->leadIds === null && $search->source !== 'manual') {
                 $search->update(['stage' => 'searching']);
                 $places = array_values(array_filter($pipeline->find($store, $search, $this->limit, fn (int $n) => $search->update(['found' => $n])),
-                    fn ($p) => ! LeadProfiles::isChain($p['name'])));
+                    fn ($p) => ! LeadProfiles::isChain($p['name']) && ! LeadProfiles::offTopic($search->industry, $p['name'], $p['category'] ?? null)));
                 $new = 0;
                 foreach ($places as $place) {
                     [, $isNew] = $pipeline->upsert($place, $search);

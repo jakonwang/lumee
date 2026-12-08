@@ -38,11 +38,12 @@ class LeadAi
         $product = trim(($sender['products'] ?: $profile['pitch']) ?: ($lead->search ? implode(', ', $lead->search->keywords) : ''));
 
         $prompt = self::identity($store, $sender)." looking for B2B buyers. Our products: {$product}.\n"
-            ."Judge whether the business below is a likely buyer (wholesaler/distributor/importer, repair shop, retailer, e-commerce seller or brand that would purchase our products).\n\n"
+            .'Judge whether the business below is a likely buyer of OUR products (wholesaler/distributor/importer, retailer, boutique, e-commerce seller or brand that would resell them; '
+            .'the buyer types we want: '.implode(', ', $profile['buyers']).'). A business in another trade (e.g. a phone or electronics repair shop when we sell jewelry) is unrelated, however established it is.'."\n\n"
             .$this->describe($lead)
             ."\n\nReturn JSON. fit: 0-100 (90+ = clearly sells/uses exactly our product category and buys in volume; 60-89 = sells closely related products; 30-59 = possible but unclear; <30 = unrelated). "
             .'segment: one of wholesale, repair, ecommerce, retail, brand, other. summary: one sentence in Simplified Chinese describing what this business does. '
-            .'reasons: 2-4 short reasons in Simplified Chinese (evidence from their listing/site, e.g. 官网有批发页面, 主营手机配件). Base everything only on the information given.';
+            .'reasons: 2-4 short reasons in Simplified Chinese (evidence from their listing/site, e.g. 官网有批发页面, 主营和我们相同的品类). Base everything only on the information given.';
 
         $data = $this->json($store, $prompt, [
             'type' => 'object',
@@ -140,10 +141,16 @@ class LeadAi
     {
         $s = LeadSettings::sender($store);
         $profile = LeadProfiles::get($lead->search?->industry ?? 'custom');
-        $products = $s['products'] ?: ($profile['pitch'] ? 'phone screen protectors (tempered glass, hydrogel, privacy film)' : 'our products');
+        $products = $s['products'] ?: match ($lead->search?->industry) {
+            'phone_film' => 'phone screen protectors (tempered glass, hydrogel, privacy film)',
+            'phone_case' => 'phone cases and mobile accessories',
+            'jewelry' => 'fashion jewelry (necklaces, earrings, bracelets and pearl pieces)',
+            default => 'our products',
+        };
         $segmentLine = match ($lead->segment) {
             'wholesale' => 'As a distributor, you can count on factory-direct pricing, stable stock and OEM / private-label packaging.',
-            'repair' => 'Repair shops like yours usually need reliable, easy-to-install protectors for the most popular models — we keep them in stock.',
+            'repair' => str_contains($products, 'protector') ? 'Repair shops like yours usually need reliable, easy-to-install protectors for the most popular models — we keep them in stock.'
+                : 'We supply shops like yours with factory-direct pricing, retail-ready packaging and fast delivery.',
             'ecommerce' => 'For online sellers we offer retail-ready packaging, product photos and fast restocking.',
             default => 'We supply retailers with factory-direct pricing, retail-ready packaging and fast delivery.',
         };

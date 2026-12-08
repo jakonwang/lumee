@@ -32,7 +32,7 @@ const countryName = (c: string | null) => meta.value?.countries.find((x) => x.co
 const aiText = ref('')
 const planning = ref(false)
 const planNote = ref('')
-const aiExamples = [t('帮我找墨西哥城和瓜达拉哈拉做手机配件批发的公司'), t('德国的手机维修连锁店'), t('迪拜做电子产品进口的贸易商')]
+const aiExamples = [t('帮我找墨西哥城和瓜达拉哈拉的饰品批发商'), t('洛杉矶和迈阿密的精品服饰店和饰品店'), t('迪拜做时尚饰品进口的贸易商')]
 async function aiPlan() {
   if (!settings.value?.ai_ready) { showSettings.value = true; return }
   if (aiText.value.trim().length < 4) return message.warning(t('请描述一下你要找的客户'))
@@ -51,7 +51,7 @@ async function aiPlan() {
 let skipReset = false
 
 // ---------- New search ----------
-const form = reactive({ industry: 'phone_film', country: 'US', cities: [] as string[], keywords: [] as string[], source: 'osm' as 'google' | 'osm', limit: 60, channels: ['maps'] as Channel[] })
+const form = reactive({ industry: 'jewelry', country: 'US', cities: [] as string[], keywords: [] as string[], source: 'osm' as 'google' | 'osm', limit: 60, channels: ['maps'] as Channel[] })
 const allChannels = Object.keys(CHANNEL_LABELS) as Channel[]
 const webChannels = computed(() => form.channels.filter((c): c is WebChannel => c !== 'maps'))
 function toggleChannel(c: Channel) {
@@ -304,6 +304,7 @@ onMounted(async () => {
   await Promise.all([
     metaReq.then(({ data }) => {
       meta.value = data
+      if (data.default_industry) { skipReset = false; form.industry = data.default_industry }
       if (data.settings.google_ready) form.source = 'google'
       resetKeywords()
     }),

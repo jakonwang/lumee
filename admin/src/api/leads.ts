@@ -47,6 +47,8 @@ export interface LeadMeta {
   keywords: Record<string, Record<string, string[]>>
   settings: LeadSettings
   segments: Record<Segment, string>
+  /** The profile this store searches with by default (guessed from what it sells) */
+  default_industry?: string
 }
 
 export type Segment = 'wholesale' | 'repair' | 'ecommerce' | 'retail' | 'brand' | 'other'

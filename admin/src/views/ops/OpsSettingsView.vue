@@ -23,7 +23,7 @@ const saving = ref<string | null>(null)
 const draft = reactive<Record<string, string | boolean | null>>({})
 
 const titles: Record<string, string> = {
-  stripe: t('Stripe（信用卡 / 借记卡）'), paypal: 'PayPal', airwallex: t('Airwallex 空中云汇'), razorpay: t('Razorpay（印度）'), momo: t('MoMo（越南）'), zalopay: t('ZaloPay（越南）'), services: t('其他服务'),
+  stripe: t('Stripe（信用卡 / 借记卡）'), paypal: 'PayPal', airwallex: t('Airwallex 空中云汇'), razorpay: t('Razorpay（印度）'), momo: t('MoMo（越南）'), zalopay: t('ZaloPay（越南）'), mail: t('邮件发送（SMTP）'), services: t('其他服务'),
 }
 const notes: Record<string, string> = {
   stripe: t('在 Stripe 后台 → 开发者 → API 密钥 获取 Secret key；在 Webhooks 中添加下面的地址，再把签名密钥填进来。'),
@@ -32,6 +32,7 @@ const notes: Record<string, string> = {
   razorpay: t('在 Razorpay 后台 → Account & Settings → API Keys 获取。仅适用于以印度卢比（INR）结算的店铺。'),
   momo: t('在 MoMo 商户后台 business.momo.vn → 集成信息 获取 Partner code、Access key、Secret key。付款结果会回调到各店铺自己的 /webhooks/momo，无需另外配置。仅适用于越南盾（VND）订单。'),
   zalopay: t('在 ZaloPay 商户后台 merchant.zalopay.vn 获取 App ID、Key1、Key2。付款结果会回调到各店铺自己的 /webhooks/zalopay，无需另外配置。仅适用于越南盾（VND）订单。'),
+  mail: t('所有店铺的订单确认、发货通知、账户和提醒邮件都从这里发出。Mailer 选 smtp，填写发信服务（Resend、Amazon SES、Gmail、腾讯企业邮等）的 SMTP 地址、端口、用户名和密码。发件地址的域名要在发信服务里验证过，否则邮件容易进垃圾箱。保存后点「发送测试邮件」确认能收到。'),
   services: t('物流追踪、AI、选品雷达、获客雷达、Google 登录使用的平台级密钥。店铺自己填写的密钥优先。'),
 }
 
@@ -72,6 +73,20 @@ async function send(g: Group, values: Record<string, string | boolean | null>) {
   }
 }
 
+const testTo = ref('')
+const testingMail = ref(false)
+async function testMail() {
+  if (!testTo.value.trim()) return message.warning(t('请填写收件邮箱'))
+  testingMail.value = true
+  try {
+    message.success((await ops.post('/settings/test-mail', { to: testTo.value.trim() })).data.message)
+  } catch (e) {
+    message.error(errorMessage(e))
+  } finally {
+    testingMail.value = false
+  }
+}
+
 function save(g: Group) {
   const values = changes(g)
   if (!Object.keys(values).length) return message.info(t('没有修改'))
@@ -107,7 +122,7 @@ onMounted(load)
         <div class="head">
           <div class="title">{{ titles[g.key] ?? g.label }}</div>
           <NTag v-if="g.ready !== null" size="small" :bordered="false" :type="g.ready ? 'success' : 'default'">
-            {{ g.ready ? t('已就绪，店铺可开启') : t('未配置') }}
+            {{ g.ready ? (g.key === 'mail' ? t('已开通') : t('已就绪，店铺可开启')) : t('未配置') }}
           </NTag>
         </div>
         <p class="muted">{{ notes[g.key] }}</p>
@@ -141,6 +156,10 @@ onMounted(load)
         </NAlert>
 
         <div class="foot">
+          <template v-if="g.key === 'mail'">
+            <NInput v-model:value="testTo" size="small" class="test-to" :placeholder="t('测试收件邮箱')" />
+            <NButton size="small" :loading="testingMail" :disabled="!g.ready" @click="testMail">{{ t('发送测试邮件') }}</NButton>
+          </template>
           <NButton type="primary" size="small" :loading="saving === g.key" @click="save(g)">{{ t('保存') }}</NButton>
         </div>
       </NCard>
@@ -163,5 +182,6 @@ onMounted(load)
 .src.db { color: var(--primary, #16A34A); }
 .env { font-size: 11px; color: var(--ink-muted); margin-top: 4px; font-family: ui-monospace, monospace; }
 .tip { margin-top: 14px; font-size: 12px; }
-.foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+.foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+.test-to { max-width: 240px; }
 </style>

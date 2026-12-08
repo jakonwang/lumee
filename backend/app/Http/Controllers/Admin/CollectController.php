@@ -480,6 +480,20 @@ class CollectController extends Controller
         return response()->json(['task' => $sourcing->payload($sourcing->report($t, $data)) + ['status' => $t->status]]);
     }
 
+    /** Autopilot: of the products found on the search page, the ones that are really what was searched for */
+    public function screenTask(Request $request, CurrentStore $current, Sourcing $sourcing, int $task): JsonResponse
+    {
+        $store = $this->collectorStore($request) ?? abort(response()->json(['message' => __('采集密钥无效，请在后台「商品 › 采集」重新生成')], 401));
+        $current->set($store);
+        $data = $request->validate([
+            'items' => ['required', 'array', 'max:300'],
+            'items.*.url' => ['required', 'string', 'max:2000'],
+            'items.*.title' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return response()->json($sourcing->screen($store, SourcingTask::findOrFail($task), $data['items']));
+    }
+
     /** Products › Collect › 自动选品: the searches, and whether the extension's autopilot is online */
     public function sourcing(CurrentStore $current): JsonResponse
     {

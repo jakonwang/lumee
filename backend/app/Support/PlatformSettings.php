@@ -55,6 +55,16 @@ class PlatformSettings
             'services.zalopay.key2' => ['label' => 'Key2', 'type' => 'secret', 'env' => 'ZALOPAY_KEY2'],
             'services.zalopay.env' => ['label' => 'Environment', 'type' => 'select', 'env' => 'ZALOPAY_ENV', 'options' => ['sandbox', 'live']],
         ]],
+        // Order, account and alert emails for every store. MAIL_MAILER=log on the server = nothing is really sent
+        'mail' => ['label' => 'Email sending', 'webhook' => null, 'fields' => [
+            'mail.default' => ['label' => 'Mailer', 'type' => 'select', 'env' => 'MAIL_MAILER', 'options' => ['smtp', 'log']],
+            'mail.mailers.smtp.host' => ['label' => 'SMTP host', 'type' => 'text', 'env' => 'MAIL_HOST', 'hint' => 'smtp.gmail.com / smtp.resend.com / email-smtp.us-east-1.amazonaws.com'],
+            'mail.mailers.smtp.port' => ['label' => 'SMTP port', 'type' => 'text', 'env' => 'MAIL_PORT', 'hint' => '587 (STARTTLS) / 465 (SSL)', 'cast' => 'int'],
+            'mail.mailers.smtp.username' => ['label' => 'SMTP username', 'type' => 'text', 'env' => 'MAIL_USERNAME'],
+            'mail.mailers.smtp.password' => ['label' => 'SMTP password / API key', 'type' => 'secret', 'env' => 'MAIL_PASSWORD'],
+            'mail.from.address' => ['label' => 'From address', 'type' => 'text', 'env' => 'MAIL_FROM_ADDRESS', 'hint' => 'no-reply@lumee.shop (a domain the SMTP service has verified)'],
+            'mail.from.name' => ['label' => 'From name', 'type' => 'text', 'env' => 'MAIL_FROM_NAME'],
+        ]],
         'services' => ['label' => 'Other services', 'webhook' => null, 'fields' => [
             'services.seventeen_track.key' => ['label' => '17TRACK API key', 'type' => 'secret', 'env' => 'SEVENTEEN_TRACK_KEY'],
             'services.anthropic.key' => ['label' => 'Anthropic API key', 'type' => 'secret', 'env' => 'ANTHROPIC_API_KEY'],
@@ -94,7 +104,12 @@ class PlatformSettings
             }
         }
         if ($values) {
+            // Mailers are built once and kept: rebuild them when the mail settings change (long-running queue workers)
+            $mail = collect($values)->contains(fn ($v, $k) => str_starts_with($k, 'mail.') && config($k) !== $v);
             config($values);
+            if ($mail && app()->resolved('mail.manager')) {
+                app('mail.manager')->forgetMailers();
+            }
         }
     }
 
@@ -152,6 +167,10 @@ class PlatformSettings
 
     private static function cast(array $field, string $value): mixed
     {
-        return $field['type'] === 'bool' ? $value === '1' : $value;
+        return match (true) {
+            $field['type'] === 'bool' => $value === '1',
+            ($field['cast'] ?? null) === 'int' => (int) $value,
+            default => $value,
+        };
     }
 }

@@ -33,7 +33,7 @@ class LeadScorer
             $rel += 22;
             $reasons[] = '名称/类别命中：'.implode('、', array_slice($nameHits, 0, 3));
         }
-        if (preg_match('/mobile phone|mobile_phone|cell phone|electronics repair|telecommunication|phone/i', (string) $lead->category)) {
+        if (isset($profile['category']) && preg_match($profile['category'], (string) $lead->category)) {
             $rel += 8;
         }
         if ($textHits) {
@@ -47,7 +47,7 @@ class LeadScorer
 
         // ── Segment ──
         $segment = $lead->ai_scored ? $lead->segment : $this->segment($name, $text, $lead->signals ?? []);
-        $seg = self::SEGMENT_POINTS[$segment] ?? 0;
+        $seg = ($profile['segment_points'] ?? [])[$segment] ?? self::SEGMENT_POINTS[$segment] ?? 0;
         if ($segment !== 'other') {
             $reasons[] = '客户类型：'.self::SEGMENT_LABELS[$segment];
         }

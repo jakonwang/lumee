@@ -1,4 +1,5 @@
 {
+  "Google 验证码格式不正确：请粘贴 Search Console「HTML 标记」里 content 引号中的那串字符，或整段 meta 标记": "The Google verification code is not valid: paste the characters inside content=\"…\" of Search Console's HTML tag, or the whole meta tag",
   "该店铺有正在扣费的 Stripe 订阅，请先让商家取消": "This store has an active Stripe subscription — ask the merchant to cancel it first",
   "年付": "Yearly",
   "月付": "Monthly",
@@ -1228,6 +1229,7 @@
   "请输入消息": "Type a message",
   "还没有可用的在线收款方式，买家无法付款：请接入 Stripe、PayPal 或 Airwallex": "No online payment method yet, so buyers cannot pay: connect Stripe, PayPal or Airwallex",
   "邮件没有真正发出（MAIL_MAILER=log）：买家收不到订单确认和发货邮件": "Emails are not really sent (MAIL_MAILER=log): buyers get no order or shipping emails",
+  "邮件没有真正发出（MAIL_MAILER=log）：买家收不到订单确认和发货邮件。平台管理员在运营后台 › 平台设置 › 邮件发送 填写 SMTP 即可开通，不用改服务器": "Emails are not really sent (MAIL_MAILER=log): buyers get no order or shipping emails. A platform admin can turn sending on in Ops › Platform settings › Email sending by entering SMTP details; no server change needed",
   "还没有在售商品": "No products on sale yet",
   "在售商品只有 :n 件，建议至少 :min 件，方便测款和投广告": "Only :n products on sale; at least :min make testing and ads easier",
   ":n 件在售商品库存为 0，前台显示售罄：一件代发的商品请补上库存": ":n products on sale have no stock and show as sold out: add stock to dropshipped products",

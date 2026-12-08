@@ -22,19 +22,21 @@ class TrackingController extends Controller
         foreach (['ga4', 'tiktok'] as $k) {
             $request->merge([$k => Tracking::clean($request->input($k), true)]);
         }
-        $request->merge(['meta' => Tracking::clean($request->input('meta'))]);
+        $request->merge(['meta' => Tracking::clean($request->input('meta')), 'google_verification' => Tracking::verificationToken($request->input('google_verification'))]);
         $request->validate([
             'ga4' => ['nullable', 'regex:'.Tracking::PATTERNS['ga4']],
             'meta' => ['nullable', 'regex:'.Tracking::PATTERNS['meta']],
             'tiktok' => ['nullable', 'regex:'.Tracking::PATTERNS['tiktok']],
             'consent' => ['required', 'boolean'],
+            'google_verification' => ['nullable', 'regex:'.Tracking::PATTERNS['google_verification']],
         ], [
+            'google_verification.regex' => __('Google 验证码格式不正确：请粘贴 Search Console「HTML 标记」里 content 引号中的那串字符，或整段 meta 标记'),
             'ga4.regex' => __('GA4 衡量 ID 格式不正确，应以 G- 开头，例如 G-AB12CD34EF'),
             'meta.regex' => __('Meta Pixel ID 应为一串数字'),
             'tiktok.regex' => __('TikTok Pixel ID 格式不正确，应为字母和数字组成的代码'),
         ]);
 
-        Tracking::save($current->getOrFail(), $request->only('ga4', 'meta', 'tiktok', 'consent'));
+        Tracking::save($current->getOrFail(), $request->only('ga4', 'meta', 'tiktok', 'consent', 'google_verification'));
 
         return response()->json($this->payload($current));
     }
@@ -88,6 +90,8 @@ class TrackingController extends Controller
 
         return [
             'settings' => Tracking::for($store)->all(),
+            // For Google Search Console: the sitemap lists every language and country site of the store
+            'sitemap' => $base.'/sitemap.xml',
             'server_events' => (function () use ($store) {
                 $s = \App\Marketing\ServerEvents::settings($store);
 

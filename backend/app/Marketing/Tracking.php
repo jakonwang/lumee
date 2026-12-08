@@ -10,18 +10,20 @@ use App\Models\Store;
  *   meta       Meta (Facebook) Pixel id            digits
  *   tiktok     TikTok Pixel id                     letters/digits
  *   consent    true = show a cookie banner and load nothing until the shopper accepts (EU/UK)
+ *   google_verification  Google site verification token (Search Console + Merchant Center), printed as a meta tag
  *
  * Ids are validated strictly (they are printed into <script>), and the storefront fires the
  * standard e-commerce events: page view, view item, add to cart, begin checkout, purchase.
  */
 final class Tracking
 {
-    public const DEFAULTS = ['ga4' => null, 'meta' => null, 'tiktok' => null, 'consent' => false];
+    public const DEFAULTS = ['ga4' => null, 'meta' => null, 'tiktok' => null, 'consent' => false, 'google_verification' => null];
 
     public const PATTERNS = [
         'ga4' => '/^G-[A-Z0-9]{4,20}$/',
         'meta' => '/^\d{6,20}$/',
         'tiktok' => '/^[A-Z0-9]{10,30}$/',
+        'google_verification' => '/^[A-Za-z0-9_-]{10,100}$/',
     ];
 
     public function __construct(private array $settings) {}
@@ -46,9 +48,21 @@ final class Tracking
             'meta' => self::clean($data['meta'] ?? null),
             'tiktok' => self::clean($data['tiktok'] ?? null, true),
             'consent' => (bool) ($data['consent'] ?? false),
+            'google_verification' => self::verificationToken($data['google_verification'] ?? null),
         ];
         $store->settings = $settings;
         $store->save();
+    }
+
+    /** The token alone, also when the whole tag was pasted: <meta name="google-site-verification" content="abc…" /> */
+    public static function verificationToken(?string $v): ?string
+    {
+        $v = trim((string) $v);
+        if (preg_match('/content\s*=\s*["\x27]([^"\x27]+)["\x27]/i', $v, $m)) {
+            $v = trim($m[1]);
+        }
+
+        return $v === '' ? null : $v;
     }
 
     public static function clean(?string $v, bool $upper = false): ?string

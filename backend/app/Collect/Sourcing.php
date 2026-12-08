@@ -112,6 +112,96 @@ class Sourcing
         return $task;
     }
 
+    /**
+     * Which of the products the extension found on a search page are really what the search was for. Search pages
+     * mix in ads, "recommended for you" strips and, on 1688's finder, the landing page's own picks; sorted by sales
+     * those float to the top and fill the review pool with unrelated products. Claude reads the titles when the store
+     * has AI (any language: a Chinese keyword against English titles); otherwise the keyword's words must appear.
+     *
+     * @param  list<array{url: string, title?: ?string}>  $items
+     * @return array{keep: list<string>, dropped: int, by: string}
+     */
+    public function screen(Store $store, SourcingTask $task, array $items): array
+    {
+        $items = array_values(array_filter($items, fn ($i) => is_string($i['url'] ?? null) && $i['url'] !== ''));
+        if (! $items) {
+            return ['keep' => [], 'dropped' => 0, 'by' => 'none'];
+        }
+        $titled = array_filter($items, fn ($i) => trim((string) ($i['title'] ?? '')) !== '');
+        if (! $titled) {
+            return ['keep' => array_column($items, 'url'), 'dropped' => 0, 'by' => 'none'];   // nothing to judge by
+        }
+        $keep = null;
+        $by = 'words';
+        if (\App\LeadFinder\LeadAi::ready($store)) {
+            $keep = rescue(fn () => $this->screenWithAi($store, $task, array_values($titled)), null);
+            $by = $keep === null ? 'words' : 'ai';
+        }
+        $keep ??= array_column(array_filter($titled, fn ($i) => self::matches($task->keyword, (string) $i['title'])), 'url');
+        $keep = array_values(array_unique($keep));
+
+        return ['keep' => $keep, 'dropped' => count($items) - count($keep), 'by' => $by];
+    }
+
+    /** @param list<array{url: string, title: string}> $items @return list<string> */
+    private function screenWithAi(Store $store, SourcingTask $task, array $items): array
+    {
+        $kept = [];
+        foreach (array_chunk($items, 80) as $chunk) {
+            $list = collect($chunk)->map(fn ($i, $n) => ($n + 1).'. '.Str::limit(trim(preg_replace('/\s+/u', ' ', $i['title'])), 140, ''))->implode("\n");
+            $data = app(\App\LeadFinder\LeadAi::class)->json($store,
+                "A shop searched a supplier site for: \"{$task->keyword}\"".($task->note ? " (looking for: {$task->note})" : '').".\n"
+                ."These product titles were on the results page. Some are ads, recommendations or unrelated products.\n\n{$list}\n\n"
+                .'Return JSON: keep = the numbers of the products that ARE what was searched for (same kind of product; style, material or colour may differ). '
+                .'Leave out anything of another product type (e.g. a phone case, clothing or a tool on an earrings search). Titles may be in any language.',
+                ['type' => 'object', 'properties' => ['keep' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['keep'], 'additionalProperties' => false],
+                'low', 2000, [], \App\Ai\AiModels::for($store, 'routine'), 'sourcing_screen');
+            foreach ((array) ($data['keep'] ?? []) as $n) {
+                if (isset($chunk[(int) $n - 1])) {
+                    $kept[] = $chunk[(int) $n - 1]['url'];
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Without AI: the title must contain the keyword's product words. Latin words match whole (a trailing s ignored),
+     * Chinese ones by two-character pieces ("珍珠耳环" → 珍珠, 珠耳, 耳环). Half the words is enough: titles add and drop words.
+     */
+    public static function matches(string $keyword, string $title): bool
+    {
+        $title = mb_strtolower($title);
+        $words = preg_split('/[\s,，、\/|+\-]+/u', mb_strtolower($keyword), -1, PREG_SPLIT_NO_EMPTY);
+        $need = [];
+        foreach ($words as $w) {
+            if (preg_match('/\p{Han}/u', $w)) {
+                $han = preg_replace('/[^\p{Han}]/u', '', $w);
+                $len = mb_strlen($han);
+                if ($len <= 2) {
+                    $need[] = [$han];
+                } else {
+                    $need[] = array_map(fn ($i) => mb_substr($han, $i, 2), range(0, $len - 2));
+                }
+            } elseif (mb_strlen($w) >= 3 && ! in_array($w, ['for', 'the', 'and', 'with', 'women', 'woman', 'men', 'new', 'set', '2025', '2026'], true)) {
+                $need[] = [preg_replace('/(es|s)$/u', '', $w)];
+            }
+        }
+        if (! $need) {
+            return true;
+        }
+        $hit = 0;
+        foreach ($need as $pieces) {
+            $found = count(array_filter($pieces, fn ($p) => $p !== '' && preg_match('/'.(preg_match('/\p{Han}/u', $p) ? '' : '(?<![\p{L}\p{N}])').preg_quote($p, '/').'/u', $title)));
+            if ($found >= max(1, (int) ceil(count($pieces) / 2))) {
+                $hit++;
+            }
+        }
+
+        return $hit >= max(1, (int) ceil(count($need) / 2));
+    }
+
     public function payload(SourcingTask $t): array
     {
         return ['id' => $t->id, 'site' => $t->site, 'keyword' => $t->keyword, 'max_items' => $t->max_items,

@@ -69,6 +69,28 @@ final class LeadSettings
         return \App\Research\Radar::serpApiKey($store) !== null;
     }
 
+    /**
+     * The buyer profile this store searches with by default: the one it chose, else guessed from what it sells
+     * (a jewelry store must not get the phone-accessory preset, whose searches return phone repair shops).
+     */
+    public static function industry(Store $store): string
+    {
+        $saved = self::raw($store)['industry'] ?? null;
+        if (is_string($saved) && isset(LeadProfiles::all()[$saved])) {
+            return $saved;
+        }
+        $titles = mb_strtolower(implode(' | ', rescue(fn () => \App\Models\Product::withoutGlobalScope('store')->where('store_id', $store->id)
+            ->where('status', 'active')->latest('id')->limit(200)->pluck('title')->all(), [], false)));
+        $count = fn (string $re) => preg_match_all($re, $titles);
+        $phone = $count('/screen protector|tempered glass|hydrogel|phone case|iphone|samsung|charger|cable|power bank|funda|película|panzerglas/u');
+        $jewelry = $count('/jewel|necklace|earring|bracelet|ring\b|pendant|pearl|anklet|choker|hoop|huggie|charm|collar|arete|pulsera|bijou|schmuck|brinco|colar/u');
+        if ($phone > $jewelry) {
+            return preg_match('/screen protector|tempered glass|hydrogel|película|panzerglas/u', $titles) ? 'phone_film' : 'phone_case';
+        }
+
+        return $jewelry > 0 || $titles === '' ? 'jewelry' : 'custom';
+    }
+
     public static function aiAuto(Store $store): bool
     {
         return (bool) self::raw($store)['ai_auto'] && self::anthropicKey($store) !== null;

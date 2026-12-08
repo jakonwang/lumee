@@ -5,23 +5,25 @@ import { CopyOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 
-interface Settings { ga4: string | null; meta: string | null; tiktok: string | null; consent: boolean }
+interface Settings { ga4: string | null; meta: string | null; tiktok: string | null; consent: boolean; google_verification: string | null }
 interface Feed { locale: string; name: string; url: string; market_id: number | null; currency: string; urls: Record<'google' | 'meta' | 'tiktok', string> }
 const PLATFORMS = [['google', 'Google'], ['meta', 'Meta'], ['tiktok', 'TikTok']] as const
 
 const message = useMessage()
 const loading = ref(true)
 const saving = ref(false)
-const form = reactive<Settings>({ ga4: null, meta: null, tiktok: null, consent: false })
+const form = reactive<Settings>({ ga4: null, meta: null, tiktok: null, consent: false, google_verification: null })
 const feeds = ref<Feed[]>([])
+const sitemap = ref('')
 
 interface ServerEvents { meta_token_set: boolean; tiktok_token_set: boolean; test_code: string | null; status: Record<'meta' | 'tiktok', { ok: boolean; error: string | null; at: string } | null> }
 const server = ref<ServerEvents | null>(null)
 const tokens = reactive({ meta_token: '', tiktok_token: '', test_code: '' })
 
-function apply(d: { settings: Settings; feeds: Feed[]; server_events?: ServerEvents }) {
+function apply(d: { settings: Settings; feeds: Feed[]; sitemap?: string; server_events?: ServerEvents }) {
   Object.assign(form, d.settings)
   feeds.value = d.feeds
+  if (d.sitemap) sitemap.value = d.sitemap
   if (d.server_events) {
     server.value = d.server_events
     tokens.meta_token = ''
@@ -147,6 +149,30 @@ onMounted(load)
         </NForm>
       </NCard>
 
+      <NCard :title="t('Google 搜索与免费商品展示')" size="small">
+        <p class="muted top">{{ t('不花广告费、最快能带来访客的办法：让 Google 收录网站，并在 Google 购物里免费展示商品。照下面三步做一次即可，之后商品和页面会自动同步。') }}</p>
+        <ol class="steps">
+          <li>
+            {{ t('打开 Google Search Console（search.google.com/search-console），添加资源时选「网址前缀」，填店铺网址；验证方式选「HTML 标记」，把整段标记或 content 里的字符粘贴到下面，保存后回到 Google 点「验证」。') }}
+            <NForm label-placement="top" class="verify" @submit.prevent="save">
+              <NFormItem :label="t('Google 网站验证码')">
+                <NInput v-model:value="form.google_verification" clearable maxlength="300"
+                  placeholder='<meta name="google-site-verification" content="…" />' />
+              </NFormItem>
+              <NButton type="primary" size="small" attr-type="submit" :loading="saving">{{ t('保存') }}</NButton>
+            </NForm>
+          </li>
+          <li>
+            {{ t('验证通过后，在 Search Console 左侧「站点地图」里提交这个地址（已包含所有语言和国家站点的页面）：') }}
+            <div class="feed">
+              <code>{{ sitemap }}</code>
+              <button type="button" class="copy" :aria-label="t('复制')" @click="copy(sitemap)"><NIcon size="14"><CopyOutline /></NIcon></button>
+            </div>
+          </li>
+          <li>{{ t('打开 Google Merchant Center（merchants.google.com），用同一个 Google 账号登录，网站会自动显示已验证。在「商品 › 数据源」里添加下面「广告商品目录」中的 Google 网址（选「定期抓取」），再在「增长 › 管理计划」里开启「免费商品详情」（Free listings）。') }}</li>
+        </ol>
+      </NCard>
+
       <NCard :title="t('广告商品目录')" size="small">
         <p class="muted top">{{ t('把下面的网址填进 Google Merchant Center（定期抓取）、Meta 商务管理工具（商品目录 › 数据源 › 定期更新）和 TikTok 商品目录（数据源 › 定时更新），广告平台就会自动同步商品、价格和库存。每个国家站点用自己的网址：只包含在那个市场销售的商品，价格是当地货币。') }}</p>
         <p class="muted top">{{ t('每个商品带三个自定义标签，可以在广告里按标签分组出价：custom_label_0 = 在这个市场的适合度（fit-high / fit-medium / fit-low），custom_label_1 = 测款结果（hot 等），custom_label_2 = 毛利（margin-high ≥ 50% / margin-mid ≥ 30% / margin-low）。') }}</p>
@@ -176,6 +202,8 @@ onMounted(load)
 .feed code { flex: 1; word-break: break-all; }
 .copy { border: 0; background: none; cursor: pointer; color: var(--ink-muted); padding: 4px; }
 .copy:hover { color: var(--brand-600, #0E8A5F); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 12px; font-size: 13px; line-height: 1.7; }
+.verify { margin-top: 8px; }
 .hint { font-size: 12px; color: var(--ink-muted); margin: 0 0 12px; line-height: 1.6; }
 .status-rows { display: grid; gap: 6px; }
 .status-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }

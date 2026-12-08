@@ -58,7 +58,8 @@ class TrackingFeedTest extends TestCase
     public function test_settings_validate_and_pixels_load_with_events(): void
     {
         $this->as()->getJson('/api/admin/settings/tracking')->assertOk()
-            ->assertJsonPath('settings', ['ga4' => null, 'meta' => null, 'tiktok' => null, 'consent' => false])
+            ->assertJsonPath('settings', ['ga4' => null, 'meta' => null, 'tiktok' => null, 'consent' => false, 'google_verification' => null])
+            ->assertJsonPath('sitemap', 'http://shop-a.lumee.localhost:8000/sitemap.xml')
             ->assertJsonPath('feeds.0.url', 'http://shop-a.lumee.localhost:8000/feeds/google.xml');
 
         // Nothing configured → no third-party scripts at all
@@ -87,6 +88,23 @@ class TrackingFeedTest extends TestCase
         ])->assertRedirect();
         $order = Order::withoutGlobalScope('store')->sole();
         $this->front()->get(self::HOST."/orders/{$order->token}")->assertSee("lumeeTrack('purchase'", false)->assertSee('"transaction_id":"#1001"', false);
+    }
+
+    public function test_google_site_verification_tag_for_search_console_and_merchant_center(): void
+    {
+        $this->front()->get(self::HOST.'/')->assertOk()->assertDontSee('google-site-verification', false);
+
+        // The whole tag pasted from Search Console: only the token is kept
+        $this->as()->putJson('/api/admin/settings/tracking', ['consent' => false,
+            'google_verification' => '<meta name="google-site-verification" content="AbC-123_xyzTOKEN987" />'])
+            ->assertOk()->assertJsonPath('settings.google_verification', 'AbC-123_xyzTOKEN987');
+        $this->front()->get(self::HOST.'/')->assertOk()->assertSee('<meta name="google-site-verification" content="AbC-123_xyzTOKEN987">', false);
+        $this->front()->get(self::HOST.'/products/silk-scarf-co')->assertSee('content="AbC-123_xyzTOKEN987"', false);
+
+        // Anything that isn't a token is refused (it is printed into <head>)
+        $this->as()->putJson('/api/admin/settings/tracking', ['consent' => false, 'google_verification' => 'abc"><script>x</script>'])
+            ->assertStatus(422)->assertJsonValidationErrors('google_verification');
+        $this->as()->putJson('/api/admin/settings/tracking', ['consent' => false, 'google_verification' => ''])->assertOk()->assertJsonPath('settings.google_verification', null);
     }
 
     public function test_consent_banner_mode(): void

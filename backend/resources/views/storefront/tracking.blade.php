@@ -5,6 +5,9 @@
     Ids come from App\Marketing\Tracking and are validated; event data is @json-encoded.
 --}}
 @php($tracking = \App\Marketing\Tracking::for($store))
+@if ($tracking->get('google_verification'))
+<meta name="google-site-verification" content="{{ $tracking->get('google_verification') }}">
+@endif
 @if ($tracking->any())
 <script>
 (function () {

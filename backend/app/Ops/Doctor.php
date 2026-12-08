@@ -44,7 +44,7 @@ class Doctor
             $add('payments', 'critical', __('还没有可用的在线收款方式，买家无法付款：请接入 Stripe、PayPal 或 Airwallex'), 'settings-payments');
         }
         if (in_array(config('mail.default'), ['log', 'array'], true)) {
-            $add('mail', 'critical', __('邮件没有真正发出（MAIL_MAILER=log）：买家收不到订单确认和发货邮件'));
+            $add('mail', 'critical', __('邮件没有真正发出（MAIL_MAILER=log）：买家收不到订单确认和发货邮件。平台管理员在运营后台 › 平台设置 › 邮件发送 填写 SMTP 即可开通，不用改服务器'));
         }
 
         // Something worth buying, priced to make money

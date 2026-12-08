@@ -41,6 +41,7 @@ Route::post('collector/tasks/next', [\App\Http\Controllers\Admin\CollectControll
 Route::post('collector/rechecks/next', [\App\Http\Controllers\Admin\CollectController::class, 'nextRecheck'])->middleware('throttle:30,1');
 Route::post('collector/rechecks/{source}', [\App\Http\Controllers\Admin\CollectController::class, 'reportRecheck'])->whereNumber('source')->middleware('throttle:60,1');
 Route::post('collector/tasks/{task}', [\App\Http\Controllers\Admin\CollectController::class, 'reportTask'])->whereNumber('task')->middleware('throttle:60,1');
+Route::post('collector/tasks/{task}/screen', [\App\Http\Controllers\Admin\CollectController::class, 'screenTask'])->whereNumber('task')->middleware('throttle:30,1');
 
 Route::prefix('admin')->group(function () {
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -674,6 +675,7 @@ Route::prefix('ops')->middleware(['auth:sanctum', 'platform.admin'])->group(func
     Route::get('themes/{id}/package', [\App\Http\Controllers\Ops\ThemeReviewController::class, 'download'])->whereNumber('id');
     Route::get('settings', [\App\Http\Controllers\Ops\PlatformSettingsController::class, 'show']);
     Route::put('settings', [\App\Http\Controllers\Ops\PlatformSettingsController::class, 'update']);
+    Route::post('settings/test-mail', [\App\Http\Controllers\Ops\PlatformSettingsController::class, 'testMail'])->middleware('throttle:10,1');
     Route::get('overview', [OpsController::class, 'overview']);
     Route::get('stores', [OpsController::class, 'stores']);
     Route::get('stores/{id}', [OpsController::class, 'store'])->whereNumber('id');
