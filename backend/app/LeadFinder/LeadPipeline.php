@@ -27,7 +27,17 @@ class LeadPipeline
             $key = LeadSettings::googleKey($store) ?? throw new RuntimeException('还没有配置 Google 地图 API Key');
 
             $source = new GooglePlacesSource($key, $store->id, LeadSettings::googleIsPlatform($store));
-            $found = $source->search($search->industry, $search->keywords, $search->country, $search->cities ?? [], $limit, $progress);
+            try {
+                $found = $source->search($search->industry, $search->keywords, $search->country, $search->cities ?? [], $limit, $progress);
+            } catch (RuntimeException $e) {
+                // A broken Google key (invalid, billing off, quota) must not stop the daily searches: search the web
+                // (SerpApi) or OpenStreetMap instead, and say why on the search, so the key still gets fixed
+                $fallback = LeadSettings::serpReady($store) ? 'web' : 'osm';
+                $search->forceFill(['source' => $fallback, 'channels' => $fallback === 'web' ? ['web', 'instagram'] : null,
+                    'error' => mb_substr($e->getMessage(), 0, 300).'（已改用'.($fallback === 'web' ? '网页搜索' : 'OpenStreetMap').'）'])->save();
+
+                return $this->find($store, $search, $limit, $progress);
+            }
             if ($source->quotaReached) {
                 // Some results, but not all: say why, so a short list isn't mistaken for "that's everyone"
                 $search->forceFill(['error' => '今天平台 Google 地图查询次数已用完，结果不完整。明天可以再搜一次，或在「获客设置」填写自己的 Google Key'])->save();

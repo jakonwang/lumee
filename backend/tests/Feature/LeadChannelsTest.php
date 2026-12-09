@@ -64,6 +64,9 @@ class LeadChannelsTest extends TestCase
                 ],
             }]);
         }
+        if (str_contains($url, 'googleapis.com')) {
+            return $json(['error' => ['code' => 400, 'message' => 'API key not valid. Please pass a valid API key.', 'status' => 'INVALID_ARGUMENT']], 400);
+        }
         if (str_contains($url, 'graph.facebook.com')) {
             return str_contains(urldecode($url), 'username(fundalab)')
                 ? $json(['business_discovery' => ['name' => 'Funda Lab', 'username' => 'fundalab', 'biography' => 'Accesorios al mayoreo · hola@fundalab.mx',
@@ -107,6 +110,20 @@ class LeadChannelsTest extends TestCase
         $this->assertNull(WebSearchSource::fromResult('web', ['title' => 'Amazon', 'link' => 'https://www.amazon.com.mx/s?k=x'], 'MX', null));
         $this->assertNull(WebSearchSource::fromResult('web', ['title' => 'FB', 'link' => 'https://facebook.com/x'], 'MX', null));
         $this->assertSame('https://www.celularpro.mx', WebSearchSource::fromResult('web', ['title' => 'CelularPro', 'link' => 'https://www.celularpro.mx/mayoreo'], 'MX', null)['website']);
+    }
+
+    public function test_a_broken_google_key_falls_back_to_web_search(): void
+    {
+        $this->as()->putJson('/api/admin/lead-finder/settings', ['google_key' => 'bad-google-key', 'serpapi_key' => 'serp-test', 'ai_auto' => false])->assertOk();
+        $this->as()->postJson('/api/admin/lead-searches', [
+            'industry' => 'custom', 'keywords' => ['fundas mayoreo'], 'country' => 'MX', 'cities' => ['Monterrey'], 'source' => 'google',
+        ])->assertCreated();
+
+        $search = LeadSearch::withoutGlobalScope('store')->first();
+        $this->assertSame('done', $search->status, (string) $search->error);
+        $this->assertSame('web', $search->source);
+        $this->assertStringContainsString('API key not valid', (string) $search->error);
+        $this->assertGreaterThan(0, Lead::withoutGlobalScope('store')->count());
     }
 
     public function test_search_needs_a_serpapi_key_and_channels(): void
