@@ -11,14 +11,15 @@ use App\Models\Store;
  */
 class OperatorSettings
 {
-    public const AREAS = ['products', 'seo', 'leads', 'email', 'design', 'inventory', 'pricing', 'promotions', 'content', 'service', 'orders', 'ads', 'testing', 'tasks'];
+    public const AREAS = ['products', 'seo', 'leads', 'email', 'design', 'inventory', 'pricing', 'promotions', 'content', 'service', 'orders', 'ads', 'testing', 'tasks', 'social'];
 
     public const DEFAULTS = [
         'enabled' => false,
         'run_hour' => 6,                 // read alias of schedule.daily_hour (older settings)
         'goals' => '',                   // the merchant's direction, in their own words
         'areas' => ['products' => true, 'seo' => true, 'leads' => true, 'email' => true, 'design' => true, 'inventory' => true,
-            'pricing' => false, 'promotions' => true, 'content' => true, 'service' => true, 'orders' => true, 'ads' => false, 'testing' => true, 'tasks' => true],
+            'pricing' => false, 'promotions' => true, 'content' => true, 'service' => true, 'orders' => true, 'ads' => false, 'testing' => true, 'tasks' => true,
+            'social' => false],   // social videos cost Klipmill points: off until the merchant switches it on
         'permissions' => [],             // tool => auto | approve | off (missing = ToolRegistry default)
         'schedule' => ['hourly' => true, 'daily_hour' => 6, 'weekly_day' => 1, 'weekly_hour' => 8],   // store time zone; weekly_day 1 = Monday
         'limits' => [
@@ -53,6 +54,8 @@ class OperatorSettings
             'ad_recommendations_per_day' => 5,
             'experiments_per_week' => 3,         // A/B tests started or finished
             'tasks_per_day' => 10,               // to-dos for the merchant / shop staff
+            'social_videos_per_day' => 1,        // social videos made (each shot is one paid Klipmill generation)
+            'social_posts_per_day' => 3,         // social posts (one per account)
         ],
         'supplier_sites' => [],          // domains it may collect products from (wholesale suppliers you work with)
         'web_research' => true,          // may search the web for trends

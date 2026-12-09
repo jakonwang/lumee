@@ -38,7 +38,7 @@ class OperatorToolkitTest extends TestCase
 
     /** Every toolkit area on, every toolkit tool on its own (approval is tested separately) */
     private const ALL_ON = ['areas' => ['pricing' => true, 'inventory' => true, 'promotions' => true, 'content' => true, 'service' => true,
-        'orders' => true, 'ads' => true, 'testing' => true, 'tasks' => true]];
+        'orders' => true, 'ads' => true, 'testing' => true, 'tasks' => true, 'social' => true]];
 
     protected function setUp(): void
     {

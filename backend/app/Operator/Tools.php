@@ -355,6 +355,7 @@ class Tools
         return match ($tool) {
             'enroll_leads' => max(1, min($left, count((array) ($input['lead_ids'] ?? [])))),
             'answer_questions' => max(1, min(10, count((array) ($input['answers'] ?? [])))),
+            'post_social_video' => max(1, min($left, count((array) ($input['account_uids'] ?? [])))),
             default => 1,
         };
     }

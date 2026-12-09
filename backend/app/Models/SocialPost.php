@@ -20,11 +20,26 @@ class SocialPost extends Model
     public const MAX_ACCOUNTS = 10;
 
     protected $fillable = ['social_video_id', 'account_uid', 'account_name', 'platform', 'caption', 'scheduled_at', 'status', 'klipmill_file_id',
-        'klipmill_post_id', 'link', 'error', 'attempts', 'next_try_at', 'checked_at', 'submitted_at', 'published_at', 'created_by'];
+        'klipmill_post_id', 'link', 'link_token', 'clicks', 'error', 'attempts', 'next_try_at', 'checked_at', 'submitted_at', 'published_at', 'created_by'];
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'datetime', 'next_try_at' => 'datetime', 'checked_at' => 'datetime', 'submitted_at' => 'datetime', 'published_at' => 'datetime', 'attempts' => 'integer'];
+        return ['scheduled_at' => 'datetime', 'next_try_at' => 'datetime', 'checked_at' => 'datetime', 'submitted_at' => 'datetime', 'published_at' => 'datetime', 'attempts' => 'integer', 'clicks' => 'integer'];
+    }
+
+    /** Platforms whose post text shows links that can be clicked: the tracked link goes into the text there */
+    public const LINK_IN_TEXT = ['youtube', 'facebook'];
+
+    /** utm_content of visits from this post's link */
+    public function utmContent(): string
+    {
+        return 'sp'.$this->id;
+    }
+
+    /** The tracked short link on the store's own domain (counts the click, lands on the product with UTM tags) */
+    public function trackedUrl(Store $store): ?string
+    {
+        return $this->link_token ? $store->storefrontUrl().'/v/'.$this->link_token : null;
     }
 
     public function video(): BelongsTo

@@ -8,8 +8,10 @@ use App\Models\Store;
 use App\Tenancy\CurrentStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -200,6 +202,52 @@ class SocialPostTest extends TestCase
         $generating = $this->video($this->a, 'generating');
         $this->schedule($generating->id, [self::TIKTOK])->assertJsonValidationErrors('video_id');
         $this->assertSame(0, SocialPost::withoutGlobalScopes()->count());
+    }
+
+    public function test_each_post_has_a_tracked_link_and_its_orders_are_credited_to_it(): void
+    {
+        config(['lumee.storefront_scheme' => 'http', 'lumee.storefront_port' => null]);
+        $productId = $this->as($this->a)->postJson('/api/admin/products', ['title' => 'Gold Hoops', 'price' => 30, 'inventory' => 5, 'status' => 'active'])->assertCreated()->json('data.id');
+        $video = $this->video($this->a);
+        $video->update(['product_id' => $productId]);
+        $posts = $this->schedule($video->id, [self::TIKTOK, ['uid' => 'geelark:p1:youtube', 'name' => 'Phone 1 · YouTube']])->assertCreated()->json('data');
+        [$tiktok, $youtube] = [SocialPost::withoutGlobalScopes()->find($posts[0]['id']), SocialPost::withoutGlobalScopes()->find($posts[1]['id'])];
+
+        // YouTube shows clickable links in the text: the post carries its own; TikTok's text stays as written (link in bio)
+        $this->assertSame("Gold hoops\n\n#hoops", $tiktok->caption);
+        $this->assertSame("Gold hoops\n\n#hoops\n\nShop: http://shop-a.lumee.localhost/v/{$youtube->link_token}", $youtube->caption);
+        $this->assertSame($youtube->caption, $this->remote['t2']['body']['caption'], 'handed over with the link');
+        $this->assertSame("http://shop-a.lumee.localhost/v/{$tiktok->link_token}", $posts[0]['tracked_url']);
+
+        // The link counts the click (not link previews) and lands on the product, tagged
+        $browser = ['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile/15E148'];
+        $this->get("http://shop-a.lumee.localhost/v/{$tiktok->link_token}", $browser)
+            ->assertRedirect('/products/'.\App\Models\Product::withoutGlobalScopes()->find($productId)->handle."?utm_source=tiktok&utm_medium=social&utm_campaign=lumee-video&utm_content=sp{$tiktok->id}");
+        $this->get("http://shop-a.lumee.localhost/v/{$tiktok->link_token}", ['User-Agent' => 'facebookexternalhit/1.1'])->assertRedirect();
+        $this->get('http://shop-a.lumee.localhost/v/nosuchlink', $browser)->assertRedirect('/');
+        $this->assertSame(1, $tiktok->fresh()->clicks);
+
+        // The visit keeps utm_content
+        $this->get("http://shop-a.lumee.localhost/?utm_source=tiktok&utm_medium=social&utm_campaign=lumee-video&utm_content=sp{$tiktok->id}", $browser)->assertOk();
+        $this->assertSame("sp{$tiktok->id}", DB::table('analytics_sessions')->value('utm_content'));
+
+        // Two more visits from the link, one with a paid order of 45.00; a profile visit from TikTok without the link
+        $visit = fn (array $attrs, ?int $total = null) => DB::table('analytics_sessions')->insert([
+            'store_id' => $this->a['store_id'], 'token' => (string) Str::uuid(), 'visitor' => (string) Str::uuid(), 'started_at' => now(), 'last_seen_at' => now(), 'source' => 'social',
+            'order_id' => $total === null ? null : DB::table('orders')->insertGetId(['store_id' => $this->a['store_id'], 'number' => 1001, 'token' => (string) Str::uuid(), 'email' => 'c@example.com',
+                'currency' => 'USD', 'subtotal' => $total, 'total' => $total, 'shipping_address' => '{}', 'payment_gateway' => 'test', 'financial_status' => 'paid', 'exchange_rate' => 1,
+                'created_at' => now(), 'updated_at' => now()]), ...$attrs]);
+        $visit(['utm_content' => "sp{$tiktok->id}", 'added_to_cart' => true], 4500);
+        $visit(['utm_content' => "sp{$tiktok->id}"]);
+        $visit(['referrer_host' => 'tiktok.com']);
+
+        $r = $this->as($this->a)->getJson('/api/admin/social-posts/report?days=30')->assertOk();
+        $r->assertJsonPath('totals.posts', 2)->assertJsonPath('totals.clicks', 1)->assertJsonPath('totals.visits', 3)->assertJsonPath('totals.orders', 1)->assertJsonPath('totals.revenue', '45.00');
+        $r->assertJsonPath('videos.0.video_id', $video->id)->assertJsonPath('videos.0.product', 'Gold Hoops')->assertJsonPath('videos.0.carts', 1);
+        $platforms = collect($r->json('platforms'))->keyBy('platform');
+        $this->assertSame([3, 1, '45.00', 1], [$platforms['tiktok']['visits'], $platforms['tiktok']['orders'], $platforms['tiktok']['revenue'], $platforms['tiktok']['other_visits']]);
+        $this->assertSame(0, $platforms['youtube']['visits']);
+        $this->as($this->b)->getJson('/api/admin/social-posts/report')->assertOk()->assertJsonPath('totals.posts', 0)->assertJsonPath('totals.visits', 0);
     }
 
     public function test_stores_only_see_and_post_their_own(): void

@@ -34,6 +34,7 @@ $storefront = function () {
         Route::get('/lines/{handle}', [\App\Http\Controllers\Storefront\ProductLineController::class, 'show'])->name('store.line');
         Route::get('/pages/{handle}', [ContentController::class, 'page'])->name('store.page');
         Route::get('/s/{slug}', [\App\Http\Controllers\Storefront\SeoPageController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');   // SEO landing pages
+        Route::get('/v/{token}', \App\Http\Controllers\Storefront\SocialLinkController::class)->where('token', '[A-Za-z0-9]{6,16}')->middleware('throttle:120,1');   // a social video's tracked link
         Route::get('/search', [ContentController::class, 'search'])->name('store.search');
         Route::get('/blog', [\App\Http\Controllers\Storefront\BlogController::class, 'index'])->name('store.blog');
         Route::get('/blog/feed.xml', [\App\Http\Controllers\Storefront\BlogController::class, 'feed']);

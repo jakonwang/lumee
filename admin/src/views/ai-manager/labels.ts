@@ -4,7 +4,7 @@
  */
 import { t } from '@/i18n'
 
-export type Area = 'products' | 'seo' | 'leads' | 'email' | 'design' | 'inventory' | 'pricing' | 'promotions' | 'content' | 'service' | 'orders' | 'ads' | 'testing' | 'tasks'
+export type Area = 'products' | 'seo' | 'leads' | 'email' | 'design' | 'inventory' | 'pricing' | 'promotions' | 'content' | 'service' | 'orders' | 'ads' | 'testing' | 'tasks' | 'social'
 export type Mode = 'auto' | 'approve' | 'off'
 export type Kind = 'hourly' | 'daily' | 'weekly' | 'chat'
 export interface Settings {
@@ -54,6 +54,7 @@ export const toolLabels: Record<string, string> = {
   release_order_hold: t('解除发货暂停'), send_payment_reminder: t('发送付款提醒'), flag_for_merchant: t('订单交给商家处理'),
   recommend_ad_budget: t('广告预算建议'), start_title_test: t('开始标题测试'), finish_experiment: t('结束 A/B 测试'),
   create_merchant_task: t('给商家建待办'), queue_sourcing_search: t('安排选品搜索'), tidy_product_images: t('整理商品图片'),
+  make_social_video: t('制作社媒视频'), post_social_video: t('发布社媒视频'), social_video_report: t('社媒视频效果'),
   // read tools (shown in the chat as "looked at …")
   list_products: t('商品数据'), list_product_ideas: t('选品机会'), list_review_pool: t('审核池'), list_sourcing_searches: t('选品搜索'), list_upcoming_events: t('节日活动'),
   list_leads: t('获客线索'), list_product_lines: t('产品线'), list_stock_by_location: t('各地库存'), channel_report: t('渠道报表'),
@@ -80,6 +81,7 @@ export const areas: { key: Area; label: string; desc: string }[] = [
   { key: 'ads', label: t('广告建议'), desc: t('看各平台、市场、广告系列的 ROAS，只给预算建议（作为待办交给你执行）') },
   { key: 'testing', label: t('A/B 测试'), desc: t('开始标题测试；数据显著后才能定胜负（系统计算，不由 AI 说了算）') },
   { key: 'tasks', label: t('商家待办'), desc: t('它做不了的事（门店陈列、产品线拍图、联系供应商等）写成待办交给你') },
+  { key: 'social', label: t('社媒视频'), desc: t('挑浏览多、图片好的商品做短视频（每个镜头扣 Klipmill 点数），把做好的视频发到电脑上的云手机账号；做视频和发视频默认都要你批准') },
 ]
 export const areaLabel = (a: string | null) => areas.find((x) => x.key === a)?.label ?? a ?? ''
 
@@ -114,6 +116,8 @@ export const limits: { key: string; label: string; area: Area; max: number; week
   { key: 'ad_recommendations_per_day', label: t('每天广告建议'), area: 'ads', max: 20 },
   { key: 'experiments_per_week', label: t('每周 A/B 测试操作'), area: 'testing', max: 20, week: true },
   { key: 'tasks_per_day', label: t('每天新建待办'), area: 'tasks', max: 50 },
+  { key: 'social_videos_per_day', label: t('每天制作社媒视频'), area: 'social', max: 10 },
+  { key: 'social_posts_per_day', label: t('每天发布社媒视频（按账号计）'), area: 'social', max: 30 },
 ]
 
 export const hours = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, '0')}:00`, value: h }))

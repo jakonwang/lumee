@@ -38,6 +38,14 @@ const facts = computed<{ k: string; v: string }[]>(() => {
         f(t('合计'), x.po?.total), f(t('行数'), x.po?.lines),
       ]
       case 'draft_customer_message': return [f(t('收件人'), x.to), f(t('主题'), x.subject), f(t('订单'), x.order_id ? `#${x.order_id}` : null)]
+      case 'make_social_video': return [
+        f(t('商品'), x.preview?.product ?? (x.product_id ? `#${x.product_id}` : null)), f(t('镜头'), x.preview?.shots), f(t('时长'), x.preview?.seconds ? t('{0} 秒', [x.preview.seconds]) : null),
+        f(t('花费'), x.preview?.shots ? t('{0} 次 Klipmill 图生视频', [x.preview.shots]) : null),
+      ]
+      case 'post_social_video': return [
+        f(t('视频'), x.preview?.video ?? (x.video_id ? `#${x.video_id}` : null)), f(t('账号'), Array.isArray(x.preview?.accounts) ? x.preview.accounts.join('、') : null),
+        f(t('时间'), x.scheduled_at ? date(x.scheduled_at) : t('马上')),
+      ]
       case 'moderate_review': return [f(t('评论'), `#${x.review_id}`), f(t('改为'), x.status === 'hidden' ? t('隐藏') : t('发布'))]
       case 'retire_product': case 'hold_order': case 'release_order_hold': case 'send_payment_reminder': case 'publish_product':
         return [f(t('商品'), x.product_id ? `#${x.product_id}` : null), f(t('订单'), x.order_id ? `#${x.order_id}` : null), f(t('审核池'), x.item_id ? `#${x.item_id}` : null)]
@@ -52,6 +60,7 @@ const quote = computed<string | null>(() => {
   if (props.action.tool.startsWith('reply_review')) return x.reply ?? null
   if (props.action.tool === 'draft_customer_message') return x.body ?? null
   if (props.action.tool === 'draft_purchase_order') return x.note ?? null
+  if (props.action.tool === 'post_social_video') return x.caption ?? null
   return null
 })
 const lines = computed(() => (props.action.tool === 'draft_purchase_order' && Array.isArray(i.value.lines) ? i.value.lines as { variant_id: number; quantity: number }[] : []))

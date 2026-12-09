@@ -334,6 +334,10 @@ class Operator
         - Photos sell premium jewelry: publishing already puts the cleanest photo first and leaves out cheap-looking supplier
           photos. For products already on sale whose main photo looks cheap (a hand, text, a busy background), use
           tidy_product_images.
+        - Social videos (when that area is on): look at social_video_report first. Make videos of products that get views
+          or sell and have good photos (a few a week, not every run); post finished videos that weren't posted yet, at
+          most once per account, in the audience's evening. Next time, favour the kinds of products whose videos brought
+          visits and orders. Every video shot costs Klipmill points.
         - A supplier that doesn't state the material, plating or size is not a reason to skip a product: publishing writes
           neutral copy ("gold-tone", "alloy", "imitation pearl") and notes the missing facts for the merchant.
         - Keep the catalog organised: products on sale should belong to a product line / brand / series (list_product_lines,

@@ -8,6 +8,9 @@ use App\Models\SocialVideo;
 use App\Social\KlipmillException;
 use App\Social\KlipmillSettings;
 use App\Social\SocialPosts;
+use App\Social\SocialReport;
+use App\Support\Money;
+use Carbon\CarbonImmutable;
 use App\Tenancy\CurrentStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +45,24 @@ class SocialPostController extends Controller
             'counts' => SocialPost::selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
             'klipmill' => KlipmillSettings::status($current->getOrFail()),
             'max_accounts' => SocialPost::MAX_ACCOUNTS,
+        ]);
+    }
+
+    /** What the videos brought over the last N days (视频效果) */
+    public function report(Request $request, CurrentStore $current, SocialReport $report): JsonResponse
+    {
+        $days = (int) ($request->validate(['days' => ['nullable', 'integer', Rule::in([7, 30, 90])]])['days'] ?? 30);
+        $store = $current->getOrFail();
+        $to = CarbonImmutable::now();
+        $r = $report->build($store, $to->subDays($days), $to);
+        $fmt = fn (array $row) => ['revenue' => Money::format($row['revenue'])] + $row;
+
+        return response()->json([
+            'days' => $days, 'currency' => $store->baseCurrency(),
+            'totals' => $fmt($r['totals']),
+            'videos' => array_map($fmt, $r['videos']),
+            'platforms' => array_map($fmt, $r['platforms']),
+            'posts' => array_map($fmt, $r['posts']),
         ]);
     }
 
@@ -101,6 +122,7 @@ class SocialPostController extends Controller
 
         return [
             'id' => $p->id, 'status' => $p->status, 'error' => $p->error, 'link' => $p->link,
+            'clicks' => $p->clicks, 'tracked_url' => ($store = app(CurrentStore::class)->get()) ? $p->trackedUrl($store) : null,
             'account' => ['uid' => $p->account_uid, 'name' => $p->account_name, 'platform' => $p->platform],
             'caption' => $p->caption,
             'scheduled_at' => $p->scheduled_at?->toIso8601String(), 'submitted_at' => $p->submitted_at?->toIso8601String(),

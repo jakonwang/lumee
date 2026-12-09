@@ -55,11 +55,20 @@ class SocialPosts
         if (! KlipmillSettings::client($store)) {
             throw ValidationException::withMessages(['accounts' => __('请先填写 Klipmill API Key')]);
         }
-        $posts = collect($accounts)->unique('uid')->map(fn (array $a) => SocialPost::create([
-            'social_video_id' => $video->id, 'account_uid' => $a['uid'], 'account_name' => mb_substr($a['name'], 0, 200), 'platform' => $a['platform'],
-            'caption' => $caption, 'scheduled_at' => $at, 'status' => 'queued', 'created_by' => $userId,
-            'next_try_at' => now()->addMinutes(10),   // picked up again if the job below is lost
-        ]))->values();
+        $posts = collect($accounts)->unique('uid')->map(function (array $a) use ($store, $video, $caption, $at, $userId) {
+            $post = SocialPost::create([
+                'social_video_id' => $video->id, 'account_uid' => $a['uid'], 'account_name' => mb_substr($a['name'], 0, 200), 'platform' => $a['platform'],
+                'caption' => $caption, 'scheduled_at' => $at, 'status' => 'queued', 'created_by' => $userId, 'link_token' => self::newToken(),
+                'next_try_at' => now()->addMinutes(10),   // picked up again if the job below is lost
+            ]);
+            // Where links in the text can be clicked, the post carries its own tracked link (elsewhere it goes in the bio)
+            if ($video->product_id && in_array($post->platform, SocialPost::LINK_IN_TEXT, true)) {
+                $link = $post->trackedUrl($store);
+                $post->update(['caption' => mb_substr($caption, 0, 2200 - mb_strlen($link) - 8)."\n\nShop: {$link}"]);
+            }
+
+            return $post;
+        })->values();
         $posts->each(fn (SocialPost $p) => SubmitSocialPost::dispatch($p->id));
 
         return $posts;
@@ -156,6 +165,15 @@ class SocialPosts
             $this->fail($post, (string) ($remote['error'] ?? __('发布失败')));
         }
         $post->save();
+    }
+
+    private static function newToken(): string
+    {
+        do {
+            $token = \Illuminate\Support\Str::random(8);
+        } while (SocialPost::withoutGlobalScopes()->where('link_token', $token)->exists());
+
+        return $token;
     }
 
     private function fail(SocialPost $post, string $error): void

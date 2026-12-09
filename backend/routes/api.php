@@ -308,6 +308,7 @@ Route::prefix('admin')->group(function () {
                 $sp = \App\Http\Controllers\Admin\SocialPostController::class;   // social posts (发布计划): videos → GeeLark phones via Klipmill
                 Route::get('social-posts', [$sp, 'index']);
                 Route::get('social-posts/accounts', [$sp, 'accounts'])->middleware('throttle:30,1');
+                Route::get('social-posts/report', [$sp, 'report']);
                 Route::post('social-posts', [$sp, 'store'])->middleware('throttle:30,1');
                 Route::post('social-posts/{post}/retry', [$sp, 'retry'])->whereNumber('post');
                 Route::delete('social-posts/{post}', [$sp, 'destroy'])->whereNumber('post');

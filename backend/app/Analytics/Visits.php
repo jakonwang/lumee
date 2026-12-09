@@ -187,7 +187,7 @@ class Visits
     private function attribution(Store $store): array
     {
         $q = fn (string $k) => ($v = trim((string) $this->req()->query($k))) !== '' ? Str::limit(strtolower($v), 95, '') : null;
-        $utm = ['utm_source' => $q('utm_source'), 'utm_medium' => $q('utm_medium'), 'utm_campaign' => $q('utm_campaign')];
+        $utm = ['utm_source' => $q('utm_source'), 'utm_medium' => $q('utm_medium'), 'utm_campaign' => $q('utm_campaign'), 'utm_content' => $q('utm_content')];
         $ref = strtolower((string) parse_url((string) $this->req()->headers->get('referer'), PHP_URL_HOST));
         $ref = preg_replace('/^(www\.|m\.|l\.|lm\.)/', '', $ref);
         if ($ref !== '' && $ref === preg_replace('/^www\./', '', strtolower($this->req()->getHost()))) {

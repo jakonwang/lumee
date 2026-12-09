@@ -11,7 +11,7 @@ import { t } from '@/i18n'
 
 type Status = 'queued' | 'submitted' | 'published' | 'failed'
 interface Post {
-  id: number; status: Status; error: string | null; link: string | null; waiting: boolean
+  id: number; status: Status; error: string | null; link: string | null; waiting: boolean; clicks: number; tracked_url: string | null
   account: { uid: string; name: string; platform: string }; caption: string
   scheduled_at: string | null; submitted_at: string | null; published_at: string | null; created_at: string
   video: { id: number; product: string | null; image_url: string | null; video_url: string | null; aspect_ratio: string } | null
@@ -87,6 +87,14 @@ async function retry(p: Post) {
     message.error(errorMessage(e))
   }
 }
+async function copyLink(p: Post) {
+  try {
+    await navigator.clipboard.writeText(p.tracked_url ?? '')
+    message.success(t('已复制商品链接，可以放到这个账号的主页简介里'))
+  } catch {
+    message.error(t('复制失败'))
+  }
+}
 function remove(p: Post) {
   dialog.warning({
     title: t('删除这条发布？'), content: t('只删除这里的记录，不会发出。'), positiveText: t('删除'), negativeText: t('取消'),
@@ -138,8 +146,10 @@ function remove(p: Post) {
               </div>
               <div class="side">
                 <NTag size="small" :type="STATUS[p.status].type" :bordered="false">{{ STATUS[p.status].label }}</NTag>
+                <span v-if="p.clicks" class="muted">{{ t('{0} 次点击', [p.clicks]) }}</span>
                 <div class="btns">
                   <NButton v-if="p.link" size="tiny" secondary tag="a" :href="p.link" target="_blank" rel="noopener">{{ t('查看作品') }}</NButton>
+                  <NButton v-if="p.tracked_url" size="tiny" quaternary :title="p.tracked_url" @click="copyLink(p)">{{ t('复制商品链接') }}</NButton>
                   <NButton v-if="p.status === 'failed'" size="tiny" secondary @click="retry(p)">{{ t('重试') }}</NButton>
                   <NButton v-if="p.status === 'queued' || p.status === 'failed'" size="tiny" quaternary type="error" @click="remove(p)">{{ t('删除') }}</NButton>
                 </div>
