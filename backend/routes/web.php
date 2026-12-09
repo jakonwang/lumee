@@ -181,6 +181,10 @@ Route::get('/_img/{width}/{path}', \App\Http\Controllers\Storefront\ImageVariant
 // Google sign-in for shoppers comes back here on the platform host, then continues on the shop's own host
 Route::get('/auth/google/callback', [\App\Http\Controllers\Storefront\GoogleLoginController::class, 'callback'])->middleware('throttle:60,1');
 
+// 社媒账号: Meta / Google sign-in for merchants' social accounts comes back here on the platform host, then on to the admin
+Route::get('/social/oauth/{provider}/callback', [\App\Http\Controllers\Admin\SocialAccountController::class, 'callback'])
+    ->where('provider', 'meta|google')->middleware('throttle:60,1');
+
 // Payment provider webhooks (no CSRF, no store context — see controller)
 Route::post('/webhooks/stripe', StripeWebhookController::class);
 Route::post('/webhooks/airwallex', \App\Http\Controllers\Webhooks\AirwallexWebhookController::class)->middleware('throttle:120,1');

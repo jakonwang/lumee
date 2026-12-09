@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * Publish a finished social video: pick the cloud-phone accounts the owner's computer (Klipmill + GeeLark) offers,
- * edit the post text, post now or at a time. One post per account.
+ * Publish a finished social video: pick accounts — connected ones (社媒账号, posted by lumee through the platforms'
+ * APIs) and the cloud phones the owner's computer offers (Klipmill + GeeLark) — edit the text, post now or at a time.
+ * One post per account.
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { NAlert, NButton, NCheckbox, NCheckboxGroup, NDatePicker, NEmpty, NInput, NModal, NRadioButton, NRadioGroup, NSpin, NTag, useMessage } from 'naive-ui'
+import { RouterLink } from 'vue-router'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 
 export interface PublishVideo { id: number; caption: string | null; hashtags: string[]; image_url: string | null; product: { title: string } | null }
-interface Account { uid: string; name: string; platform: string; group?: string }
+interface Account { uid: string; name: string; platform: string; group?: string; direct?: boolean }
 
 const props = defineProps<{ video: PublishVideo | null }>()
 const emit = defineEmits<{ close: []; done: [count: number] }>()
@@ -18,6 +20,7 @@ const message = useMessage()
 const PLATFORM: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', facebook: 'Facebook' }
 const loading = ref(false)
 const online = ref(false)
+const klipmill = ref(false)
 const accounts = ref<Account[]>([])
 const loadError = ref<string | null>(null)
 const form = reactive({ uids: [] as string[], caption: '', when: 'now' as 'now' | 'later', at: null as number | null })
@@ -28,6 +31,7 @@ async function loadAccounts() {
   try {
     const d = (await http.get('/social-posts/accounts', { timeout: 160000 })).data
     online.value = d.online
+    klipmill.value = d.klipmill
     accounts.value = d.accounts
     loadError.value = d.error
   } catch (e) {
@@ -43,6 +47,8 @@ watch(() => props.video, (v) => {
   loadAccounts()
 })
 
+const picksPhone = computed(() => form.uids.some((u) => !u.startsWith('direct:')))
+const picksDirect = computed(() => form.uids.some((u) => u.startsWith('direct:')))
 const tooSoon = computed(() => form.when === 'later' && (!form.at || form.at < Date.now() + 5 * 60_000))
 const saving = ref(false)
 async function submit() {
@@ -81,16 +87,20 @@ const disablePast = (ts: number) => ts < Date.now() - 86400_000 || ts > Date.now
           <NButton size="tiny" quaternary :loading="loading" @click="loadAccounts">{{ t('刷新') }}</NButton>
         </div>
         <div v-if="loading" class="center"><NSpin size="small" /></div>
-        <NAlert v-else-if="loadError" type="warning" :show-icon="false">{{ loadError }}</NAlert>
-        <NAlert v-else-if="!online" type="warning" :show-icon="false">{{ t('电脑端不在线：请在电脑上打开 Klipmill 并登录同一个账号，再点「刷新」。') }}</NAlert>
-        <NEmpty v-else-if="!accounts.length" :description="t('电脑上的 Klipmill 还没有配置 GeeLark 云手机。在 Klipmill「发布中心 › 云手机」里填写 GeeLark 后再来。')" />
-        <NCheckboxGroup v-else v-model:value="form.uids" :max="10">
-          <div class="accounts">
-            <NCheckbox v-for="a in accounts" :key="a.uid" :value="a.uid">
-              <NTag size="small" :bordered="false">{{ PLATFORM[a.platform] ?? a.platform }}</NTag> {{ a.name }}<span v-if="a.group" class="muted"> · {{ a.group }}</span>
-            </NCheckbox>
-          </div>
-        </NCheckboxGroup>
+        <template v-else>
+          <NCheckboxGroup v-if="accounts.length" v-model:value="form.uids" :max="10">
+            <div class="accounts">
+              <NCheckbox v-for="a in accounts" :key="a.uid" :value="a.uid">
+                <NTag size="small" :bordered="false">{{ PLATFORM[a.platform] ?? a.platform }}</NTag> {{ a.name }}<span class="muted"> · {{ a.direct ? t('已连接账号') : (a.group ?? t('云手机')) }}</span>
+              </NCheckbox>
+            </div>
+          </NCheckboxGroup>
+          <NEmpty v-else :description="t('还没有可以发布的账号')">
+            <template #extra><RouterLink :to="{ name: 'social-accounts' }" @click="emit('close')">{{ t('去连接 Instagram、Facebook 或 YouTube') }}</RouterLink></template>
+          </NEmpty>
+          <NAlert v-if="klipmill && loadError" type="warning" :show-icon="false">{{ t('云手机账号暂时拿不到：{0}', [loadError]) }}</NAlert>
+          <NAlert v-else-if="klipmill && !online" type="warning" :show-icon="false">{{ t('电脑端不在线，云手机账号暂时不显示：请在电脑上打开 Klipmill 并登录同一个账号，再点「刷新」。') }}</NAlert>
+        </template>
       </div>
 
       <label class="field">{{ t('发布文案（英文）') }}<NInput v-model:value="form.caption" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" maxlength="2200" show-count /></label>
@@ -104,7 +114,8 @@ const disablePast = (ts: number) => ts < Date.now() - 86400_000 || ts > Date.now
           </NRadioGroup>
           <NDatePicker v-if="form.when === 'later'" v-model:value="form.at" type="datetime" :is-date-disabled="disablePast" format="yyyy-MM-dd HH:mm" :status="tooSoon ? 'error' : undefined" />
         </div>
-        <p class="muted">{{ t('视频交给电脑上的 Klipmill，再由 GeeLark 云手机到点发出。提交时电脑要开着，到点发布时不需要；电脑不在线会自动等它上线再交。') }}</p>
+        <p v-if="picksDirect || !picksPhone" class="muted">{{ t('已连接账号由 lumee 通过平台官方接口直接发布，定时的到点自动发出，不需要电脑。') }}</p>
+        <p v-if="picksPhone" class="muted">{{ t('云手机账号：视频交给电脑上的 Klipmill，再由 GeeLark 云手机到点发出。提交时电脑要开着，到点发布时不需要；电脑不在线会自动等它上线再交。') }}</p>
       </div>
     </div>
     <template #footer>

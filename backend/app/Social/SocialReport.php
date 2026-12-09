@@ -32,6 +32,7 @@ class SocialReport
         $rows = $posts->map(fn (SocialPost $p) => [
             'id' => $p->id, 'video_id' => $p->social_video_id, 'platform' => $p->platform, 'account' => $p->account_name, 'status' => $p->status,
             'at' => ($p->published_at ?? $p->scheduled_at ?? $p->created_at)?->toIso8601String(), 'link' => $p->link,
+            'views' => $p->views, 'likes' => $p->likes, 'comments' => $p->comments,
             'clicks' => $p->clicks, ...$stats[$p->utmContent()] ?? self::zero(),
         ]);
         $videos = $posts->groupBy('social_video_id')->map(function (Collection $group) use ($rows) {
@@ -99,7 +100,10 @@ class SocialReport
 
     private static function sum(Collection $rows): array
     {
-        return ['clicks' => (int) $rows->sum('clicks'), 'visits' => (int) $rows->sum('visits'), 'carts' => (int) $rows->sum('carts'),
+        // views / likes: only where the platform reports them (connected accounts); null when none does
+        $known = fn (string $k) => $rows->contains(fn ($r) => $r[$k] !== null) ? (int) $rows->sum($k) : null;
+
+        return ['views' => $known('views'), 'likes' => $known('likes'), 'clicks' => (int) $rows->sum('clicks'), 'visits' => (int) $rows->sum('visits'), 'carts' => (int) $rows->sum('carts'),
             'orders' => (int) $rows->sum('orders'), 'revenue' => (int) $rows->sum('revenue')];
     }
 }

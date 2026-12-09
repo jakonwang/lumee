@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SocialPost;
 use App\Models\SocialVideo;
-use App\Social\KlipmillException;
 use App\Social\KlipmillSettings;
 use App\Social\SocialPosts;
 use App\Social\SocialReport;
@@ -18,7 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Social › Posts (发布计划): finished videos sent to social accounts (GeeLark cloud phones) through Klipmill. */
+/** Social › Posts (发布计划): finished videos sent to social accounts: connected ones through the platforms' APIs, GeeLark cloud phones through Klipmill. */
 class SocialPostController extends Controller
 {
     public function index(Request $request, CurrentStore $current): JsonResponse
@@ -69,11 +68,9 @@ class SocialPostController extends Controller
     /** The social accounts the store owner's computer can post to; online=false when Klipmill isn't open on it */
     public function accounts(CurrentStore $current, SocialPosts $posts): JsonResponse
     {
-        try {
-            return response()->json($posts->accounts($current->getOrFail()) + ['error' => null]);
-        } catch (KlipmillException $e) {
-            return response()->json(['online' => false, 'accounts' => [], 'error' => $e->getMessage()]);
-        }
+        $store = $current->getOrFail();
+
+        return response()->json($posts->accounts($store) + ['klipmill' => KlipmillSettings::client($store) !== null]);
     }
 
     public function store(Request $request, CurrentStore $current, SocialPosts $posts): JsonResponse
@@ -82,7 +79,7 @@ class SocialPostController extends Controller
         $data = $request->validate([
             'video_id' => ['required', 'integer'],
             'accounts' => ['required', 'array', 'min:1', 'max:'.SocialPost::MAX_ACCOUNTS],
-            'accounts.*.uid' => ['required', 'string', 'max:200', "regex:/^geelark:[^:\\s]+:({$platforms})$/"],
+            'accounts.*.uid' => ['required', 'string', 'max:200', "regex:/^(geelark:[^:\\s]+:({$platforms})|direct:\\d+)$/"],
             'accounts.*.name' => ['required', 'string', 'max:200'],
             'caption' => ['required', 'string', 'max:2200'],
             'scheduled_at' => ['nullable', 'date'],
@@ -92,7 +89,7 @@ class SocialPostController extends Controller
         if ($at && $at->gt(now()->addDays(90))) {
             throw ValidationException::withMessages(['scheduled_at' => __('最多提前 90 天定时')]);
         }
-        $accounts = array_map(fn ($a) => ['uid' => $a['uid'], 'name' => $a['name'], 'platform' => explode(':', $a['uid'])[2]], $data['accounts']);
+        $accounts = array_map(fn ($a) => ['uid' => $a['uid'], 'name' => $a['name'], 'platform' => explode(':', $a['uid'])[2] ?? ''], $data['accounts']);
         $created = $posts->schedule($current->getOrFail(), $video, $accounts, trim($data['caption']), $at?->isFuture() ? $at : null, $request->user()?->id);
 
         return response()->json(['data' => $created->map(fn (SocialPost $p) => $this->row($p->fresh(['video.product', 'video.image'])))], 201);
@@ -122,7 +119,8 @@ class SocialPostController extends Controller
 
         return [
             'id' => $p->id, 'status' => $p->status, 'error' => $p->error, 'link' => $p->link,
-            'clicks' => $p->clicks, 'tracked_url' => ($store = app(CurrentStore::class)->get()) ? $p->trackedUrl($store) : null,
+            'clicks' => $p->clicks, 'views' => $p->views, 'likes' => $p->likes, 'comments' => $p->comments, 'direct' => $p->direct(),
+            'tracked_url' => ($store = app(CurrentStore::class)->get()) ? $p->trackedUrl($store) : null,
             'account' => ['uid' => $p->account_uid, 'name' => $p->account_name, 'platform' => $p->platform],
             'caption' => $p->caption,
             'scheduled_at' => $p->scheduled_at?->toIso8601String(), 'submitted_at' => $p->submitted_at?->toIso8601String(),

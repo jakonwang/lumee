@@ -6,7 +6,6 @@ use App\Models\Product;
 use App\Models\SocialPost;
 use App\Models\SocialVideo;
 use App\Operator\Tools;
-use App\Social\KlipmillException;
 use App\Social\KlipmillSettings;
 use App\Social\SocialPosts;
 use App\Social\SocialReport;
@@ -21,7 +20,7 @@ use RuntimeException;
 /**
  * Social videos (社媒视频): the manager looks at what past videos brought and which products deserve one, makes a
  * short video of a product (script → Klipmill shots → stitched and captioned; billed in Klipmill points) and posts
- * finished videos to the cloud-phone accounts on the owner's computer. Both actions ask first by default.
+ * finished videos to connected accounts or the cloud phones on the owner's computer. Both actions ask first by default.
  */
 class Social extends ToolkitGroup
 {
@@ -46,13 +45,13 @@ class Social extends ToolkitGroup
         }
 
         return [
-            self::def($ctx, 'social_video_report', 'Social videos: what each recent video brought (tracked link clicks, visits, orders, revenue over 30 days, per video and per platform), finished videos not posted yet, the social accounts on the owner\'s computer (account uids for post_social_video; empty when the computer is off), and candidate products for a new video (most viewed on the store lately, with photos, no video in the last '.self::FRESH_DAYS.' days). Look here before making or posting a video.', []),
+            self::def($ctx, 'social_video_report', 'Social videos: what each recent video brought (tracked link clicks, visits, orders, revenue over 30 days, per video and per platform), finished videos not posted yet, the social accounts a video can go to (account uids for post_social_video: direct:… are connected with the platform\'s own sign-in and always available; geelark:… are cloud phones on the owner\'s computer, listed only while it is on), and candidate products for a new video (most viewed on the store lately, with photos, no video in the last '.self::FRESH_DAYS.' days). Look here before making or posting a video.', []),
             self::def($ctx, 'make_social_video', 'Make a short vertical social video of one product: a script is written from its photos and facts, Klipmill animates each shot from a product photo (each shot is one paid generation in Klipmill points), stitches them and burns in short English lines. Takes a few minutes; the video then shows in social_video_report. Pick products that sell or get views and have good photos.', [
                 'product_id' => ['type' => 'integer'],
                 'shots' => ['type' => 'integer', 'description' => '1–'.SocialVideo::MAX_SHOTS.' shots of 5 seconds (default 3); every shot costs one generation'],
                 'reason' => self::reason(),
             ], ['product_id']),
-            self::def($ctx, 'post_social_video', 'Post a finished social video to social accounts (cloud phones on the owner\'s computer), now or at a time in the store\'s audience\'s evening. Uses the video\'s English caption and hashtags unless you give one. Post one video to an account at most once.', [
+            self::def($ctx, 'post_social_video', 'Post a finished social video to social accounts (connected accounts or cloud phones), now or at a time in the store\'s audience\'s evening. Uses the video\'s English caption and hashtags unless you give one. Post one video to an account at most once.', [
                 'video_id' => ['type' => 'integer'],
                 'account_uids' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'from social_video_report accounts'],
                 'scheduled_at' => ['type' => 'string', 'description' => 'ISO 8601 with time zone; omit to post now'],
@@ -86,11 +85,7 @@ class Social extends ToolkitGroup
         $to = CarbonImmutable::now();
         $r = app(SocialReport::class)->build($store, $to->subDays(30), $to);
         $money = fn (array $row) => ['revenue' => Money::format($row['revenue']).' '.$store->baseCurrency()] + $row;
-        try {
-            $accounts = app(SocialPosts::class)->accounts($store);
-        } catch (KlipmillException $e) {
-            $accounts = ['online' => false, 'accounts' => [], 'error' => $e->getMessage()];
-        }
+        $accounts = app(SocialPosts::class)->accounts($store);
         $posted = SocialPost::pluck('social_video_id')->unique();
         $recent = SocialVideo::where('created_at', '>=', now()->subDays(self::FRESH_DAYS))->whereNotNull('product_id')->pluck('product_id');
         $views = DB::table('analytics_product_stats')->where('store_id', $store->id)->where('date', '>=', now()->subDays(30)->toDateString())
@@ -172,13 +167,9 @@ class Social extends ToolkitGroup
         if (! $uids) {
             throw new RuntimeException('需要账号（account_uids）');
         }
-        try {
-            $live = app(SocialPosts::class)->accounts($this->store());
-        } catch (KlipmillException $e) {
-            throw new RuntimeException($e->getMessage());
-        }
-        if (! $live['online']) {
-            throw new RuntimeException('电脑端不在线，拿不到社媒账号；等电脑上的 Klipmill 打开后再发');
+        $live = app(SocialPosts::class)->accounts($this->store());
+        if (! $live['online'] && collect($uids)->contains(fn ($u) => ! str_starts_with($u, 'direct:'))) {
+            throw new RuntimeException('电脑端不在线，拿不到云手机账号；等电脑上的 Klipmill 打开后再发（直连账号 direct:… 不受影响）');
         }
         $byUid = collect($live['accounts'])->keyBy('uid');
         $accounts = [];

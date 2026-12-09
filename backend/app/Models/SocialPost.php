@@ -20,11 +20,11 @@ class SocialPost extends Model
     public const MAX_ACCOUNTS = 10;
 
     protected $fillable = ['social_video_id', 'account_uid', 'account_name', 'platform', 'caption', 'scheduled_at', 'status', 'klipmill_file_id',
-        'klipmill_post_id', 'link', 'link_token', 'clicks', 'error', 'attempts', 'next_try_at', 'checked_at', 'submitted_at', 'published_at', 'created_by'];
+        'klipmill_post_id', 'link', 'link_token', 'clicks', 'social_account_id', 'external_id', 'remote_stage', 'views', 'likes', 'comments', 'stats_at', 'error', 'attempts', 'next_try_at', 'checked_at', 'submitted_at', 'published_at', 'created_by'];
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'datetime', 'next_try_at' => 'datetime', 'checked_at' => 'datetime', 'submitted_at' => 'datetime', 'published_at' => 'datetime', 'attempts' => 'integer', 'clicks' => 'integer'];
+        return ['scheduled_at' => 'datetime', 'next_try_at' => 'datetime', 'checked_at' => 'datetime', 'submitted_at' => 'datetime', 'published_at' => 'datetime', 'attempts' => 'integer', 'clicks' => 'integer', 'views' => 'integer', 'likes' => 'integer', 'comments' => 'integer', 'stats_at' => 'datetime'];
     }
 
     /** Platforms whose post text shows links that can be clicked: the tracked link goes into the text there */
@@ -40,6 +40,17 @@ class SocialPost extends Model
     public function trackedUrl(Store $store): ?string
     {
         return $this->link_token ? $store->storefrontUrl().'/v/'.$this->link_token : null;
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(SocialAccount::class, 'social_account_id');
+    }
+
+    /** Posted by lumee itself through the platform's API (not through Klipmill and a cloud phone) */
+    public function direct(): bool
+    {
+        return $this->social_account_id !== null;
     }
 
     public function video(): BelongsTo

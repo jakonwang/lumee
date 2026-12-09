@@ -17,7 +17,7 @@ class PollSocialPosts extends Command
 {
     protected $signature = 'lumee:social-posts';
 
-    protected $description = 'Send queued social posts through Klipmill and check the submitted ones';
+    protected $description = 'Send queued social posts (Klipmill or the platform APIs), check the submitted ones, read back numbers';
 
     public function handle(SocialPosts $posts): int
     {
@@ -44,7 +44,13 @@ class PollSocialPosts extends Command
                 report($e);
             }
         }
-        $this->info($due->count().' posts checked');
+        // Views / likes / comments of posts lumee made itself
+        $stale = SocialPost::withoutGlobalScope('store')->where('status', 'published')->whereNotNull('social_account_id')->whereNotNull('external_id')
+            ->where('published_at', '>=', now()->subDays(SocialPosts::STATS_DAYS))
+            ->where(fn ($q) => $q->whereNull('stats_at')->orWhere('stats_at', '<=', now()->subHours(SocialPosts::STATS_HOURS)))
+            ->orderBy('stats_at')->limit(50)->get();
+        $posts->refreshStats($stale);
+        $this->info($due->count().' posts checked, '.$stale->count().' stats read');
 
         return self::SUCCESS;
     }

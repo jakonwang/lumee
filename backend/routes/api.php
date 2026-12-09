@@ -312,6 +312,11 @@ Route::prefix('admin')->group(function () {
                 Route::post('social-posts', [$sp, 'store'])->middleware('throttle:30,1');
                 Route::post('social-posts/{post}/retry', [$sp, 'retry'])->whereNumber('post');
                 Route::delete('social-posts/{post}', [$sp, 'destroy'])->whereNumber('post');
+                $sa = \App\Http\Controllers\Admin\SocialAccountController::class;   // 社媒账号: connected with the platforms' sign-in
+                Route::get('social-accounts', [$sa, 'index']);
+                Route::post('social-accounts/connect', [$sa, 'connect'])->middleware('throttle:20,1');
+                Route::post('social-accounts/complete', [$sa, 'complete'])->middleware('throttle:20,1');
+                Route::delete('social-accounts/{account}', [$sa, 'destroy'])->whereNumber('account');
                 $flow = \App\Http\Controllers\Admin\EmailFlowController::class;
                 Route::get('flows', [$flow, 'index']);
                 Route::get('flows/{id}', [$flow, 'show'])->whereNumber('id');

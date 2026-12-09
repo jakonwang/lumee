@@ -42,6 +42,7 @@ export const router = createRouter({
         { path: 'social/videos', name: 'social-videos', component: () => import('@/views/social/SocialVideosView.vue'), meta: { perm: 'marketing', title: t('社媒 · 视频素材') } },
         { path: 'social/posts', name: 'social-posts', component: () => import('@/views/social/SocialPostsView.vue'), meta: { perm: 'marketing', title: t('社媒 · 发布计划') } },
         { path: 'social/results', name: 'social-report', component: () => import('@/views/social/SocialReportView.vue'), meta: { perm: 'marketing', title: t('社媒 · 视频效果') } },
+        { path: 'social/accounts', name: 'social-accounts', component: () => import('@/views/social/SocialAccountsView.vue'), meta: { perm: 'marketing', title: t('社媒 · 社媒账号') } },
         { path: 'marketing/creators', name: 'creators', component: () => import('@/views/marketing/CreatorsView.vue'), meta: { perm: 'marketing', title: t('营销 · 达人合作') } },
         { path: 'marketing/seo-pages', name: 'seo-pages', component: () => import('@/views/marketing/SeoPagesView.vue'), meta: { perm: 'marketing', title: t('营销 · SEO 落地页') } },
         { path: 'marketing/points', name: 'loyalty', component: () => import('@/views/marketing/LoyaltyView.vue'), meta: { perm: 'marketing', title: t('营销 · 积分') } },

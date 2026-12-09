@@ -12,6 +12,7 @@ import { t } from '@/i18n'
 type Status = 'queued' | 'submitted' | 'published' | 'failed'
 interface Post {
   id: number; status: Status; error: string | null; link: string | null; waiting: boolean; clicks: number; tracked_url: string | null
+  direct: boolean; views: number | null; likes: number | null; comments: number | null
   account: { uid: string; name: string; platform: string }; caption: string
   scheduled_at: string | null; submitted_at: string | null; published_at: string | null; created_at: string
   video: { id: number; product: string | null; image_url: string | null; video_url: string | null; aspect_ratio: string } | null
@@ -142,10 +143,11 @@ function remove(p: Post) {
                   <span class="muted">· {{ p.video?.product ?? t('商品已删除') }}</span>
                 </div>
                 <div class="caption">{{ p.caption }}</div>
-                <div v-if="p.error" :class="p.status === 'failed' ? 'error' : 'muted'">{{ p.waiting && p.status === 'queued' ? t('等电脑上线后自动交出：') : '' }}{{ p.error }}</div>
+                <div v-if="p.error" :class="p.status === 'failed' ? 'error' : 'muted'">{{ p.waiting && p.status === 'queued' ? (p.direct ? t('稍后自动重试：') : t('等电脑上线后自动交出：')) : '' }}{{ p.error }}</div>
               </div>
               <div class="side">
                 <NTag size="small" :type="STATUS[p.status].type" :bordered="false">{{ STATUS[p.status].label }}</NTag>
+                <span v-if="p.views !== null" class="muted">{{ t('{0} 次播放 · {1} 赞 · {2} 评论', [p.views.toLocaleString(), p.likes ?? 0, p.comments ?? 0]) }}</span>
                 <span v-if="p.clicks" class="muted">{{ t('{0} 次点击', [p.clicks]) }}</span>
                 <div class="btns">
                   <NButton v-if="p.link" size="tiny" secondary tag="a" :href="p.link" target="_blank" rel="noopener">{{ t('查看作品') }}</NButton>

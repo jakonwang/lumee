@@ -1706,5 +1706,14 @@
   "发布结果未知，请在手机上确认": "The result is unknown. Check on the phone",
   "发布失败": "Posting failed",
   "最多提前 90 天定时": "Schedule at most 90 days ahead",
-  "已经交给云手机的发布不能在这里撤回": "A post already handed to the cloud phone can't be withdrawn here"
+  "已经交给云手机的发布不能在这里撤回": "A post already handed to the cloud phone can't be withdrawn here",
+  "YouTube 把这条视频设成了仅自己可见：平台的 YouTube 应用通过 YouTube 审核前，接口上传的视频都是这样。可以在 YouTube 工作室里改成公开": "YouTube set this video to private: until the platform's YouTube app passes YouTube's audit, every video uploaded through the API is. You can make it public in YouTube Studio.",
+  "平台一天都没处理完这条视频，请重试": "The platform hadn't finished processing this video after a day. Please try again.",
+  "平台还没有配置这个社媒的应用，请联系平台管理员": "The platform hasn't set up its app for this social network yet. Please contact the platform admin.",
+  "授权已过期或不属于这个店铺，请重新连接": "This sign-in has expired or doesn't belong to this store. Please connect again.",
+  "账号「:p0」已断开或需要重新登录": "The account \":p0\" is disconnected or needs to sign in again",
+  "账号登录已失效，请在「社媒账号」里重新连接": "The account's sign-in has expired. Reconnect it under Social accounts.",
+  "这个 Facebook 账号下没有可以发布的主页。Instagram 需要是专业账号并关联到一个 Facebook 主页": "This Facebook account has no Pages to post to. An Instagram account must be a professional account linked to a Facebook Page.",
+  "这个 Google 账号还没有 YouTube 频道": "This Google account doesn't have a YouTube channel yet",
+  "这个社媒账号已断开连接": "This social account has been disconnected"
 }

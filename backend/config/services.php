@@ -99,6 +99,10 @@ return [
         'client_secret' => env('GOOGLE_LOGIN_CLIENT_SECRET'),
         'redirect_host' => env('GOOGLE_LOGIN_REDIRECT_HOST'),   // defaults to APP_URL
     ],
+    // 社媒账号: merchants connect their own accounts and lumee posts through the platforms' APIs (one app each for the
+    // whole platform). Redirect URI to register: {APP_URL}/social/oauth/{meta|google}/callback
+    'meta_social' => ['app_id' => env('META_SOCIAL_APP_ID'), 'app_secret' => env('META_SOCIAL_APP_SECRET'), 'version' => env('META_GRAPH_VERSION', 'v26.0')],
+    'youtube' => ['client_id' => env('YOUTUBE_CLIENT_ID'), 'client_secret' => env('YOUTUBE_CLIENT_SECRET')],
     'anthropic' => ['key' => env('ANTHROPIC_API_KEY'), 'workspace' => env('ANTHROPIC_WORKSPACE_ID')],
     // Product research radar: Google Trends / Shopping through serpapi.com (stores can also set their own key)
     'serpapi' => ['key' => env('SERPAPI_KEY')],
