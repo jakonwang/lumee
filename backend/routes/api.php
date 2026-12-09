@@ -305,6 +305,12 @@ Route::prefix('admin')->group(function () {
                 Route::post('social-videos/{video}/retry', [$sv, 'retry'])->whereNumber('video');
                 Route::delete('social-videos/{video}', [$sv, 'destroy'])->whereNumber('video');
                 Route::put('social-videos/settings', [$sv, 'saveSettings'])->middleware('throttle:10,1');
+                $sp = \App\Http\Controllers\Admin\SocialPostController::class;   // social posts (发布计划): videos → GeeLark phones via Klipmill
+                Route::get('social-posts', [$sp, 'index']);
+                Route::get('social-posts/accounts', [$sp, 'accounts'])->middleware('throttle:30,1');
+                Route::post('social-posts', [$sp, 'store'])->middleware('throttle:30,1');
+                Route::post('social-posts/{post}/retry', [$sp, 'retry'])->whereNumber('post');
+                Route::delete('social-posts/{post}', [$sp, 'destroy'])->whereNumber('post');
                 $flow = \App\Http\Controllers\Admin\EmailFlowController::class;
                 Route::get('flows', [$flow, 'index']);
                 Route::get('flows/{id}', [$flow, 'show'])->whereNumber('id');

@@ -99,6 +99,7 @@ export const sections: NavSection[] = [
     key: 'social', label: t('社媒'), icon: VideocamOutline,
     pages: [
       { name: 'social-videos', label: t('视频素材'), keywords: '短视频 图生视频 Klipmill 社媒 TikTok Reels social videos image to video' },
+      { name: 'social-posts', label: t('发布计划'), keywords: '发布 定时 排期 日历 GeeLark 云手机 TikTok Instagram YouTube social posts schedule calendar publish' },
     ],
   },
   {

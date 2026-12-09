@@ -10,6 +10,8 @@ import {
 } from 'naive-ui'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
+import { useRouter } from 'vue-router'
+import PublishDialog, { type PublishVideo } from './PublishDialog.vue'
 
 type Status = 'queued' | 'generating' | 'ready' | 'failed'
 interface ShotRow { image_id: number; line: string; duration: number; done: boolean; error: string | null }
@@ -210,6 +212,14 @@ async function savePost() {
     editing.saving = false
   }
 }
+// Publish
+const router = useRouter()
+const publishing = ref<PublishVideo | null>(null)
+function published(count: number) {
+  publishing.value = null
+  message.success(t('已加入发布计划（{0} 个账号）', [count]))
+  router.push({ name: 'social-posts' })
+}
 const mb = (bytes: number | null) => (bytes ? `${(bytes / 1048576).toFixed(1)} MB` : '')
 const ratioClass = (r: string) => ({ '9:16': 'tall', '1:1': 'square', '16:9': 'wide' })[r] ?? 'tall'
 </script>
@@ -327,6 +337,7 @@ const ratioClass = (r: string) => ({ '9:16': 'tall', '1:1': 'square', '16:9': 'w
               <div v-if="v.caption || v.hashtags.length" class="post">{{ postText(v) }}</div>
               <div class="btns">
                 <NButton v-if="v.status === 'ready' && v.video_url" size="tiny" secondary tag="a" :href="v.video_url" download target="_blank">{{ t('下载') }}</NButton>
+                <NButton v-if="v.status === 'ready'" size="tiny" type="primary" @click="publishing = v">{{ t('发布') }}</NButton>
                 <NButton v-if="v.caption || v.hashtags.length" size="tiny" secondary @click="copyPost(v)">{{ t('复制文案') }}</NButton>
                 <NButton size="tiny" quaternary @click="editPost(v)">{{ t('编辑文案') }}</NButton>
                 <NButton v-if="v.status === 'failed'" size="tiny" secondary @click="retry(v)">{{ t('重试') }}</NButton>
@@ -339,6 +350,8 @@ const ratioClass = (r: string) => ({ '9:16': 'tall', '1:1': 'square', '16:9': 'w
         <div v-if="meta.last_page > 1" class="pager"><NPagination v-model:page="filter.page" :page-count="meta.last_page" /></div>
       </template>
     </NCard>
+
+    <PublishDialog :video="publishing" @close="publishing = null" @done="published" />
 
     <NModal :show="!!editing.video" preset="card" :title="t('编辑发帖文案')" style="max-width: 560px" @update:show="(v: boolean) => { if (!v) editing.video = null }">
       <div class="msg">

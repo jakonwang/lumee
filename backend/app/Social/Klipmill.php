@@ -77,6 +77,45 @@ class Klipmill
         return $res->body();
     }
 
+    /**
+     * Social accounts the key's computer can post to (GeeLark cloud phones). online=false: Klipmill isn't open on it.
+     *
+     * @return array{online: bool, accounts: array<int, array{uid: string, name: string, platform: string, group?: string}>}
+     */
+    public function publishAccounts(): array
+    {
+        $body = $this->json($this->http(150)->get($this->url('/api/v1/publish/accounts')));
+
+        return ['online' => (bool) ($body['online'] ?? false), 'accounts' => (array) ($body['accounts'] ?? [])];
+    }
+
+    /**
+     * Hand an uploaded video to the computer, which posts it through a GeeLark cloud phone (now, or at $scheduleAt).
+     *
+     * @return array{id: string, state: string, error?: string, link?: string}
+     */
+    public function publish(string $fileId, string $fileName, string $accountUid, string $caption, ?string $scheduleAt, string $sourceRef): array
+    {
+        $res = $this->http(150)->post($this->url('/api/v1/publish/posts'), array_filter([
+            'fileId' => $fileId, 'fileName' => $fileName, 'accountUid' => $accountUid, 'caption' => $caption, 'scheduleAt' => $scheduleAt, 'sourceRef' => $sourceRef,
+        ], fn ($v) => $v !== null));
+
+        return (array) $this->json($res)['post'];
+    }
+
+    /**
+     * Where posts are now (the computer asks GeeLark first). online=false: nothing could be checked.
+     *
+     * @param  string[]  $ids
+     * @return array{online: bool, posts: array<int, array{id: string, state: string, error?: string, link?: string}>}
+     */
+    public function publishStatus(array $ids): array
+    {
+        $body = $this->json($this->http(150)->get($this->url('/api/v1/publish/posts'), ['ids' => implode(',', $ids)]));
+
+        return ['online' => (bool) ($body['online'] ?? false), 'posts' => (array) ($body['posts'] ?? [])];
+    }
+
     /** Checks the key: the account behind it */
     public function me(): array
     {

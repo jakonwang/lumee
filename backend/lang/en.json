@@ -1695,5 +1695,16 @@
   "镜头 :p0 生成失败：:p1": "Shot :p0 failed: :p1",
   "拼接失败：": "Stitching failed: ",
   "加字幕失败：": "Adding captions failed: ",
-  "这个商品还没有图片": "This product has no photos yet"
+  "这个商品还没有图片": "This product has no photos yet",
+  "视频还没生成好": "The video isn't ready yet",
+  "请先填写 Klipmill API Key": "Add your Klipmill API key first",
+  "视频文件已被删除": "The video file was deleted",
+  "电脑端一直不在线，没能发出：:p0": "The computer stayed offline, so it wasn't posted: :p0",
+  "电脑端的发布任务已被删除": "The post was deleted on the computer",
+  "超过 :p0 天没有发布结果，请在手机上确认": "No result after :p0 days. Check on the phone",
+  "只有失败的发布可以重试": "Only failed posts can be retried",
+  "发布结果未知，请在手机上确认": "The result is unknown. Check on the phone",
+  "发布失败": "Posting failed",
+  "最多提前 90 天定时": "Schedule at most 90 days ahead",
+  "已经交给云手机的发布不能在这里撤回": "A post already handed to the cloud phone can't be withdrawn here"
 }

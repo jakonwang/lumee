@@ -68,6 +68,7 @@ Schedule::command('lumee:outreach')->everyMinute()->withoutOverlapping();
 
 // Social videos: check Klipmill image-to-video tasks and keep the finished videos
 Schedule::command('lumee:social-videos')->everyMinute()->withoutOverlapping();
+Schedule::command('lumee:social-posts')->everyMinute()->withoutOverlapping();
 Schedule::command('lumee:outreach --replies')->everyTenMinutes()->withoutOverlapping();
 
 // Lead searches set to repeat every day
