@@ -35,6 +35,32 @@ class Klipmill
         return (array) $this->json($res)['job'];
     }
 
+    /**
+     * Stitch generated shots into one video, each kept to its length.
+     *
+     * @param  array<int, array{fileId: string, durationSec: int|float}>  $clips
+     */
+    public function compose(array $clips, string $aspectRatio): array
+    {
+        $res = $this->http(60)->post($this->url('/api/v1/ai/jobs'), ['kind' => 'compose', 'clips' => $clips, 'aspectRatio' => $aspectRatio, 'purpose' => 'lumee-social-video']);
+
+        return (array) $this->json($res)['job'];
+    }
+
+    /**
+     * Burn on-screen lines into a video at their times.
+     *
+     * @param  array<int, array{text: string, startSec: float, endSec: float}>  $captions
+     */
+    public function captions(string $videoFileId, array $captions): array
+    {
+        $res = $this->http(60)->post($this->url('/api/v1/ai/jobs'), [
+            'kind' => 'watermark', 'videoFileId' => $videoFileId, 'options' => ['captions' => $captions, 'captionPosition' => 'bottom'], 'purpose' => 'lumee-social-video',
+        ]);
+
+        return (array) $this->json($res)['job'];
+    }
+
     /** @return array{id: string, status: string, outputFileId?: string, outputMime?: string, error?: string} */
     public function job(string $id): array
     {

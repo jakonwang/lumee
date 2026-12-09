@@ -18,12 +18,18 @@ class SocialVideo extends Model
 
     public const DURATIONS = [5, 8, 10];
 
-    protected $fillable = ['product_id', 'product_image_id', 'prompt', 'aspect_ratio', 'duration_sec', 'status', 'klipmill_job_id', 'error',
-        'disk', 'path', 'size', 'created_by', 'submitted_at'];
+    /** Where a generating video is: its shots, the stitching, the burned-in captions */
+    public const STAGES = ['shots', 'compose', 'captions'];
+
+    /** Shots per video and their lengths (seconds) */
+    public const MAX_SHOTS = 5;
+
+    protected $fillable = ['product_id', 'product_image_id', 'prompt', 'aspect_ratio', 'duration_sec', 'shots', 'captions_on', 'caption', 'hashtags',
+        'status', 'stage', 'stage_job_id', 'klipmill_job_id', 'error', 'disk', 'path', 'size', 'created_by', 'submitted_at'];
 
     protected function casts(): array
     {
-        return ['duration_sec' => 'integer', 'size' => 'integer', 'submitted_at' => 'datetime'];
+        return ['duration_sec' => 'integer', 'size' => 'integer', 'submitted_at' => 'datetime', 'shots' => 'array', 'hashtags' => 'array', 'captions_on' => 'boolean'];
     }
 
     protected static function booted(): void

@@ -9,6 +9,7 @@ use App\Models\SocialVideo;
 use App\Social\Klipmill;
 use App\Social\KlipmillException;
 use App\Social\KlipmillSettings;
+use App\Social\SocialScript;
 use App\Social\SocialVideos;
 use App\Tenancy\CurrentStore;
 use Illuminate\Http\JsonResponse;
@@ -33,14 +34,15 @@ class SocialVideoController extends Controller
             'counts' => SocialVideo::selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
             'klipmill' => KlipmillSettings::status($store),
             'ratios' => SocialVideo::RATIOS,
+            'max_shots' => SocialVideo::MAX_SHOTS,
+            'ai' => \App\LeadFinder\LeadAi::ready($store),
             'durations' => SocialVideo::DURATIONS,
         ]);
     }
 
-    /** Product picker: products with their photos, and the prompt a video would get by default */
-    public function products(Request $request, CurrentStore $current, SocialVideos $videos): JsonResponse
+    /** Product picker: products with their photos */
+    public function products(Request $request): JsonResponse
     {
-        $store = $current->getOrFail();
         $q = trim((string) $request->query('q', ''));
         $products = Product::with('images')
             ->when($q !== '', fn ($query) => $query->where('title', 'like', '%'.addcslashes($q, '%_\\').'%'))
@@ -49,28 +51,54 @@ class SocialVideoController extends Controller
         return response()->json(['data' => $products->map(fn (Product $p) => [
             'id' => $p->id, 'title' => $p->title,
             'images' => $p->images->reject(fn ($i) => $i->isVideo())->values()->map(fn ($i) => ['id' => $i->id, 'url' => $i->url()]),
-            'prompt' => $videos->defaultPrompt($store, $p),
         ])]);
+    }
+
+    /** A script draft for a product (AI when the store has it, otherwise a template); nothing is saved */
+    public function plan(Request $request, CurrentStore $current, SocialScript $script): JsonResponse
+    {
+        $data = $request->validate(['product_id' => ['required', 'integer'], 'shots' => ['required', 'integer', 'min:1', 'max:'.SocialVideo::MAX_SHOTS]]);
+        $product = Product::findOrFail($data['product_id']);
+        try {
+            return response()->json(['data' => $script->plan($current->getOrFail(), $product, (int) $data['shots'])]);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['product_id' => $e->getMessage()]);
+        }
     }
 
     public function store(Request $request, CurrentStore $current, SocialVideos $videos): JsonResponse
     {
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
-            'image_id' => ['required', 'integer'],
-            'prompt' => ['nullable', 'string', 'max:2000'],
             'aspect_ratio' => ['required', Rule::in(SocialVideo::RATIOS)],
-            'duration_sec' => ['required', 'integer', Rule::in(SocialVideo::DURATIONS)],
+            'shots' => ['required', 'array', 'min:1', 'max:'.SocialVideo::MAX_SHOTS],
+            'shots.*.image_id' => ['required', 'integer'],
+            'shots.*.prompt' => ['nullable', 'string', 'max:2000'],
+            'shots.*.line' => ['nullable', 'string', 'max:120'],
+            'shots.*.duration' => ['required', 'integer', Rule::in(SocialVideo::DURATIONS)],
+            'captions_on' => ['boolean'],
+            'caption' => ['nullable', 'string', 'max:2200'],
+            'hashtags' => ['array', 'max:10'],
+            'hashtags.*' => ['string', 'max:40'],
         ]);
         $product = Product::findOrFail($data['product_id']);
-        $image = ProductImage::where('product_id', $product->id)->findOrFail($data['image_id']);
         try {
-            $video = $videos->make($current->getOrFail(), $product, $image, $data['prompt'] ?? null, $data['aspect_ratio'], (int) $data['duration_sec'], $request->user()?->id);
+            $video = $videos->make($current->getOrFail(), $product, $data['shots'], $data['aspect_ratio'], (bool) ($data['captions_on'] ?? true),
+                $data['caption'] ?? null, $data['hashtags'] ?? [], $request->user()?->id);
         } catch (RuntimeException $e) {
-            throw ValidationException::withMessages(['image_id' => $e->getMessage()]);
+            throw ValidationException::withMessages(['shots' => $e->getMessage()]);
         }
 
         return response()->json(['data' => $this->row($video->fresh(['product:id,title', 'image']))], 201);
+    }
+
+    /** The post caption and hashtags can change any time (they are not in the video) */
+    public function update(Request $request, SocialVideo $video): JsonResponse
+    {
+        $data = $request->validate(['caption' => ['nullable', 'string', 'max:2200'], 'hashtags' => ['array', 'max:10'], 'hashtags.*' => ['string', 'max:40']]);
+        $video->forceFill(['caption' => trim((string) ($data['caption'] ?? '')) ?: null, 'hashtags' => SocialScript::cleanHashtags($data['hashtags'] ?? [])])->save();
+
+        return response()->json(['data' => $this->row($video->fresh(['product:id,title', 'image']))]);
     }
 
     public function retry(SocialVideo $video, SocialVideos $videos): JsonResponse
@@ -119,6 +147,8 @@ class SocialVideoController extends Controller
             'aspect_ratio' => $v->aspect_ratio, 'duration_sec' => $v->duration_sec,
             'product' => $v->product ? ['id' => $v->product->id, 'title' => $v->product->title] : null,
             'image_url' => $v->image?->url(), 'video_url' => $v->url(), 'size' => $v->size,
+            'stage' => $v->stage, 'captions_on' => $v->captions_on, 'caption' => $v->caption, 'hashtags' => $v->hashtags ?? [],
+            'shots' => array_map(fn ($s) => ['image_id' => $s['image_id'], 'line' => $s['line'] ?? '', 'duration' => $s['duration'], 'done' => ! empty($s['file_id']), 'error' => $s['error'] ?? null], $v->shots ?? []),
             'created_at' => $v->created_at?->toIso8601String(),
         ];
     }

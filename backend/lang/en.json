@@ -1689,5 +1689,11 @@
   "Klipmill API Key 无效或已删除": "The Klipmill API key is invalid or was deleted",
   "Klipmill 暂时连不上（HTTP :p0）": "Klipmill can't be reached right now (HTTP :p0)",
   "Klipmill 暂时连不上，请稍后再试": "Klipmill can't be reached right now. Please try again later",
-  "Klipmill API Key 以 kmk_ 开头": "A Klipmill API key starts with kmk_"
+  "Klipmill API Key 以 kmk_ 开头": "A Klipmill API key starts with kmk_",
+  "一个视频需要 1 到 :p0 个镜头": "A video needs 1 to :p0 shots",
+  "镜头 :p0 的图片已被删除": "The photo of shot :p0 was deleted",
+  "镜头 :p0 生成失败：:p1": "Shot :p0 failed: :p1",
+  "拼接失败：": "Stitching failed: ",
+  "加字幕失败：": "Adding captions failed: ",
+  "这个商品还没有图片": "This product has no photos yet"
 }

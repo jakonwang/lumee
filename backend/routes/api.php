@@ -299,7 +299,9 @@ Route::prefix('admin')->group(function () {
                 $sv = \App\Http\Controllers\Admin\SocialVideoController::class;   // social videos (社媒素材): photo → video via Klipmill
                 Route::get('social-videos', [$sv, 'index']);
                 Route::get('social-videos/products', [$sv, 'products']);
+                Route::post('social-videos/plan', [$sv, 'plan'])->middleware('throttle:20,1');
                 Route::post('social-videos', [$sv, 'store'])->middleware('throttle:30,1');
+                Route::patch('social-videos/{video}', [$sv, 'update'])->whereNumber('video');
                 Route::post('social-videos/{video}/retry', [$sv, 'retry'])->whereNumber('video');
                 Route::delete('social-videos/{video}', [$sv, 'destroy'])->whereNumber('video');
                 Route::put('social-videos/settings', [$sv, 'saveSettings'])->middleware('throttle:10,1');
