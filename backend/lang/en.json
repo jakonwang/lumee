@@ -1676,5 +1676,18 @@
   "找不到这笔订单的 MoMo 付款记录，无法自动退款": "No MoMo payment found for this order, so it can’t be refunded automatically",
   "MoMo 退款失败：": "MoMo refund failed: ",
   "找不到这笔订单的 ZaloPay 付款记录，无法自动退款": "No ZaloPay payment found for this order, so it can’t be refunded automatically",
-  "ZaloPay 退款失败：": "ZaloPay refund failed: "
+  "ZaloPay 退款失败：": "ZaloPay refund failed: ",
+  "先填写 Klipmill API Key": "Enter a Klipmill API key first",
+  "请选择这个商品的一张图片": "Choose one of this product's photos",
+  "图片格式不支持": "This image format isn't supported",
+  "生成失败": "Generation failed",
+  "Klipmill 太久没有生成完成，请重试": "Klipmill took too long to finish. Please try again",
+  "只有失败的视频可以重试": "Only failed videos can be retried",
+  "原图已被删除，请重新生成": "The original photo was deleted. Please make a new video",
+  "Klipmill 返回的视频是空的": "Klipmill returned an empty video",
+  "提交到 Klipmill 失败": "Couldn't submit to Klipmill",
+  "Klipmill API Key 无效或已删除": "The Klipmill API key is invalid or was deleted",
+  "Klipmill 暂时连不上（HTTP :p0）": "Klipmill can't be reached right now (HTTP :p0)",
+  "Klipmill 暂时连不上，请稍后再试": "Klipmill can't be reached right now. Please try again later",
+  "Klipmill API Key 以 kmk_ 开头": "A Klipmill API key starts with kmk_"
 }

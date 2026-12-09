@@ -103,4 +103,8 @@ return [
     // Product research radar: Google Trends / Shopping through serpapi.com (stores can also set their own key)
     'serpapi' => ['key' => env('SERPAPI_KEY')],
 
+    // Klipmill cloud (image-to-video for social videos). The key is only used by stores the platform admin owns;
+    // other merchants enter their own Klipmill API key (Klipmill › 账号中心 › API Key).
+    'klipmill' => ['url' => env('KLIPMILL_URL') ?: 'http://127.0.0.1:18300', 'key' => env('KLIPMILL_API_KEY')],
+
 ];

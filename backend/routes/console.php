@@ -65,6 +65,9 @@ Schedule::command('lumee:market-fit')->dailyAt('04:55')->withoutOverlapping();
 
 // Outreach sequences: one email per store per run (each store's own pace and daily limit), replies every 10 minutes
 Schedule::command('lumee:outreach')->everyMinute()->withoutOverlapping();
+
+// Social videos: check Klipmill image-to-video tasks and keep the finished videos
+Schedule::command('lumee:social-videos')->everyMinute()->withoutOverlapping();
 Schedule::command('lumee:outreach --replies')->everyTenMinutes()->withoutOverlapping();
 
 // Lead searches set to repeat every day

@@ -7,7 +7,7 @@
 import type { Component } from 'vue'
 import {
   HomeOutline, ReceiptOutline, PricetagOutline, PeopleOutline, MegaphoneOutline, BarChartOutline,
-  StorefrontOutline, SettingsOutline, AppsOutline, BulbOutline, BriefcaseOutline, CashOutline,
+  StorefrontOutline, SettingsOutline, AppsOutline, BulbOutline, BriefcaseOutline, CashOutline, VideocamOutline,
 } from '@vicons/ionicons5'
 import { t } from '@/i18n'
 
@@ -93,6 +93,12 @@ export const sections: NavSection[] = [
       { name: 'loyalty', label: t('积分') },
       { name: 'leads', label: t('获客雷达'), keywords: 'B2B 客户开发 线索 leads prospecting b2b' },
       { name: 'outreach', label: t('开发信'), keywords: '邮件序列 跟进 冷邮件 自动发送 outreach cold email sequences follow-up' },
+    ],
+  },
+  {
+    key: 'social', label: t('社媒'), icon: VideocamOutline,
+    pages: [
+      { name: 'social-videos', label: t('视频素材'), keywords: '短视频 图生视频 Klipmill 社媒 TikTok Reels social videos image to video' },
     ],
   },
   {
