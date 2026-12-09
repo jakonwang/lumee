@@ -25,13 +25,20 @@ class Mailbox
     public function send(Store $store, string $to, ?string $toName, string $subject, string $body, array $thread = []): string
     {
         $s = MailboxSettings::raw($store);
-        $domain = Str::after($s['from_email'], '@') ?: 'localhost';
+        $platform = MailboxSettings::usesPlatform($store);
+        // Over the platform's SMTP the email must come from its verified address; replies go to the store's own address
+        $from = $platform ? (string) config('mail.from.address') : $s['from_email'];
+        $domain = Str::after($from, '@') ?: 'localhost';
         $messageId = Str::uuid()->toString().'@'.$domain;
         $email = (new Email())
-            ->from(new Address($s['from_email'], $s['from_name'] ?: $store->name))
+            ->from(new Address($from, $s['from_name'] ?: $store->name))
             ->to(new Address($to, (string) $toName))
             ->subject($subject)
             ->text($body);
+        $replyTo = $platform ? (filter_var($s['from_email'], FILTER_VALIDATE_EMAIL) ? $s['from_email'] : $store->owner?->email) : null;
+        if ($replyTo) {
+            $email->replyTo($replyTo);
+        }
         $h = $email->getHeaders();
         $h->addIdHeader('Message-ID', $messageId);
         if (! empty($thread['in_reply_to'])) {
@@ -42,9 +49,14 @@ class Mailbox
             $h->addTextHeader('List-Unsubscribe', '<'.$thread['unsubscribe'].'>');
             $h->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
         }
-        (new Mailer(Transport::fromDsn($this->dsn($store))))->send($email);
+        $this->deliver($store, $email);
 
         return $messageId;
+    }
+
+    protected function deliver(Store $store, Email $email): void
+    {
+        (new Mailer(Transport::fromDsn($this->dsn($store))))->send($email);
     }
 
     /**
@@ -97,8 +109,16 @@ class Mailbox
         $client->disconnect();
     }
 
-    private function dsn(Store $store): string
+    protected function dsn(Store $store): string
     {
+        if (MailboxSettings::usesPlatform($store)) {
+            $c = config('mail.mailers.smtp');
+            $port = (int) ($c['port'] ?? 587);
+            $scheme = ($c['scheme'] ?? null) === 'smtps' || $port === 465 ? 'smtps' : 'smtp';
+            $auth = filled($c['username'] ?? null) ? rawurlencode((string) $c['username']).':'.rawurlencode((string) ($c['password'] ?? '')).'@' : '';
+
+            return sprintf('%s://%s%s:%d', $scheme, $auth, $c['host'], $port);
+        }
         $s = MailboxSettings::raw($store);
         $password = MailboxSettings::smtpPassword($store) ?? throw new RuntimeException('还没有填写发信邮箱的密码');
         $scheme = $s['smtp_encryption'] === 'ssl' ? 'smtps' : 'smtp';   // smtp = STARTTLS when the server offers it

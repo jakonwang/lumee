@@ -40,9 +40,31 @@ final class MailboxSettings
 
     public static function canSend(Store $store): bool
     {
+        return (self::ownSmtp($store) || self::usesPlatform($store)) && trim(self::raw($store)['address']) !== '';
+    }
+
+    /** The store filled in a mailbox of its own */
+    public static function ownSmtp(Store $store): bool
+    {
         $r = self::raw($store);
 
-        return $r['smtp_host'] !== '' && filter_var($r['from_email'], FILTER_VALIDATE_EMAIL) && self::smtpPassword($store) !== null && trim($r['address']) !== '';
+        return $r['smtp_host'] !== '' && filter_var($r['from_email'], FILTER_VALIDATE_EMAIL) && self::smtpPassword($store) !== null;
+    }
+
+    /**
+     * The platform's SMTP (运营后台 › 平台设置 › 邮件发送) can carry this store's outreach: only for a store the platform
+     * admin owns. Other merchants' cold email must not go through the address every store's order emails come from.
+     */
+    public static function platformAvailable(Store $store): bool
+    {
+        return config('mail.default') === 'smtp' && filled(config('mail.mailers.smtp.host'))
+            && filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL) && (bool) $store->owner?->is_platform_admin;
+    }
+
+    /** No mailbox of its own: outreach goes out over the platform's SMTP */
+    public static function usesPlatform(Store $store): bool
+    {
+        return ! self::ownSmtp($store) && self::platformAvailable($store);
     }
 
     public static function canReadReplies(Store $store): bool
@@ -59,7 +81,9 @@ final class MailboxSettings
         unset($r['smtp_password'], $r['imap_password']);
 
         return [...$r, 'smtp_password_set' => self::smtpPassword($store) !== null, 'imap_password_set' => self::decrypt(self::raw($store)['imap_password']) !== null,
-            'can_send' => self::canSend($store), 'can_read_replies' => self::canReadReplies($store)];
+            'can_send' => self::canSend($store), 'can_read_replies' => self::canReadReplies($store),
+            'platform_available' => self::platformAvailable($store), 'platform_smtp' => self::usesPlatform($store),
+            'platform_from' => self::platformAvailable($store) ? (string) config('mail.from.address') : null];
     }
 
     public static function save(Store $store, array $data): void

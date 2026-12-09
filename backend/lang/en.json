@@ -1282,7 +1282,7 @@
   "近 :d 天发出 :s 封，退信 :b 封（:r%，上限 :m%）。继续发会让邮箱被当成垃圾邮件发件人，连订单邮件也可能进垃圾箱。": "In the last :d days :s emails went out and :b bounced (:r%, limit :m%). Sending on would get the mailbox marked as a spammer, and even order emails could land in spam.",
   "请清理名单里无效的邮箱；退信率降下来后会自动恢复发送。": "Remove the invalid addresses from your lists; sending resumes by itself once the bounce rate is back down.",
   "开发信退信率 :r%，已自动暂停发送：请清理名单里无效的邮箱": "Outreach bounce rate :r%, sending paused automatically: remove invalid addresses from your lists",
-  "开发信序列已启用，但还没有配置发件邮箱（SMTP）：客户加入序列后一封也发不出去": "Outreach sequences are active but no sending mailbox (SMTP) is set up: leads added to a sequence get no email",
+  "开发信序列已启用，但发信邮箱还不能用（没配 SMTP，或没填公司地址）：客户加入序列后一封也发不出去": "Outreach sequences are active but the sending mailbox is not ready (no SMTP, or no company address): leads added to a sequence get no email",
   "获客雷达的 Google 地图 Key 调用失败（Key 无效或没开结算），搜索已临时改用网页搜索：请在「获客设置」更换 Key": "The lead finder's Google Maps key is failing (invalid key or billing off); searches use web search for now: replace the key in lead finder settings",
   "昨天（:d）": "Yesterday (:d)",
   ":o 单，净销售额 :r，贡献利润 :c": ":o orders, net sales :r, contribution :c",

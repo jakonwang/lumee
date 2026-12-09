@@ -52,10 +52,12 @@ class OutreachController extends Controller
 
     public function saveMailbox(Request $request, CurrentStore $current): JsonResponse
     {
+        // A store that may use the platform's SMTP can leave its own mailbox empty (from_email is then the reply-to address)
+        $own = MailboxSettings::platformAvailable($current->getOrFail()) ? 'nullable' : 'required';
         $data = $request->validate([
             'from_name' => ['nullable', 'string', 'max:100'],
-            'from_email' => ['required', 'email', 'max:255'],
-            'smtp_host' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9.\-]+$/'],
+            'from_email' => [$own, 'email', 'max:255'],
+            'smtp_host' => [$own, 'string', 'max:255', 'regex:/^[A-Za-z0-9.\-]*$/'],
             'smtp_port' => ['required', 'integer', Rule::in([25, 465, 587, 2525])],
             'smtp_encryption' => ['required', Rule::in(['tls', 'ssl'])],
             'smtp_username' => ['nullable', 'string', 'max:255'],
@@ -75,7 +77,7 @@ class OutreachController extends Controller
             'address' => ['required', 'string', 'min:10', 'max:300'],
             'skip_consent_countries' => ['boolean'],
         ], ['address.required' => __('请填写公司地址：法律要求营销邮件写明发件人的实际地址'), 'smtp_host.regex' => __('服务器地址格式不对'), 'imap_host.regex' => __('服务器地址格式不对')]);
-        foreach (['from_name', 'smtp_username', 'imap_host', 'imap_username', 'signature'] as $k) {
+        foreach (['from_name', 'from_email', 'smtp_host', 'smtp_username', 'imap_host', 'imap_username', 'signature'] as $k) {
             $data[$k] = trim((string) ($data[$k] ?? ''));
         }
         MailboxSettings::save($current->getOrFail(), $data);

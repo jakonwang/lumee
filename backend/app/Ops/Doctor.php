@@ -133,7 +133,7 @@ class Doctor
             $add('outreach_bounce', 'warning', __('开发信退信率 :r%，已自动暂停发送：请清理名单里无效的邮箱', ['r' => $bounce['rate']]), 'outreach');
         }
         if (\App\Models\OutreachSequence::where('status', 'active')->exists() && ! \App\Outreach\MailboxSettings::canSend($store)) {
-            $add('outreach_mailbox', 'critical', __('开发信序列已启用，但还没有配置发件邮箱（SMTP）：客户加入序列后一封也发不出去'), 'outreach');
+            $add('outreach_mailbox', 'critical', __('开发信序列已启用，但发信邮箱还不能用（没配 SMTP，或没填公司地址）：客户加入序列后一封也发不出去'), 'outreach');
         }
         if (\App\Models\LeadSearch::where('created_at', '>=', now()->subDays(3))->where('error', 'like', '%Google 地图接口报错%')->exists()) {
             $add('google_key', 'warning', __('获客雷达的 Google 地图 Key 调用失败（Key 无效或没开结算），搜索已临时改用网页搜索：请在「获客设置」更换 Key'), 'leads');

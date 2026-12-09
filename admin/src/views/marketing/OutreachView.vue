@@ -22,6 +22,7 @@ interface Mailbox {
   imap_host: string; imap_port: number; imap_encryption: 'ssl' | 'tls' | 'none'; imap_username: string
   daily_limit: number; window_start: number; window_end: number; gap_minutes: number; signature: string; address: string; skip_consent_countries: boolean
   smtp_password_set: boolean; imap_password_set: boolean; can_send: boolean; can_read_replies: boolean
+  platform_available: boolean; platform_smtp: boolean; platform_from: string | null
 }
 interface Enrollment { id: number; email: string; name: string | null; country: string | null; step: number; status: string; next_at: string | null; last_sent_at: string | null; error: string | null; score: number | null }
 
@@ -199,7 +200,8 @@ const statusOptions = computed(() => Object.entries(STATUS).map(([value, label])
               <NTag v-if="mailbox.can_send" size="small" :bordered="false" :type="mailbox.can_read_replies ? 'success' : 'default'">{{ mailbox.can_read_replies ? t('自动识别回复') : t('未设置收信，不能识别回复') }}</NTag>
             </div>
             <div class="muted">
-              <template v-if="mailbox.from_email">{{ mailbox.from_name }} &lt;{{ mailbox.from_email }}&gt; · </template>
+              <template v-if="mailbox.platform_smtp">{{ t('通过平台 SMTP 发送（{0}）', [mailbox.platform_from]) }}<template v-if="mailbox.from_email">{{ t('，回复发到 {0}', [mailbox.from_email]) }}</template> · </template>
+              <template v-else-if="mailbox.from_email">{{ mailbox.from_name }} &lt;{{ mailbox.from_email }}&gt; · </template>
               {{ t('今天已发 {0} / {1} 封 · 每封间隔至少 {2} 分钟 · 对方当地 {3}:00–{4}:00、工作日', [sentToday, mailbox.daily_limit, mailbox.gap_minutes, mailbox.window_start, mailbox.window_end]) }}
             </div>
           </div>
@@ -207,7 +209,10 @@ const statusOptions = computed(() => Object.entries(STATUS).map(([value, label])
         </div>
       </NCard>
 
-      <NAlert v-if="!mailbox.can_send" type="info" :bordered="false">
+      <NAlert v-if="!mailbox.can_send && mailbox.platform_available" type="warning" :bordered="false">
+        {{ t('可以直接用平台 SMTP 发送：点「设置邮箱」，填写公司地址和接收回复的邮箱即可，SMTP 留空。') }}
+      </NAlert>
+      <NAlert v-else-if="!mailbox.can_send" type="info" :bordered="false">
         {{ t('建议用公司域名的邮箱（例如 sales@你的公司.com），并在域名里设置好 SPF、DKIM。新邮箱先从每天 20–30 封开始，几周后再慢慢加量，免得被当成垃圾邮件。') }}
       </NAlert>
 
@@ -247,6 +252,9 @@ const statusOptions = computed(() => Object.entries(STATUS).map(([value, label])
           <label>{{ t('发件人名称') }}<NInput v-model:value="(mb.from_name as string)" placeholder="Fiona Wang" /></label>
           <label>{{ t('发件邮箱') }}<NInput v-model:value="(mb.from_email as string)" placeholder="sales@yourfactory.com" /></label>
         </div>
+        <NAlert v-if="mailbox?.platform_available" type="info" :bordered="false">
+          {{ t('SMTP 可以留空：留空时用平台 SMTP 发送（发件地址 {0}），上面的发件邮箱用来接收回复。', [mailbox.platform_from]) }}
+        </NAlert>
         <div class="sec">{{ t('发信服务器（SMTP）') }}</div>
         <div class="grid3">
           <label>{{ t('服务器') }}<NInput v-model:value="(mb.smtp_host as string)" placeholder="smtp.gmail.com" /></label>

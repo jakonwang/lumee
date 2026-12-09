@@ -106,6 +106,43 @@ class OutreachTest extends TestCase
         $this->as()->getJson('/api/admin/outreach')->assertJsonPath('mailbox.smtp_password_set', true)->assertJsonPath('mailbox.daily_limit', 20);
     }
 
+    public function test_the_platform_admins_store_can_send_over_the_platform_smtp(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp.platform.example', 'mail.mailers.smtp.port' => 465,
+            'mail.mailers.smtp.username' => 'apikey', 'mail.mailers.smtp.password' => 'p@ss', 'mail.from.address' => 'no-reply@platform.example']);
+        $body = ['from_name' => 'Fiona', 'from_email' => 'fiona@factory.example', 'smtp_host' => '', 'smtp_port' => 587, 'smtp_encryption' => 'tls',
+            'daily_limit' => 10, 'window_start' => 9, 'window_end' => 17, 'gap_minutes' => 5, 'address' => 'No. 1 Industrial Rd, Shenzhen, China'];
+
+        // An ordinary merchant: needs a mailbox of its own
+        $this->as()->putJson('/api/admin/outreach/mailbox', $body)->assertStatus(422)->assertJsonValidationErrors('smtp_host');
+        $this->as()->getJson('/api/admin/outreach')->assertJsonPath('mailbox.platform_available', false)->assertJsonPath('mailbox.can_send', false);
+
+        // The platform admin's own store: SMTP may stay empty, the platform's carries the email, replies come back to the store
+        \App\Models\User::where('email', 'a@example.com')->update(['is_platform_admin' => true]);
+        $this->as()->putJson('/api/admin/outreach/mailbox', $body)->assertOk()
+            ->assertJsonPath('mailbox.can_send', true)->assertJsonPath('mailbox.platform_smtp', true)->assertJsonPath('mailbox.platform_from', 'no-reply@platform.example');
+
+        $box = new class extends Mailbox
+        {
+            public ?\Symfony\Component\Mime\Email $sent = null;
+
+            public string $via = '';
+
+            protected function deliver(Store $store, \Symfony\Component\Mime\Email $email): void
+            {
+                $this->sent = $email;
+                $this->via = $this->dsn($store);
+            }
+        };
+        $box->send($this->store()->fresh(), 'buyer@shop.example', 'Buyer', 'Hello', 'Body');
+        $this->assertSame('no-reply@platform.example', $box->sent->getFrom()[0]->getAddress());
+        $this->assertSame('fiona@factory.example', $box->sent->getReplyTo()[0]->getAddress());
+        $this->assertSame('smtps://apikey:p%40ss@smtp.platform.example:465', $box->via);
+
+        // Without a company address it still can't send (CAN-SPAM)
+        $this->as()->putJson('/api/admin/outreach/mailbox', [...$body, 'address' => ''])->assertStatus(422)->assertJsonValidationErrors('address');
+    }
+
     public function test_enrol_send_follow_up_and_stop_on_reply(): void
     {
         $this->mailbox(['daily_limit' => 2]);
