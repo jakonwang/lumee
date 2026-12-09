@@ -67,8 +67,19 @@ class SerpApi
     /** Google web results (organic_results) for a query in a country and language. */
     public function google(string $q, string $country, string $language, int $start = 0): array
     {
-        return $this->get(['engine' => 'google', 'q' => $q, 'gl' => strtolower($country), 'hl' => $language, 'start' => $start ?: null]);
+        try {
+            return $this->get(['engine' => 'google', 'q' => $q, 'gl' => strtolower($country), 'hl' => $language, 'start' => $start ?: null]);
+        } catch (RuntimeException $e) {
+            // One query with no results (say "site:instagram.com … Toronto") is an empty page, not a failed search:
+            // the other queries of a lead or creator search still count
+            if ($e->getMessage() === self::NO_RESULTS) {
+                return ['organic_results' => []];
+            }
+            throw $e;
+        }
     }
+
+    private const NO_RESULTS = '没有搜到数据';
 
     /** Days a result is reused before SerpApi is asked again (each search is billed); trends and web results move slowly */
     public const CACHE_DAYS = ['google_trends' => 7, 'google_shopping' => 3, 'google' => 7];
@@ -96,7 +107,7 @@ class SerpApi
             throw new RuntimeException(match (true) {
                 $res->status() === 401 || str_contains($err, 'Invalid API key') => 'SerpApi Key 无效',
                 $res->status() === 429 || str_contains($err, 'run out of searches') => 'SerpApi 搜索额度已用完',
-                str_contains($err, "hasn't returned any results") => '没有搜到数据',
+                str_contains($err, "hasn't returned any results") => self::NO_RESULTS,
                 default => 'SerpApi 请求失败：'.mb_substr($err, 0, 120),
             });
         }

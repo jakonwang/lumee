@@ -44,6 +44,9 @@ class LeadChannelsTest extends TestCase
         if (str_contains($url, 'serpapi.com')) {
             parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
             $this->serpQueries[] = $q['q'];
+            if (str_contains($q['q'], 'Nowhere')) {
+                return $json(['error' => "Google hasn't returned any results for this query."]);
+            }
 
             return $json(['organic_results' => match (true) {
                 str_starts_with($q['q'], 'site:instagram.com') => [
@@ -124,6 +127,19 @@ class LeadChannelsTest extends TestCase
         $this->assertSame('web', $search->source);
         $this->assertStringContainsString('API key not valid', (string) $search->error);
         $this->assertGreaterThan(0, Lead::withoutGlobalScope('store')->count());
+    }
+
+    public function test_a_query_without_results_does_not_fail_the_whole_search(): void
+    {
+        $this->as()->putJson('/api/admin/lead-finder/settings', ['serpapi_key' => 'serp-test', 'ai_auto' => false])->assertOk();
+        $this->as()->postJson('/api/admin/lead-searches', [
+            'industry' => 'custom', 'keywords' => ['fundas mayoreo'], 'country' => 'MX', 'cities' => ['Nowhere', 'Monterrey'], 'source' => 'web', 'channels' => ['web'],
+        ])->assertCreated();
+
+        $search = LeadSearch::withoutGlobalScope('store')->first();
+        $this->assertSame('done', $search->status, (string) $search->error);
+        $this->assertSame(['fundas mayoreo Nowhere', 'fundas mayoreo Monterrey'], $this->serpQueries);
+        $this->assertGreaterThan(0, $search->found);
     }
 
     public function test_search_needs_a_serpapi_key_and_channels(): void
