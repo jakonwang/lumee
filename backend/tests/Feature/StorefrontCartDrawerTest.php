@@ -120,7 +120,7 @@ class StorefrontCartDrawerTest extends TestCase
         $this->assertStringContainsString('<aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cd-title" hidden', $html);
         $this->assertStringContainsString('data-url="/cart.json"', $html);
         $this->assertMatchesRegularExpression('~<a class="bag" href="/cart" data-bag aria-label="[^"]+" data-cart-open aria-controls="cart-drawer">~', $html);   // still a link without JS
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html);
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html);
         // The cart page itself is unchanged
         $this->front()->get(self::HOST.'/cart')->assertOk()->assertSee('Your bag');
     }
@@ -155,7 +155,7 @@ class StorefrontCartDrawerTest extends TestCase
         $this->assertMatchesRegularExpression('~name="variant_id" value="\d+" data-price="\$129.00"\s+disabled~', $frag);   // gold is sold out
         $this->assertMatchesRegularExpression('~name="variant_id" value="\d+" data-price="\$99.00"\s+checked~', $frag);
         $this->assertStringContainsString('<div class="qa-price" data-qa-price>$99.00</div>', $frag);
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $frag);
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $frag);
         $this->front()->get(self::HOST.'/products/nope/quick-add')->assertNotFound();
 
     }

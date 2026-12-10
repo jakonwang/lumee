@@ -37,7 +37,7 @@ class ContentScorer
         $banned = array_values(array_filter($kit->bannedWords(), fn ($w) => $w !== '' && mb_stripos($title, $w) !== false));
         $add('title_words', 'title', 5, $banned ? 0 : 1, '标题里有不该出现的词：'.implode('、', $banned));
         $shouting = $title !== '' && mb_strtoupper($title) === $title && preg_match('/[A-Z]{4,}/', $title);
-        $foreign = ! str_starts_with((string) $store->locale, 'zh') && preg_match('/\p{Han}/u', $title);
+        $foreign = ! str_starts_with((string) $store->locale, 'zh') && preg_match('/\p{sc=Han}/u', $title);
         $add('title_style', 'title', 5, $shouting || $foreign ? 0 : 1, $foreign ? '标题里有中文，需要翻译' : '标题全是大写');
 
         // Images (30)
@@ -53,7 +53,7 @@ class ContentScorer
         // Description (20)
         $add('desc_length', 'description', 8, mb_strlen($text) / 200, '描述太短，建议至少 200 个字符，写清材质、尺寸和用途');
         $add('desc_bullets', 'description', 6, preg_match('#<li\b#i', $html) ? 1 : 0, '描述里没有要点列表，买家不容易扫读');
-        $supplier = preg_match('#<img\b|<a\b|\p{Han}#u', $html) && ! str_starts_with((string) $store->locale, 'zh');
+        $supplier = preg_match('#<img\b|<a\b|\p{sc=Han}#u', $html) && ! str_starts_with((string) $store->locale, 'zh');
         $add('desc_clean', 'description', 6, $supplier ? 0 : 1, '描述里有外部图片、链接或中文，像是供应商原文');
 
         // Attributes (15): structured specs of the line's template, highlights, type and tags, weight

@@ -73,7 +73,7 @@ class Cleaner
         $d['vendor'] = null;   // the supplier's brand is not ours
 
         // What needs a person
-        if (! $zh && preg_match('/\p{Han}/u', $d['title'].' '.strip_tags($d['description']))) {
+        if (! $zh && preg_match('/\p{sc=Han}/u', $d['title'].' '.strip_tags($d['description']))) {
             $notes[] = ['type' => 'translate', 'message' => '标题或描述里有中文，需要翻译（可以用 AI 优化）'];
         }
         if ($brands = $this->brands($d['title'].' '.strip_tags($d['description']))) {

@@ -113,7 +113,7 @@ class StorefrontSearchOverlayTest extends TestCase
         $this->assertMatchesRegularExpression('~<a class="bag" href="/search" aria-label="Search" title="Search" data-search-open aria-controls="search-ov" aria-expanded="false">~', $html);
         // The overlay sits inside the header (it opens under it)
         $this->assertLessThan(strpos($html, '</header>'), strpos($html, 'id="search-ov"'));
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html);
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', json_encode($this->suggest('a'), JSON_UNESCAPED_UNICODE));
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html);
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', json_encode($this->suggest('a'), JSON_UNESCAPED_UNICODE));
     }
 }

@@ -163,7 +163,7 @@ class ThemeDesignSystemTest extends TestCase
             $this->assertGreaterThanOrEqual(2, $schemes, "$key alternates colour bands");
             $text = json_encode($p['sections']).json_encode($p['settings']);
             $this->assertStringNotContainsStringIgnoringCase('vermeil', $text, $key);
-            $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $text, $key);
+            $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $text, $key);
         }
 
         // The preset list offers Maison's styles for later switching
@@ -185,7 +185,7 @@ class ThemeDesignSystemTest extends TestCase
             $p = collect($res['data'])->firstWhere('key', $key);
             $this->assertNotNull($p, $key);
             $html = $this->front()->get(self::HOST.substr($p['preview_url'], strpos($p['preview_url'], '/?')))->assertOk()->getContent();
-            $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, $key);
+            $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, $key);
             $this->assertStringContainsString('Sterling Huggie Hoops', $html, $key);
             $this->assertStringContainsString('scheme-s', $html, $key);
             $this->assertStringContainsString('--page-width: 1440px', $html, $key);

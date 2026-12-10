@@ -43,7 +43,7 @@ class ThemeMaisonSchemaTest extends TestCase
                     $labels[] = $b['label'];
                 }
                 foreach ($labels as $l) {
-                    $this->assertTrue(! preg_match('/\p{Han}/u', $l) || isset($en[$l]), "$theme $type: no English for $l");
+                    $this->assertTrue(! preg_match('/\p{sc=Han}/u', $l) || isset($en[$l]), "$theme $type: no English for $l");
                 }
             }
         }

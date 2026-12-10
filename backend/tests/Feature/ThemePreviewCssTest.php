@@ -93,7 +93,7 @@ class ThemePreviewCssTest extends TestCase
         $html = $this->get($url)->assertOk()->getContent();
         $this->assertStringContainsString('lumee-section-bar', $html);
         $this->assertStringContainsString('lumee:section-action', $html);
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html);
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html);
     }
 
     public function test_returns_the_cleaned_theme_custom_css(): void

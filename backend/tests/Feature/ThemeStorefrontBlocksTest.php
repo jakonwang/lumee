@@ -178,6 +178,8 @@ class ThemeStorefrontBlocksTest extends TestCase
         $html = preg_replace('/<!--.*?-->/s', '', $html);
         $html = preg_replace('/\s(data-block-id|data-init)(="[^"]*")?/', '', $html);
         $html = preg_replace('/name="_token" value="[^"]*"/', 'name="_token" value=""', $html);
+        // libxml2 before 2.14 writes an attribute holding " in single quotes; 2.14+ writes "…&quot;…". Compare in the newer form.
+        $html = preg_replace_callback("/=\'([^\'<>]*)\'/", fn ($m) => '="'.str_replace('"', '&quot;', $m[1]).'"', $html);
         $html = preg_replace('/\s+/', ' ', $html);
         $html = preg_replace('/>\s+</', '><', $html);
 
@@ -238,7 +240,7 @@ class ThemeStorefrontBlocksTest extends TestCase
 
     private function assertNoHan(string $html, string $where = ''): void
     {
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, "Chinese in $where");
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, "Chinese in $where");
     }
 
     public function test_blocks_render_in_order_hidden_ones_are_left_out_and_carry_their_ids(): void

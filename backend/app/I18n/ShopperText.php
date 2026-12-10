@@ -95,7 +95,7 @@ class ShopperText
 
             return false;
         }
-        if (! is_string($value) || ! preg_match('/\p{Han}/u', $value)) {
+        if (! is_string($value) || ! preg_match('/\p{sc=Han}/u', $value)) {
             return false;
         }
 

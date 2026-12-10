@@ -117,7 +117,7 @@ class ThemeMaisonSectionsTest extends TestCase
 
     private function assertNoHan(string $html, string $where): void
     {
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, "Chinese in $where");
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, "Chinese in $where");
     }
 
     public function test_the_four_sections_render_on_every_theme_and_skip_blocks_without_pictures(): void

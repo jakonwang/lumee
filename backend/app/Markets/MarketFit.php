@@ -197,7 +197,7 @@ class MarketFit
         if ($keyword === '') {
             return 0;
         }
-        if (preg_match('/\p{Han}|\p{Hiragana}|\p{Katakana}/u', $keyword)) {
+        if (preg_match('/\p{sc=Han}|\p{Hiragana}|\p{Katakana}/u', $keyword)) {
             return str_contains($text, $keyword) ? 1 : 0;
         }
         $words = array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', $keyword), fn ($w) => mb_strlen($w) >= 2));

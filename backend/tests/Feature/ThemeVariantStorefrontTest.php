@@ -46,7 +46,7 @@ class ThemeVariantStorefrontTest extends TestCase
     private function page(string $path): string
     {
         $html = $this->front()->get(self::HOST.$path)->assertOk()->getContent();
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, "Chinese on $path");
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, "Chinese on $path");
 
         return $html;
     }

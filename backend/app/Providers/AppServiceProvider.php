@@ -83,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
         // Chinese typed or collected into anything shoppers see is translated into the store's language after saving
         \App\I18n\ShopperText::watch();
         // Storefront messages in a language without its own line for a Chinese key fall back to English, never Chinese
-        \Illuminate\Support\Facades\Lang::handleMissingKeysUsing(fn (string $key, array $replace, ?string $locale) => $locale !== 'zh_CN' && $locale !== 'en' && preg_match('/\p{Han}/u', $key)
+        \Illuminate\Support\Facades\Lang::handleMissingKeysUsing(fn (string $key, array $replace, ?string $locale) => $locale !== 'zh_CN' && $locale !== 'en' && preg_match('/\p{sc=Han}/u', $key)
             ? trans($key, [], 'en') : null);
 
         foreach (self::RATE_LIMITS as $name => $perMinute) {

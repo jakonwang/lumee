@@ -209,6 +209,6 @@ class OperatorChat
     /** Chinese, unless the owner writes in a Latin-script language */
     private function say(string $userText, string $zh, string $en): string
     {
-        return preg_match('/\p{Han}/u', $userText) || ! preg_match('/[a-z]/i', $userText) ? $zh : $en;
+        return preg_match('/\p{sc=Han}/u', $userText) || ! preg_match('/[a-z]/i', $userText) ? $zh : $en;
     }
 }

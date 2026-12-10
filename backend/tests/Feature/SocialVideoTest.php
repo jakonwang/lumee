@@ -265,7 +265,7 @@ class SocialVideoTest extends TestCase
         $this->assertSame([$iids[0], $iids[1], $iids[0]], array_column($d['shots'], 'image_id'));
         $this->assertSame(['Gold Hoops', 'See every detail up close', 'Shop the link in bio'], array_column($d['shots'], 'line'));
         $this->assertContains('earrings', $d['hashtags']);
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', json_encode($d), 'shoppers see it: English');
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', json_encode($d), 'shoppers see it: English');
     }
 
     public function test_script_draft_from_ai_uses_the_photos_and_keeps_the_product_unchanged(): void

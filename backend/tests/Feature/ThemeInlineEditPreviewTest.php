@@ -41,7 +41,7 @@ class ThemeInlineEditPreviewTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withoutMiddleware(ValidateCsrfToken::class);
         $html = $this->get(self::HOST.$path)->assertOk()->getContent();
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, "Chinese on $path");
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, "Chinese on $path");
 
         return $html;
     }

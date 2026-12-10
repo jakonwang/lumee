@@ -176,8 +176,8 @@ class Sourcing
         $words = preg_split('/[\s,，、\/|+\-]+/u', mb_strtolower($keyword), -1, PREG_SPLIT_NO_EMPTY);
         $need = [];
         foreach ($words as $w) {
-            if (preg_match('/\p{Han}/u', $w)) {
-                $han = preg_replace('/[^\p{Han}]/u', '', $w);
+            if (preg_match('/\p{sc=Han}/u', $w)) {
+                $han = preg_replace('/[^\p{sc=Han}]/u', '', $w);
                 $len = mb_strlen($han);
                 if ($len <= 2) {
                     $need[] = [$han];
@@ -193,7 +193,7 @@ class Sourcing
         }
         $hit = 0;
         foreach ($need as $pieces) {
-            $found = count(array_filter($pieces, fn ($p) => $p !== '' && preg_match('/'.(preg_match('/\p{Han}/u', $p) ? '' : '(?<![\p{L}\p{N}])').preg_quote($p, '/').'/u', $title)));
+            $found = count(array_filter($pieces, fn ($p) => $p !== '' && preg_match('/'.(preg_match('/\p{sc=Han}/u', $p) ? '' : '(?<![\p{L}\p{N}])').preg_quote($p, '/').'/u', $title)));
             if ($found >= max(1, (int) ceil(count($pieces) / 2))) {
                 $hit++;
             }

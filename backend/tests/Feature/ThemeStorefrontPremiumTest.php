@@ -103,7 +103,7 @@ class ThemeStorefrontPremiumTest extends TestCase
             $this->assertStringContainsString('The Gold Edit', $html);
             $this->assertStringContainsString('925 Sterling Silver', $html);
             $this->assertStringContainsString('18K Gold Plated', $html);
-            $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html, "$theme storefront shows Chinese");
+            $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html, "$theme storefront shows Chinese");
             // No product photos and no uploads: text tiles, never an empty picture frame for shoppers
             $this->assertStringNotContainsString('class="gg-img gg-ph"', $html);
         }
@@ -173,7 +173,7 @@ class ThemeStorefrontPremiumTest extends TestCase
         $this->assertStringNotContainsString('javascript:', $html);
         $this->assertStringContainsString('Letters from the studio', $html);
         $this->assertStringContainsString('action="/newsletter#footer-newsletter"', $html);
-        $this->assertDoesNotMatchRegularExpression('/\p{Han}/u', $html);
+        $this->assertDoesNotMatchRegularExpression('/\p{sc=Han}/u', $html);
 
         // Default (centred) footer: the flat link row as before
         $c['settings']['footer']['layout'] = 'centered';

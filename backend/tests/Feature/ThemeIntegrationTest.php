@@ -30,7 +30,7 @@ class ThemeIntegrationTest extends TestCase
     private function img(): int { return $this->as()->post('/api/admin/uploads/images', ['file' => UploadedFile::fake()->image('p.jpg', 800, 1000)])->assertCreated()->json('data.id'); }
     private function noHan(string $html, string $msg): void
     {
-        if (preg_match_all('/.{0,60}\p{Han}+.{0,60}/u', $html, $m)) $this->fail($msg.': '.implode(' | ', array_slice($m[0], 0, 5)));
+        if (preg_match_all('/.{0,60}\p{sc=Han}+.{0,60}/u', $html, $m)) $this->fail($msg.': '.implode(' | ', array_slice($m[0], 0, 5)));
         $this->assertTrue(true);
     }
 
