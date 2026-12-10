@@ -294,10 +294,20 @@ const funnel = computed(() => {
   const s = stats.value
   if (!s) return []
   return [
-    { label: t('线索'), value: s.total }, { label: t('有邮箱'), value: s.with_email }, { label: t('已联系'), value: s.contacted },
-    { label: t('已回复'), value: s.replied }, { label: t('成交'), value: s.won },
+    { key: 'all', label: t('线索'), value: s.total }, { key: 'email', label: t('有邮箱'), value: s.with_email },
+    { key: 'contacted', label: t('已联系'), value: s.contacted, status: 'contacted,replied,qualified,won' },
+    { key: 'replied', label: t('已回复'), value: s.replied, status: 'replied,qualified,won' }, { key: 'won', label: t('成交'), value: s.won, status: 'won' },
   ]
 })
+/** Funnel stages count everything at or past that stage, so their filters cover several statuses. */
+const STAGE_LABELS: Record<string, string> = { 'contacted,replied,qualified,won': t('已联系及之后'), 'replied,qualified,won': t('已回复及之后') }
+const statusOptions = computed(() => STAGE_LABELS[filters.status ?? ''] ? [{ label: STAGE_LABELS[filters.status!], value: filters.status! }, ...STATUS_OPTIONS] : STATUS_OPTIONS)
+const funnelOn = (f: { key: string; status?: string }) => f.key === 'email' ? filters.has_email && !filters.status : f.status ? filters.status === f.status : false
+function showStage(f: { key: string; status?: string }) {
+  Object.assign(filters, { status: f.status ?? null, has_email: f.key === 'email', due: false })
+  view.value = 'list'
+  document.querySelector('.table-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 onMounted(async () => {
   const metaReq = http.get('/lead-finder/meta')
@@ -344,10 +354,10 @@ onBeforeUnmount(() => clearTimeout(poll))
         <div class="kpi wide">
           <div class="k-label">{{ t('跟进漏斗') }}</div>
           <div class="funnel">
-            <div v-for="(f, i) in funnel" :key="f.label" class="f-step">
+            <button v-for="(f, i) in funnel" :key="f.key" type="button" class="f-step" :class="{ on: funnelOn(f) }" :title="t('点击查看这些线索')" @click="showStage(f)">
               <div class="f-bar"><div class="f-fill" :style="{ width: `${funnel[0].value ? Math.max(4, (100 * f.value) / funnel[0].value) : 0}%`, opacity: 1 - i * 0.15 }" /></div>
               <div class="f-meta"><span>{{ f.label }}</span><b>{{ f.value }}</b></div>
-            </div>
+            </button>
           </div>
         </div>
       </template>
@@ -473,7 +483,7 @@ onBeforeUnmount(() => clearTimeout(poll))
             <template #prefix><NIcon><SearchOutline /></NIcon></template>
           </NInput>
           <NSelect v-model:value="filters.segment" size="small" clearable :options="SEGMENT_OPTIONS" :placeholder="t('客户类型')" style="width: 130px" />
-          <NSelect v-model:value="filters.status" size="small" clearable :options="STATUS_OPTIONS" :placeholder="t('状态')" style="width: 110px" />
+          <NSelect v-model:value="filters.status" size="small" clearable :options="statusOptions" :placeholder="t('状态')" style="width: 130px" />
           <NSelect v-model:value="filters.country" size="small" clearable filterable :options="countryOptions" :placeholder="t('国家')" style="width: 150px" />
           <NSelect v-model:value="filters.search_id" size="small" clearable :options="searchOptions" :placeholder="t('搜索任务')" style="width: 170px" />
           <NCheckbox v-model:checked="filters.has_email" size="small">{{ t('有邮箱') }}</NCheckbox>
@@ -545,8 +555,11 @@ onBeforeUnmount(() => clearTimeout(poll))
 .k-label { font-size: 12px; color: var(--ink-muted); }
 .k-val { font-family: var(--font-display); font-size: 26px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .k-sub { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
-.funnel { display: grid; gap: 3px; margin-top: 6px; }
-.f-step { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 10px; line-height: 1.35; }
+.funnel { display: grid; gap: 1px; margin: 4px -6px 0; }
+.f-step { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 10px; line-height: 1.3; padding: 1px 6px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color .15s; }
+.f-step:hover { background: var(--brand-50); }
+.f-step.on { background: var(--brand-50); }
+.f-step.on .f-meta span { color: var(--brand-700); font-weight: 600; }
 .f-bar { height: 6px; background: #EEF2EF; border-radius: 99px; overflow: hidden; }
 .f-fill { height: 100%; background: var(--brand-600); border-radius: 99px; transition: width .4s; }
 .f-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-muted); }

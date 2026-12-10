@@ -33,7 +33,11 @@ watch(() => props.id, async (id) => {
   lead.value = null
   draft.value = null
   tab.value = 'overview'
-  if (id) lead.value = (await http.get(`/leads/${id}`)).data.data
+  if (id) {
+    lead.value = (await http.get(`/leads/${id}`)).data.data
+    // A lead that wrote back opens on its follow-up log, where the reply is.
+    if (lead.value?.status === 'replied') tab.value = 'timeline'
+  }
 }, { immediate: true })
 
 async function patch(body: Record<string, unknown>) {
