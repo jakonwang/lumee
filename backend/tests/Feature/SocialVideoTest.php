@@ -6,6 +6,7 @@ use App\LeadFinder\LeadAi;
 use App\Models\ProductImage;
 use App\Models\SocialVideo;
 use App\Models\Store;
+use App\Social\KlipmillSettings;
 use App\Tenancy\CurrentStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -146,6 +147,31 @@ class SocialVideoTest extends TestCase
         $this->assertStringNotContainsString(self::KEY, $this->as($this->a)->getJson('/api/admin/social-videos')->getContent());
 
         $this->as($this->a)->putJson('/api/admin/social-videos/settings', ['api_key' => ''])->assertOk()->assertJsonPath('klipmill.connected', false);
+    }
+
+    public function test_klipmill_is_reached_on_its_own_site_unless_overridden(): void
+    {
+        $this->assertSame('https://www.klipmill.com', (require base_path('config/services.php'))['klipmill']['url'] ?? null,
+            'without KLIPMILL_URL the key is checked against Klipmill itself, not a local dev port');
+    }
+
+    public function test_a_klipmill_connection_failure_says_what_went_wrong(): void
+    {
+        config(['services.klipmill.url' => 'http://127.0.0.1:18300']);
+        $cases = [
+            'cURL error 7: Failed to connect to 127.0.0.1 port 18300 after 0 ms: Connection refused' => '127.0.0.1:18300 拒绝连接',
+            'cURL error 6: Could not resolve host: klipmill.invalid' => '找不到 Klipmill 服务地址 127.0.0.1:18300',
+            'cURL error 28: Operation timed out after 15001 milliseconds' => '连接 Klipmill 超时',
+            'cURL error 35: OpenSSL SSL_connect: SSL_ERROR_SYSCALL' => '建立安全连接失败',
+            'cURL error 56: Recv failure' => 'Klipmill 暂时连不上，请稍后再试',
+        ];
+        foreach ($cases as $raw => $shown) {
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException($raw));
+            $res = $this->as($this->a)->putJson('/api/admin/social-videos/settings', ['api_key' => self::KEY])->assertJsonValidationErrors('api_key');
+            $this->assertStringContainsString($shown, $res->json('errors.api_key.0'), $raw);
+        }
+        $this->assertFalse(KlipmillSettings::status(Store::find($this->a['store_id']))['connected'], 'an unchecked key is not saved');
     }
 
     public function test_a_script_becomes_one_stitched_captioned_video(): void

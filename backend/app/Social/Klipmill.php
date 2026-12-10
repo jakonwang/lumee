@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Klipmill cloud API, called with a Klipmill API key (kmk_…): upload a picture, start an image-to-video task,
@@ -146,13 +147,35 @@ class Klipmill
         }, $res->status(), (string) ($body['code'] ?? ''));
     }
 
-    /** Wraps a connection failure in the same exception */
+    /**
+     * Wraps a connection failure in the same exception, saying what went wrong: a refused connection or an unknown
+     * host means the Klipmill address (services.klipmill.url) is wrong, not that Klipmill is busy.
+     */
     public static function guard(callable $fn): mixed
     {
         try {
             return $fn();
-        } catch (ConnectionException) {
-            throw new KlipmillException(__('Klipmill 暂时连不上，请稍后再试'), 0, 'UNREACHABLE');
+        } catch (ConnectionException $e) {
+            throw self::unreachable($e);
         }
+    }
+
+    public static function unreachable(ConnectionException $e): KlipmillException
+    {
+        $url = (string) config('services.klipmill.url');
+        $host = parse_url($url, PHP_URL_HOST) ?: $url;
+        $port = parse_url($url, PHP_URL_PORT);
+        $where = $port ? $host.':'.$port : $host;
+        $raw = $e->getMessage();
+        Log::warning('Klipmill unreachable', ['url' => $url, 'error' => $raw]);
+        [$message, $code] = match (true) {
+            (bool) preg_match('/cURL error 28|timed out/i', $raw) => [__('连接 Klipmill 超时，请稍后再试'), 'TIMEOUT'],
+            (bool) preg_match('/cURL error 6|resolve host/i', $raw) => [__('找不到 Klipmill 服务地址 :p0，请联系平台检查 Klipmill 服务地址配置', ['p0' => $where]), 'BAD_HOST'],
+            (bool) preg_match('/cURL error 7|refused|Failed to connect/i', $raw) => [__('Klipmill 服务地址 :p0 拒绝连接，请联系平台检查 Klipmill 服务地址配置', ['p0' => $where]), 'REFUSED'],
+            (bool) preg_match('/cURL error (35|51|60)|SSL/i', $raw) => [__('和 Klipmill（:p0）建立安全连接失败，请稍后再试', ['p0' => $where]), 'TLS'],
+            default => [__('Klipmill 暂时连不上，请稍后再试'), 'UNREACHABLE'],
+        };
+
+        return new KlipmillException($message, 0, $code);
     }
 }

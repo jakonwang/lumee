@@ -108,7 +108,8 @@ return [
     'serpapi' => ['key' => env('SERPAPI_KEY')],
 
     // Klipmill cloud (image-to-video for social videos). The key is only used by stores the platform admin owns;
-    // other merchants enter their own Klipmill API key (Klipmill › 账号中心 › API Key).
-    'klipmill' => ['url' => env('KLIPMILL_URL') ?: 'http://127.0.0.1:18300', 'key' => env('KLIPMILL_API_KEY')],
+    // other merchants enter their own Klipmill API key (Klipmill › 账号中心 › API Key). The API is served on the Klipmill
+    // site itself; KLIPMILL_URL only overrides it (e.g. http://127.0.0.1:18300 for a local Klipmill cloud).
+    'klipmill' => ['url' => env('KLIPMILL_URL') ?: 'https://www.klipmill.com', 'key' => env('KLIPMILL_API_KEY')],
 
 ];

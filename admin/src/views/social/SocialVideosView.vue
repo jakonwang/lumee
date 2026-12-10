@@ -83,6 +83,7 @@ const editingKey = ref(false)
 const keyInput = ref('')
 const savingKey = ref(false)
 async function saveKey(clear = false) {
+  if (savingKey.value) return   // Enter and a click, or two clicks, would check the key twice
   savingKey.value = true
   try {
     const d = (await http.put('/social-videos/settings', { api_key: clear ? '' : keyInput.value.trim() })).data
