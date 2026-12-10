@@ -49,7 +49,9 @@ class StorefrontController extends Controller
             : [];
 
         // "You may also like": same collections first, then newest; never the product itself (the block shows up to 12)
-        $collectionIds = $product->collections()->pluck('collections.id');
+        // One query: the ids here, and the first published one names the breadcrumb (product page's structured data)
+        $product->load(['collections' => fn ($q) => $q->select('collections.id', 'collections.title', 'collections.handle', 'collections.published')->orderBy('collections.id')]);
+        $collectionIds = $product->collections->pluck('id');
         $cols = 'variants:id,product_id,price,compare_at_price,inventory_quantity,position';
         $related = $collectionIds->isEmpty() ? collect() : Product::active()->with($cols)->whereKeyNot($product->id)
             ->whereHas('collections', fn ($q) => $q->whereIn('collections.id', $collectionIds))->latest('id')->limit(12)->get();

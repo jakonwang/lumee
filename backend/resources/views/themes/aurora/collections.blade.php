@@ -1,6 +1,9 @@
 @extends($theme->view('layout'))
 
 @section('title', __('Collections').' – '.$store->name)
+@if ($collections->isEmpty())
+    @section('noindex', '1')   {{-- "coming soon" placeholder: nothing to rank --}}
+@endif
 
 @section('content')
     <div class="wrap">

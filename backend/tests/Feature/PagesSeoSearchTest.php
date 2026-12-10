@@ -129,6 +129,37 @@ class PagesSeoSearchTest extends TestCase
         $this->front()->get(self::A.'/')->assertSee('<title>Shop A — Fine jewelry</title>', false)->assertSee('content="Rings and more."', false);
     }
 
+    public function test_shopper_pages_and_empty_lists_stay_out_of_search_engines(): void
+    {
+        $this->as()->putJson('/api/admin/settings/languages', ['default' => 'en', 'published' => ['fr']])->assertOk();
+        $noindex = '<meta name="robots" content="noindex">';
+
+        // Cart and account pages, in every language: noindex and no hreflang alternates leading to more of them
+        foreach (['/cart', '/fr/cart', '/account/login', '/fr/account/register', '/account/forgot-password'] as $path) {
+            $this->front()->get(self::A.$path)->assertOk()->assertSee($noindex, false)->assertDontSee('<link rel="alternate" hreflang=', false);
+        }
+        // No collections yet: the "coming soon" index and an empty collection are noindex too
+        $this->front()->get(self::A.'/collections')->assertSee($noindex, false);
+        $coll = $this->as()->postJson('/api/admin/collections', ['title' => 'Rings'])->assertCreated()->json('data.id');
+        $this->front()->get(self::A.'/collections/rings')->assertSee($noindex, false);
+
+        // With a product they're indexable, alternates come back, and the product page carries a breadcrumb trail
+        $this->as()->postJson('/api/admin/products', ['title' => 'Rose Ring', 'price' => 40, 'status' => 'active', 'collection_ids' => [$coll]])->assertCreated();
+        $this->as()->postJson('/api/admin/products', ['title' => 'Gold Hoops', 'price' => 30, 'status' => 'active'])->assertCreated();
+        $this->front()->get(self::A.'/collections')->assertDontSee($noindex, false);
+        $this->front()->get(self::A.'/collections/rings')->assertDontSee($noindex, false)->assertSee('<link rel="alternate" hreflang="fr"', false);
+
+        $html = $this->front()->get(self::A.'/products/rose-ring')->assertOk()->getContent();
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $m);
+        $crumbs = collect($m[1])->map(fn ($j) => json_decode($j, true))->firstWhere('@type', 'BreadcrumbList');
+        $this->assertSame(['Shop A', 'Rings', 'Rose Ring'], array_column($crumbs['itemListElement'], 'name'));
+        $this->assertSame($this->base().'/collections/rings', $crumbs['itemListElement'][1]['item']);
+
+        // "All products" has no text of its own: its description names what's in it, not just "All products"
+        $this->front()->get(self::A.'/collections/all')->assertSee('<meta name="description" content="All products: ', false)
+            ->assertSee('Rose Ring', false)->assertSee('Gold Hoops', false);
+    }
+
     public function test_search_finds_active_products_only_and_escapes_wildcards(): void
     {
         $this->as()->postJson('/api/admin/products', ['title' => 'Amethyst Necklace', 'price' => 50, 'status' => 'active', 'tags' => ['purple']]);

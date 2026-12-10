@@ -1,7 +1,22 @@
 @extends($theme->view('layout'))
 
 @section('title', ($collection->seo['title'] ?? null) ?: $collection->title.' – '.$store->name)
-@section('description', ($collection->seo['description'] ?? null) ?: (\App\Support\Seo::text($collection->description) ?: $collection->title))
+@section('description', ($collection->seo['description'] ?? null) ?: (\App\Support\Seo::text($collection->description)
+    // No text of its own ("All products", a bare collection): name what's in it, so the listing says more than its title
+    ?: \App\Support\Seo::text($collection->title.': '.collect($products->items())->take(6)->pluck('title')->implode(', ').'.', 160)))
+@if ($products->total() === 0)
+    @section('noindex', '1')   {{-- empty collection: nothing to rank --}}
+@endif
+@push('head')
+@php
+    // Breadcrumb trail for search results: Home › Collection
+    $crumbLd = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => $store->name, 'item' => \App\Markets\Storefront::canonical($store, '/')],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $collection->title, 'item' => \App\Markets\Storefront::canonical($store, '/collections/'.$collection->handle)],
+    ]];
+@endphp
+<script type="application/ld+json">{!! json_encode($crumbLd, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+@endpush
 @if (method_exists($collection, 'imageUrl') && $collection->exists && $collection->imageUrl())
     @section('og_image', $collection->imageUrl())
 @endif

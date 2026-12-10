@@ -1,6 +1,7 @@
 @extends($theme->view('layout'))
 
 @section('title', __('Your bag').' – '.$store->name)
+@section('noindex', '1')   {{-- shopper's own page: nothing for search engines --}}
 
 @push('head')
 <style>

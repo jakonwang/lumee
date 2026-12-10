@@ -1,6 +1,7 @@
 @extends($theme->view('layout'))
 
 @section('title', __('Choose a new password').' – '.$store->name)
+@section('noindex', '1')   {{-- shopper's own page: nothing for search engines --}}
 
 @include($theme->view('account.partials.styles'))
 

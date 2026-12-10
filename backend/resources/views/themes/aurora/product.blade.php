@@ -97,8 +97,18 @@
             'reviewBody' => \Illuminate\Support\Str::limit($r->body, 500), 'datePublished' => $r->created_at->toDateString(),
         ])->values()->all();
     }
+    // Breadcrumb trail for search results: Home › its first collection › product
+    $crumbs = [[$store->name, '/']];
+    if ($crumbColl = $product->collections->firstWhere('published', true)) {   // loaded by the controller
+        $crumbs[] = [$crumbColl->title, '/collections/'.$crumbColl->handle];
+    }
+    $crumbs[] = [$product->title, '/products/'.$product->handle];
+    $crumbLd = ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => collect($crumbs)->values()->map(fn ($c, $i) => [
+        '@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => \App\Markets\Storefront::canonical($store, $c[1]),
+    ])->all()];
 @endphp
 <script type="application/ld+json">{!! json_encode(array_filter($productLd), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+<script type="application/ld+json">{!! json_encode($crumbLd, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 <style>
     .pdp { display: grid; grid-template-columns: 1.1fr 1fr; gap: 64px; padding-block: 56px; align-items: start; }
     .gallery { position: sticky; top: 96px; }

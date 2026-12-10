@@ -20,7 +20,8 @@
     @if ($theme->preview || $__env->hasSection('noindex'))<meta name="robots" content="noindex">@endif
     <link rel="canonical" href="{{ $seoCanonical }}">
     {{-- Same page in every published language and every market (search engines show shoppers the right one) --}}
-    @unless ($__env->hasSection('single_site'))   {{-- pages that exist on one site only (SEO landing pages) --}}
+    {{-- …not on noindex pages (cart, account, empty lists): alternates there only lead crawlers to more of them --}}
+    @unless ($__env->hasSection('single_site') || $__env->hasSection('noindex') || $theme->preview)   {{-- single_site: pages that exist on one site only (SEO landing pages) --}}
     @foreach ($seoAlternates as $alt)
         <link rel="alternate" hreflang="{{ $alt['hreflang'] }}" href="{{ $alt['href'].$seoQuery }}">
     @endforeach
