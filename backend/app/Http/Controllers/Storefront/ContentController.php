@@ -211,10 +211,17 @@ class ContentController extends Controller
             }
         }
 
-        // Every page again under each extra published language ("/fr/products/…")
+        // Every page again under each extra published language ("/fr/products/…"): only canonical URLs, so no product
+        // in a language it has no text in yet, and no market page that mirrors the store's own site ("/en-us" = "/")
         $originals = $urls;
+        $translated = \App\Models\Translation::where('type', 'product')->whereNotNull('value')->where('value', '<>', '')
+            ->distinct()->get(['locale', 'resource_id'])->mapWithKeys(fn ($t) => [$t->locale.':'.$t->resource_id => true]);
+        $missing = fn (array $u, string $code) => isset($u['product_id']) && ! $translated->has($code.':'.$u['product_id']);
         foreach (array_slice(Localization::enabled($store), 1) as $code) {
             foreach ($originals as $u) {
+                if ($missing($u, $code)) {
+                    continue;
+                }
                 $path = substr($u['loc'], strlen($base));
                 $urls[] = ['loc' => $base.'/'.$code.($path === '/' ? '' : $path), 'lastmod' => $u['lastmod']];
             }
@@ -224,8 +231,12 @@ class ContentController extends Controller
         foreach (MarketContext::live($store) as $m) {
             $excluded = MarketProductExclusion::where('market_id', $m->id)->pluck('product_id')->flip();
             foreach ($m->languages() as $code) {
+                if (\App\Markets\Storefront::mirrors($store, $m, $code)) {
+                    continue;
+                }
+                $default = $code === Localization::storeDefault($store);
                 foreach ($originals as $u) {
-                    if (isset($u['product_id']) && $excluded->has($u['product_id'])) {
+                    if (isset($u['product_id']) && ($excluded->has($u['product_id']) || (! $default && $missing($u, $code)))) {
                         continue;
                     }
                     $path = substr($u['loc'], strlen($base));

@@ -100,7 +100,7 @@ class MarketsTest extends TestCase
         // Mexican shoppers write pesos as "$800.99" (es-MX); in English it's "MX$800.99"
         $this->front()->get(self::HOST.'/es-mx/products/rose-ring')->assertOk()->assertSee('$800.99')->assertDontSee('MX$800.99')
             ->assertSee('href="/es-mx/cart"', false)          // internal links stay in the market
-            ->assertSee('hreflang="es-MX"', false);
+            ->assertSee('hreflang="en-MX"', false);           // es-MX once the product is translated into Spanish
         $this->front()->get(self::HOST.'/en-mx/products/rose-ring')->assertOk()->assertSee('MX$800.99');
         $this->front()->get(self::HOST.'/products/rose-ring')->assertOk()->assertSee('$40.00')->assertDontSee('MX$');
         // Grids that load only some variant columns (search) are converted too
@@ -259,9 +259,17 @@ class MarketsTest extends TestCase
         $this->assertSame(20000, $order->discount_total);
     }
 
+    private function translate(string $locale, string $title): void
+    {
+        \App\Models\Translation::withoutGlobalScope('store')->forceCreate(['store_id' => $this->a['store_id'], 'type' => 'product',
+            'resource_id' => $this->productId, 'locale' => $locale, 'field' => 'title', 'value' => $title]);
+        \Illuminate\Support\Facades\Cache::flush();   // sitemap and page caches
+    }
+
     public function test_seo_and_suggestion(): void
     {
         $this->mexico();
+        $this->translate('es', 'Anillo Rosa');
 
         $home = $this->front()->get(self::HOST.'/products/rose-ring')->assertOk();
         $home->assertSee('hreflang="es-MX" href="'.self::HOST.'/es-mx/products/rose-ring"', false);
@@ -279,6 +287,44 @@ class MarketsTest extends TestCase
         $this->assertStringContainsString(self::HOST.'/en-mx/products/rose-ring', $sitemap);
     }
 
+    public function test_search_engines_get_one_url_per_distinct_page(): void
+    {
+        $this->mexico();
+        $this->as()->postJson('/api/admin/markets', [
+            'name' => 'United States', 'handle' => 'us', 'countries' => ['US'], 'currency' => 'USD',
+            'default_locale' => 'en', 'locales' => ['es'], 'price_adjustment' => 0, 'rounding' => 'none', 'enabled' => true,
+        ])->assertCreated();
+        $canonical = fn (string $path) => '<link rel="canonical" href="'.self::HOST.$path.'">';
+
+        // Not translated into Spanish yet: the English page of the same site is the original
+        $this->front()->get(self::HOST.'/es-mx/products/rose-ring')->assertOk()
+            ->assertSee($canonical('/en-mx/products/rose-ring'), false)->assertDontSee('hreflang="es-MX"', false);
+        $this->front()->get(self::HOST.'/en-mx/products/rose-ring')->assertSee($canonical('/en-mx/products/rose-ring'), false);
+        // The US site in English and US dollars is the store's own site again
+        $this->front()->get(self::HOST.'/en-us/products/rose-ring')->assertOk()->assertSee($canonical('/products/rose-ring'), false);
+        $this->front()->get(self::HOST.'/en-us/collections/all')->assertSee($canonical('/collections/all'), false);
+        $this->front()->get(self::HOST.'/products/rose-ring')
+            ->assertSee('hreflang="en-US" href="'.self::HOST.'/products/rose-ring"', false)->assertDontSee('hreflang="en-US" href="'.self::HOST.'/en-us', false);
+        // Other pages in Spanish are their own pages
+        $this->front()->get(self::HOST.'/es-mx/collections/all')->assertSee($canonical('/es-mx/collections/all'), false);
+
+        $sitemap = $this->front()->get(self::HOST.'/sitemap.xml')->getContent();
+        $this->assertStringNotContainsString('/en-us', $sitemap);
+        $this->assertStringNotContainsString('/es-mx/products/rose-ring', $sitemap);
+        $this->assertStringContainsString(self::HOST.'/en-mx/products/rose-ring', $sitemap);
+        $this->assertStringContainsString(self::HOST.'/es-mx/collections/all', $sitemap);
+
+        // Once translated it is a page of its own everywhere
+        $this->translate('es', 'Anillo Rosa');
+        $this->front()->get(self::HOST.'/es-mx/products/rose-ring')->assertSee($canonical('/es-mx/products/rose-ring'), false)
+            ->assertSee('hreflang="es-MX" href="'.self::HOST.'/es-mx/products/rose-ring"', false)
+            ->assertSee('hreflang="es-US" href="'.self::HOST.'/es-us/products/rose-ring"', false);
+        $this->front()->get(self::HOST.'/es-us/products/rose-ring')->assertSee($canonical('/es-us/products/rose-ring'), false);
+        $sitemap = $this->front()->get(self::HOST.'/sitemap.xml')->getContent();
+        $this->assertStringContainsString(self::HOST.'/es-mx/products/rose-ring<', $sitemap);
+        $this->assertStringContainsString(self::HOST.'/es-us/products/rose-ring<', $sitemap);
+    }
+
     public function test_brazil_market_in_portuguese(): void
     {
         $this->as()->postJson('/api/admin/markets', [
@@ -288,7 +334,8 @@ class MarketsTest extends TestCase
 
         // $40 × 5 = R$200.00 → ".90" ending, written the Brazilian way; storefront text in Portuguese
         $page = $this->front()->get(self::HOST.'/pt-br/products/rose-ring')->assertOk();
-        $page->assertSee('<html lang="pt" dir="ltr">', false)->assertSee("R\$\u{00A0}200,90")->assertSee('Adicionar à sacola')->assertSee('hreflang="pt-BR"', false);
+        $page->assertSee('<html lang="pt" dir="ltr">', false)->assertSee("R\$\u{00A0}200,90")->assertSee('Adicionar à sacola');
+        $this->front()->get(self::HOST.'/pt-br')->assertSee('hreflang="pt-BR"', false);
 
         // Validation messages for shoppers are Portuguese too
         $res = $this->front()->post(self::HOST.'/pt-br/cart/add', ['variant_id' => $this->variantId, 'quantity' => 1]);

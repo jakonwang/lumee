@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
-        // Canonical = the store's primary domain + path (never a preview or alternate host)
-        // Canonical = the store's primary domain + this language's path (never a preview or alternate host)
+        // Canonical = the store's primary domain + this language's path (never a preview or alternate host);
+        // an untranslated product or a market copy of the store's own site points to the original (Markets\Storefront::canonical)
         $l10n = app(\App\I18n\Localization::class);
         $seoPath = '/'.ltrim(preg_replace('#^'.preg_quote(ltrim($l10n->prefix(), '/'), '#').'(/|$)#', '', request()->path() === '/' ? '' : request()->path()), '/');
         $seoQuery = (int) request()->query('page') > 1 ? '?page='.(int) request()->query('page') : '';
-        $seoCanonical = $store->storefrontUrl().$l10n->url($seoPath).$seoQuery;
+        $seoCanonical = \App\Markets\Storefront::canonical($store, $seoPath).$seoQuery;
         $seoLanguages = \App\Markets\Storefront::languages($store);   // this market's languages (or the store's)
-        $seoAlternates = \App\Markets\Storefront::alternates($store, $seoPath);
+        $seoAlternates = \App\Markets\Storefront::alternates($store, $seoPath, request()->attributes->get(\App\Markets\Storefront::PRODUCT));
         $seoAbs = fn ($u) => $u && str_starts_with($u, '/') && ! str_starts_with($u, '//') ? $store->storefrontUrl().$u : $u;
         $seoImage = $seoAbs(trim($__env->yieldContent('og_image')));
     @endphp

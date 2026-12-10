@@ -47,6 +47,11 @@ class StorefrontI18nTest extends TestCase
         return $this->withHeaders(['Authorization' => 'Bearer '.$m['token'], 'X-Store-Id' => (string) $m['store_id'], 'Accept' => 'application/json']);
     }
 
+    private function base(): string
+    {
+        return \App\Models\Store::find($this->a['store_id'])->load('domains')->storefrontUrl();
+    }
+
     private function front(): static
     {
         $this->flushHeaders();
@@ -78,7 +83,13 @@ class StorefrontI18nTest extends TestCase
         $this->front()->get(self::A.'/collections/all')->assertOk()->assertSee('<html lang="en" dir="ltr">', false);
         $this->front()->get(self::A.'/ja/collections/all')->assertOk()->assertSee('並べ替え');
 
-        $this->front()->get(self::A.'/sitemap.xml')->assertSee('/fr/products/silk-scarf</loc>', false)->assertSee('/ja/products/silk-scarf</loc>', false);
+        // A product is listed in a language once it is translated into it (until then the English page is the original)
+        $this->front()->get(self::A.'/sitemap.xml')->assertSee('/fr/collections/all</loc>', false)->assertDontSee('/fr/products/silk-scarf</loc>', false);
+        $this->front()->get(self::A.'/fr/products/silk-scarf')->assertSee('<link rel="canonical" href="'.$this->base().'/products/silk-scarf">', false);
+        $this->translate('product', $this->product['id'], ['title' => 'Foulard en soie'])->assertOk();
+        $this->front()->get(self::A.'/sitemap.xml')->assertSee('/fr/products/silk-scarf</loc>', false)->assertDontSee('/ja/products/silk-scarf</loc>', false);
+        $this->front()->get(self::A.'/fr/products/silk-scarf')->assertSee('<link rel="canonical" href="'.$this->base().'/fr/products/silk-scarf">', false)
+            ->assertSee('rel="alternate" hreflang="fr"', false)->assertDontSee('rel="alternate" hreflang="ja"', false);
 
         // Changing the default language: French at "/", English moves under /en
         $this->as()->putJson('/api/admin/settings/languages', ['default' => 'fr', 'published' => ['en']])->assertOk()->assertJsonPath('published', ['en']);

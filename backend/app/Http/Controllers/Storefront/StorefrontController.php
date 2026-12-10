@@ -29,6 +29,7 @@ class StorefrontController extends Controller
     public function product(CurrentStore $current, string $handle): View
     {
         $product = Product::active()->with('variants', 'images', 'options', 'line.parent', 'specs.attribute')->where('handle', $handle)->firstOrFail();
+        request()->attributes->set(\App\Markets\Storefront::PRODUCT, $product->id);   // canonical / hreflang by its translations
         app(\App\Analytics\Visits::class)->productView($product->id);
         app(\App\Storefront\PageCache::class)->productView($product->id);   // a cached copy still counts the view
         if (app(\App\Testing\Experiments::class)->running($product->id)) {

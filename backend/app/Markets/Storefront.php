@@ -5,6 +5,7 @@ namespace App\Markets;
 use App\I18n\Localization;
 use App\Models\Market;
 use App\Models\Store;
+use App\Models\Translation;
 use App\Support\Countries;
 
 /**
@@ -30,22 +31,78 @@ class Storefront
         return $store->storefrontUrl().($prefix === '' ? $path : $prefix.($path === '/' ? '' : $path));
     }
 
+    /** Request attribute the product page sets: its canonical and hreflang leave out languages it has no text in yet. */
+    public const PRODUCT = 'lumee_seo_product';
+
+    /**
+     * A market page in the store's default language and currency is the store's own page again (e.g. "/en-us"
+     * next to "/" for a US-dollar store): search engines get "/" for both, never two copies.
+     */
+    public static function mirrors(Store $store, Market $m, string $code): bool
+    {
+        return $code === Localization::storeDefault($store)
+            && strtoupper((string) $m->currency) === strtoupper($store->baseCurrency());
+    }
+
+    /** Languages a product has its own text in: the store's default plus each translated one. Once per request. */
+    public static function productLanguages(Store $store, int $productId): array
+    {
+        $key = 'lumee_product_langs_'.$store->id.'_'.$productId;
+        if (! request()->attributes->has($key)) {
+            $codes = Translation::where('type', 'product')->where('resource_id', $productId)
+                ->whereNotNull('value')->where('value', '<>', '')->distinct()->pluck('locale')->all();
+            request()->attributes->set($key, array_values(array_unique([Localization::storeDefault($store), ...$codes])));
+        }
+
+        return request()->attributes->get($key);
+    }
+
+    /**
+     * Canonical URL of this request's page ($path without prefix, no query). A product page in a language it isn't
+     * translated into yet shows the original text, so the original-language page of the same site is canonical;
+     * a market page that mirrors the store's own site points there.
+     */
+    public static function canonical(Store $store, string $path): string
+    {
+        $market = app(MarketContext::class)->market();
+        $default = Localization::storeDefault($store);
+        $code = app(Localization::class)->locale();
+        $product = request()->attributes->get(self::PRODUCT);
+        if ($product && $code !== $default && ! in_array($code, self::productLanguages($store, (int) $product), true)) {
+            $code = $default;
+        }
+        if ($market && in_array($code, $market->languages(), true) && ! self::mirrors($store, $market, $code)) {
+            return self::url($store, $market->prefix($code), $path);
+        }
+
+        return self::url($store, $code === $default ? '' : '/'.$code, $path);
+    }
+
     /**
      * The same page in every language of every market, for <link rel="alternate" hreflang>.
      * Primary market languages are plain ("fr"); markets are language + country ("es-MX").
+     * Only canonical URLs: a product's untranslated languages are left out, mirroring markets point to the store's own page.
      *
      * @return array<int, array{hreflang: string, href: string}>
      */
-    public static function alternates(Store $store, string $path): array
+    public static function alternates(Store $store, string $path, ?int $product = null): array
     {
+        $default = Localization::storeDefault($store);   // translations are looked up only for other languages
+        $ok = fn (string $code) => ! $product || $code === $default || in_array($code, self::productLanguages($store, $product), true);
         $out = [];
         foreach (Localization::enabled($store) as $i => $code) {
-            $out[] = ['hreflang' => $code, 'href' => self::url($store, $i === 0 ? '' : '/'.$code, $path)];
+            if ($ok($code)) {
+                $out[] = ['hreflang' => $code, 'href' => self::url($store, $i === 0 ? '' : '/'.$code, $path)];
+            }
         }
         foreach (self::markets($store) as $m) {
             foreach ($m->languages() as $code) {
+                if (! $ok($code)) {
+                    continue;
+                }
+                $href = self::url($store, self::mirrors($store, $m, $code) ? '' : $m->prefix($code), $path);
                 foreach ((array) $m->countries as $country) {
-                    $out[] = ['hreflang' => $code.'-'.strtoupper($country), 'href' => self::url($store, $m->prefix($code), $path)];
+                    $out[] = ['hreflang' => $code.'-'.strtoupper($country), 'href' => $href];
                 }
             }
         }
