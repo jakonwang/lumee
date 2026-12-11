@@ -215,9 +215,9 @@ class OperatorChatTest extends TestCase
         $this->settings(['schedule' => ['hourly' => true, 'daily_hour' => 9, 'weekly_day' => 3, 'weekly_hour' => 8]]);
         // 2026-12-01 15:00 UTC is a Tuesday
         $this->as()->getJson('/api/admin/operator')->assertOk()
-            ->assertJsonPath('next_runs.hourly', '2026-12-01T16:00:00+00:00')
-            ->assertJsonPath('next_runs.daily', '2026-12-02T09:00:00+00:00')
-            ->assertJsonPath('next_runs.weekly', '2026-12-02T08:00:00+00:00');
+            ->assertJsonPath('next_runs.hourly', '2026-12-01T15:05:00+00:00')
+            ->assertJsonPath('next_runs.daily', '2026-12-02T09:05:00+00:00')
+            ->assertJsonPath('next_runs.weekly', '2026-12-02T08:05:00+00:00');
 
         $this->store();
         $run = OperatorRun::create(['trigger' => 'manual', 'kind' => 'daily', 'status' => 'done']);

@@ -78,7 +78,7 @@ Schedule::command('lumee:repeat-lead-searches')->dailyAt('06:10')->withoutOverla
 Schedule::command('lumee:comment-radar')->dailyAt('06:25')->withoutOverlapping();
 
 // AI store manager (AI 店长): each store's daily run at its chosen hour (store time zone), within its limits
-Schedule::command('lumee:operator')->hourlyAt(5)->withoutOverlapping();
+Schedule::command('lumee:operator')->hourlyAt(\App\Http\Controllers\Admin\OperatorController::RUN_MINUTE)->withoutOverlapping();
 
 // The owner's morning email: yesterday's orders and profit, the AI manager's work, what waits for them (8:00 store time)
 Schedule::command('lumee:owner-digest')->hourlyAt(15)->withoutOverlapping();

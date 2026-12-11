@@ -4583,5 +4583,8 @@
   "放回待评论": "Move back to To comment",
   "作者加入达人合作": "Add author to Creators",
   "没有待评论的视频，在上面添加关键词找一找": "No videos to comment on. Add a keyword above to find some",
-  "这里还没有视频": "No videos here yet"
+  "这里还没有视频": "No videos here yet",
+  "上一轮：{0}（{1}）· {2} · {3}": "Last run: {0} ({1}) · {2} · {3}",
+  "运行时间按店铺时区设定；这里已换算成你电脑的时间。点击修改店铺时区": "Runs are scheduled in the store's time zone; the times here are shown in your computer's time. Click to change the store's time zone",
+  "已换算为本地时间 · 店铺时区 {0}": "Shown in your local time · store time zone {0}"
 }

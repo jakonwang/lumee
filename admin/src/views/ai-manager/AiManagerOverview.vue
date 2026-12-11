@@ -10,7 +10,7 @@ import { ChevronDown, CheckmarkCircle, EllipseOutline } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 import ManagerHead from './ManagerHead.vue'
-import { inZone, kindLabel, metricLabel, num, previewOf, priorityLabel, statusLabel, taskAreas, toolLabel, usd, when, type Action, type Run, type Task } from './labels'
+import { kindLabel, metricLabel, num, previewOf, priorityLabel, statusLabel, taskAreas, toolLabel, usd, when, whenNext, otherZone, type Action, type Run, type Task } from './labels'
 import { useDecide, useOperator } from './useOperator'
 
 const message = useMessage()
@@ -44,8 +44,10 @@ const spendPct = computed(() => settings.value ? Math.min(100, (data.value!.mont
 const nextRuns = computed(() => {
   const n = data.value?.next_runs
   if (!n) return []
-  return (['hourly', 'daily', 'weekly'] as const).map((k) => ({ kind: k, label: kindLabel(k), at: n[k] ? inZone(n[k]!, data.value!.timezone) : null }))
+  return (['hourly', 'daily', 'weekly'] as const).map((k) => ({ kind: k, label: kindLabel(k), at: n[k] ? whenNext(n[k]!) : null }))
 })
+const zoneDiffers = computed(() => !!data.value && otherZone(data.value.timezone))
+const triggerLabel = (r: Run) => (r.trigger === 'manual' ? t('手动') : t('自动'))
 
 async function toggle(on: boolean) {
   if (!data.value) return
@@ -129,7 +131,7 @@ const pct = (actual: number | null, target: number) => (actual === null || targe
             <div class="state-title"><span class="dot" :class="{ live: settings.enabled, busy: working }" />{{ settings.enabled ? t('AI 店长正在值班') : t('AI 店长已暂停') }}</div>
             <div class="muted ellipsis">
               <template v-if="working">{{ t('正在工作：{0}', [kindLabel(latestRun?.kind)]) }}</template>
-              <template v-else-if="latestRun">{{ t('上一轮：{0} · {1} · {2}', [kindLabel(latestRun.kind), when(latestRun.created_at), statusLabel(latestRun.status)]) }}</template>
+              <template v-else-if="latestRun">{{ t('上一轮：{0}（{1}）· {2} · {3}', [kindLabel(latestRun.kind), triggerLabel(latestRun), when(latestRun.created_at), statusLabel(latestRun.status)]) }}</template>
               <template v-else>{{ t('还没有运行过') }}</template>
             </div>
           </div>
@@ -138,6 +140,7 @@ const pct = (actual: number | null, target: number) => (actual === null || targe
           <div v-for="n in nextRuns" :key="n.kind" class="sched-row">
             <span class="muted">{{ n.label }}</span><span class="sched-at" :class="{ off: !n.at }">{{ n.at ?? t('关闭') }}</span>
           </div>
+          <RouterLink v-if="zoneDiffers" :to="{ name: 'settings-general' }" class="sched-zone" :title="t('运行时间按店铺时区设定；这里已换算成你电脑的时间。点击修改店铺时区')">{{ t('已换算为本地时间 · 店铺时区 {0}', [data.timezone]) }}</RouterLink>
         </div>
         <RouterLink :to="{ name: 'ai-manager-approvals' }" class="cell link-cell" :class="{ hot: data.pending_count }">
           <div class="muted">{{ t('等你审批') }}</div>
@@ -278,6 +281,8 @@ const pct = (actual: number | null, target: number) => (actual === null || targe
 .sched { gap: 2px; font-size: 12px; }
 .sched-row { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .sched-at { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sched-zone { color: var(--ink-muted); font-size: 11px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sched-zone:hover { color: var(--brand-600, #0E8A5F); }
 .sched-at.off { font-weight: 400; color: var(--ink-muted); }
 .link-cell { color: inherit; text-decoration: none; }
 .link-cell:hover, .link-cell.hot { background: var(--brand-50); }

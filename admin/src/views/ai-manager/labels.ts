@@ -143,12 +143,16 @@ export const priorityLabel = (p: Task['priority']) => ({ high: t('紧急'), norm
 export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 export const usd = (n: number) => `$${n.toFixed(2)}`
 export const num = (n: number | null) => (n === null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 2 }))
-/** A time in the store's time zone, e.g. "Wed 09:00" */
-export function inZone(iso: string, timeZone: string): string {
+/** A coming run, in the viewer's own time like every other time in the console (the store's zone is named beside it) */
+export const whenNext = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Does the viewer's clock differ from the store's right now? */
+export function otherZone(timeZone: string): boolean {
   try {
-    return new Date(iso).toLocaleString(undefined, { timeZone, weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const f = (tz?: string) => new Date().toLocaleString('en-GB', { timeZone: tz, hour12: false })
+    return f(timeZone) !== f()
   } catch {
-    return when(iso)
+    return false
   }
 }
 

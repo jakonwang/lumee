@@ -57,19 +57,24 @@ class OperatorController extends Controller
         ]);
     }
 
-    /** When each kind of run is next due (store time, ISO 8601 with offset); null when it is off */
+    /** routes/console.php: lumee:operator runs at this minute of every hour */
+    public const RUN_MINUTE = 5;
+
+    /** When each kind of run next starts (store time, ISO 8601 with offset); null when it is off. The scheduler looks at five past each hour. */
     public static function nextRuns(array $settings, CarbonImmutable $now): array
     {
         $sc = $settings['schedule'];
-        $at = fn (CarbonImmutable $d, int $h) => $d->setTime($h, 0);
+        $at = fn (CarbonImmutable $d, int $h) => $d->setTime($h, self::RUN_MINUTE);
         $daily = $at($now, (int) $sc['daily_hour']);
         $daily = $daily->lte($now) ? $daily->addDay() : $daily;
         $weekly = $at($now->startOfWeek()->addDays((int) $sc['weekly_day'] - 1), (int) $sc['weekly_hour']);
         $weekly = $weekly->lte($now) ? $weekly->addWeek() : $weekly;
+        $hourly = $now->startOfHour()->addMinutes(self::RUN_MINUTE);
+        $hourly = $hourly->lte($now) ? $hourly->addHour() : $hourly;
         $on = (bool) $settings['enabled'];
 
         return [
-            'hourly' => $on && ! empty($sc['hourly']) ? $now->startOfHour()->addHour()->toIso8601String() : null,
+            'hourly' => $on && ! empty($sc['hourly']) ? $hourly->toIso8601String() : null,
             'daily' => $on ? $daily->toIso8601String() : null,
             'weekly' => $on ? $weekly->toIso8601String() : null,
         ];
