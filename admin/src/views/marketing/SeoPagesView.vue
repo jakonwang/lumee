@@ -10,7 +10,7 @@ import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 
 interface Market { id: number; name: string; handle: string; default_locale: string; currency: string }
-interface Row { id: number; market_id: number | null; locale: string; keyword: string; slug: string; title: string; status: 'draft' | 'published'; ai: boolean; products_count: number; url: string; updated_at: string }
+interface Row { id: number; market_id: number | null; locale: string; keyword: string; competitor: string | null; slug: string; title: string; status: 'draft' | 'published'; ai: boolean; products_count: number; url: string; updated_at: string }
 interface Suggestion { id: number; keyword: string; market_id: number | null; score: number }
 interface Detail extends Row { meta_description: string | null; heading: string; intro: string | null; faq: { q: string; a: string }[]; product_ids: number[] | null; products: { id: number; title: string }[] }
 
@@ -65,6 +65,14 @@ const manual = reactive({ keyword: '', market: 0 })
 function addManual() {
   if (!manual.keyword.trim()) return
   generate({ keyword: manual.keyword.trim(), market_id: manual.market || null }).then(() => { manual.keyword = '' })
+}
+
+// "Alternative to {brand}": for people searching for another brand's alternatives; the products are matched by what the store sells
+const alt = reactive({ competitor: '', keyword: '', market: 0 })
+const altReady = computed(() => alt.competitor.trim().length >= 2 && !!alt.keyword.trim())
+function addAlternative() {
+  if (!altReady.value) return
+  generate({ competitor: alt.competitor.trim(), keyword: alt.keyword.trim(), market_id: alt.market || null }).then(() => { alt.competitor = '' })
 }
 
 async function setStatus(ids: number[], status: 'draft' | 'published') {
@@ -152,6 +160,16 @@ async function copy(text: string) {
         </div>
       </NCard>
 
+      <NCard size="small" :title="t('竞品替代页')">
+        <p class="muted top">{{ t('很多人会搜「某品牌 alternative」来找替代品。填一个同类品牌和你卖的品类，生成一个承接这类搜索的页面，展示你自己的商品。页面只提到对方的品牌名，不评价对方，也不会说你更好或更便宜，并在页面底部注明与该品牌无关联。') }}</p>
+        <div class="manual">
+          <NInput v-model:value="alt.competitor" size="small" :placeholder="t('同类品牌名，例如 Casetify')" maxlength="80" style="max-width: 220px" />
+          <NInput v-model:value="alt.keyword" size="small" :placeholder="t('你卖的品类（用来匹配商品），例如 phone case')" maxlength="120" @keyup.enter="addAlternative" />
+          <NSelect v-model:value="alt.market" size="small" :options="marketOptions" style="width: 200px" />
+          <NButton size="small" :disabled="!altReady" :loading="working" @click="addAlternative">{{ t('生成') }}</NButton>
+        </div>
+      </NCard>
+
       <NCard size="small" content-style="padding: 0">
         <div v-for="r in rows" :key="r.id" class="row">
           <div class="main">
@@ -159,6 +177,7 @@ async function copy(text: string) {
               <button type="button" class="link title" @click="open(r)">{{ r.keyword }}</button>
               <NTag size="tiny" :bordered="false" :type="r.status === 'published' ? 'success' : 'default'">{{ r.status === 'published' ? t('已发布') : t('草稿') }}</NTag>
               <NTag v-if="r.ai" size="tiny" :bordered="false">AI</NTag>
+              <NTag v-if="r.competitor" size="tiny" :bordered="false">{{ t('替代页 · {0}', [r.competitor]) }}</NTag>
             </div>
             <div class="muted">{{ marketName(r.market_id) }} · {{ r.locale }} · {{ t('{0} 个商品', [r.products_count]) }}<span v-if="r.products_count < minProducts" class="warn"> · {{ t('商品太少，不能发布') }}</span></div>
             <div class="muted url"><code>{{ r.url }}</code></div>

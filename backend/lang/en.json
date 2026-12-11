@@ -1736,5 +1736,6 @@
   "AI 没有写出评论，请重试或自己写": "The AI didn't write a comment. Try again or write your own",
   "找视频需要先在「获客雷达 › 设置」里填写 SerpApi Key": "Finding videos needs a SerpApi key: add it under Lead finder › Settings",
   "最多监控 :n 个关键词，请先删除不用的": "You can watch up to :n keywords. Delete one you no longer need first",
-  "这个视频没有作者主页信息，无法加入达人库": "This video doesn't say who made it, so its author can't be added to Creators"
+  "这个视频没有作者主页信息，无法加入达人库": "This video doesn't say who made it, so its author can't be added to Creators",
+  "请填写你卖的品类关键词（用来匹配展示的商品）": "Enter a keyword for what you sell (it picks the products shown)"
 }

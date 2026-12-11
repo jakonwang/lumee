@@ -11,7 +11,7 @@ class SeoPage extends Model
 {
     use BelongsToStore;
 
-    protected $fillable = ['market_id', 'locale', 'keyword', 'slug', 'title', 'meta_description', 'heading', 'intro', 'faq', 'product_ids', 'status', 'ai', 'opportunity_id', 'published_at'];
+    protected $fillable = ['market_id', 'locale', 'keyword', 'competitor', 'match_keyword', 'slug', 'title', 'meta_description', 'heading', 'intro', 'faq', 'product_ids', 'status', 'ai', 'opportunity_id', 'published_at'];
 
     protected function casts(): array
     {

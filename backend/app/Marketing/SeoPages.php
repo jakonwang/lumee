@@ -22,6 +22,11 @@ use Illuminate\Support\Str;
  * its shoppers actually search. Claude writes the copy when the store has a key; otherwise a plain template.
  *
  * A page with fewer than MIN_PRODUCTS matching products stays a draft: thin pages hurt search ranking.
+ *
+ * "Alternative to {brand}" pages (a competitor is given) target people searching for another brand's alternatives:
+ * the page's keyword is "{brand} alternative" in its language and the products are matched by what the store sells
+ * (match_keyword). The other brand is only ever named — nothing is said about its products, prices or service, the
+ * store is never called better or cheaper, and the page says it is not affiliated with that brand.
  */
 class SeoPages
 {
@@ -29,20 +34,28 @@ class SeoPages
 
     public const MAX_PRODUCTS = 24;
 
-    /** Keyword → page, for a market (null = the default site). Existing pages for the same market + keyword are refreshed, not duplicated. */
-    public function generate(Store $store, ?Market $market, string $keyword, bool $withAi, ?ProductOpportunity $idea = null): SeoPage
+    /**
+     * Keyword → page, for a market (null = the default site). Existing pages for the same market + keyword are refreshed, not duplicated.
+     * With a competitor: an "alternative to {competitor}" page whose products are matched by $keyword.
+     */
+    public function generate(Store $store, ?Market $market, string $keyword, bool $withAi, ?ProductOpportunity $idea = null, ?string $competitor = null): SeoPage
     {
         $keyword = Str::limit(trim(preg_replace('/\s+/u', ' ', mb_strtolower($keyword))), 120, '');
         $locale = $market?->default_locale ?? Localization::storeDefault($store);
+        $competitor = Str::limit(trim(preg_replace('/\s+/u', ' ', strip_tags((string) $competitor))), 80, '') ?: null;
+        $match = $competitor ? $keyword : null;
+        if ($competitor) {
+            $keyword = Str::limit(mb_strtolower(sprintf(self::alternative($locale)[0], $competitor)), 120, '');
+        }
         $page = SeoPage::where('market_id', $market?->id)->where('keyword', $keyword)->first()
             ?? new SeoPage(['market_id' => $market?->id, 'keyword' => $keyword, 'slug' => $this->slug($keyword, $market), 'status' => 'draft']);
-        $products = $this->products($page->fill(['locale' => $locale]), $idea);
+        $products = $this->products($page->fill(['locale' => $locale, 'competitor' => $competitor, 'match_keyword' => $match]), $idea);
 
         $copy = null;
         if ($withAi && LeadAi::ready($store)) {
-            $copy = $this->write($store, $market, $locale, $keyword, $products, $idea);
+            $copy = $this->write($store, $market, $locale, $keyword, $products, $idea, $competitor, $match);
         }
-        $copy ??= self::template($store, $market, $locale, $keyword);
+        $copy ??= $competitor ? self::alternativeTemplate($store, $locale, $competitor, $match) : self::template($store, $market, $locale, $keyword);
         $page->fill([
             'title' => Str::limit($copy['title'], 160, ''), 'meta_description' => Str::limit($copy['meta_description'], 300, ''),
             'heading' => Str::limit($copy['heading'], 160, ''), 'intro' => self::clean($copy['intro']),
@@ -67,7 +80,8 @@ class SeoPages
             return Product::active()->with(SectionData::VARIANTS)->whereIn('id', $ids)->get()->sortBy(fn ($p) => array_search($p->id, $ids))->values();
         }
         $idea ??= $page->opportunity_id ? ProductOpportunity::find($page->opportunity_id) : null;
-        $keywords = array_values(array_unique(array_filter([$page->keyword, ...(array) ($idea?->ai['local_keywords'] ?? [])])));
+        // An "alternative to {brand}" page shows what the store sells (match_keyword), not products named after the other brand
+        $keywords = array_values(array_unique(array_filter([$page->match_keyword ?: $page->keyword, ...(array) ($idea?->ai['local_keywords'] ?? [])])));
         $fits = $page->market_id ? ProductMarketFit::where('market_id', $page->market_id)->pluck('score', 'product_id') : collect();
         $scored = [];
         foreach (Product::active()->with(SectionData::VARIANTS)->latest('id')->limit(2000)->get() as $p) {
@@ -125,19 +139,29 @@ class SeoPages
     }
 
     /** @return array{title: string, meta_description: string, heading: string, intro: string, faq: array, ai: bool} */
-    private function write(Store $store, ?Market $market, string $locale, string $keyword, Collection $products, ?ProductOpportunity $idea): ?array
+    private function write(Store $store, ?Market $market, string $locale, string $keyword, Collection $products, ?ProductOpportunity $idea, ?string $competitor = null, ?string $match = null): ?array
     {
         $language = Localization::languages()[$locale] ?? $locale;
         $where = $market ? $market->name.' ('.implode(', ', (array) $market->countries).')' : 'worldwide';
         $kit = \App\Content\BrandKit::for($store)->all();
         $items = $products->take(12)->map(fn ($p) => $p->title)->implode('; ');
         $hints = $idea?->ai ? json_encode(array_intersect_key($idea->ai, array_flip(['summary', 'local_keywords', 'season', 'price_band'])), JSON_UNESCAPED_UNICODE) : '';
+        $rules = $competitor ? <<<TXT
+
+        This page is for people searching for an alternative to the brand "{$competitor}". The store sells: {$match}.
+        Strict rules for naming "{$competitor}":
+        - Name it only to say who the page is for: in the title, the heading and at most once in the intro and once in the FAQ.
+        - Say nothing about "{$competitor}" itself: not its products, prices, quality, materials, shipping, service or reputation, and no reasons people leave it.
+        - Never call this store better, cheaper, the best or the top alternative, and never suggest any link or partnership with "{$competitor}".
+        - Everything else is about what this store offers and neutral advice on how to compare options when choosing {$match}.
+
+        TXT : '';
         $prompt = <<<TXT
         Write an SEO landing page for the online store "{$store->name}" (positioning: {$kit['positioning']}).
         Target search keyword: "{$keyword}". Shoppers in: {$where}. Write everything in {$language}, for local shoppers, naturally (not keyword-stuffed).
         Products on the page: {$items}
         Market notes (may be empty): {$hints}
-
+        {$rules}
         Return:
         - title: the HTML title, 50–60 characters, starting with the keyword, ending with " | {$store->name}"
         - meta_description: 140–155 characters, what the shopper finds here and why buy here
@@ -160,6 +184,35 @@ class SeoPages
 
         return ['title' => (string) $r['title'], 'meta_description' => (string) $r['meta_description'], 'heading' => (string) $r['heading'],
             'intro' => (string) $r['intro'], 'faq' => (array) $r['faq'], 'ai' => true];
+    }
+
+    /** "{brand} alternative" (the keyword), the opening line, and the not-affiliated note, in the page's language (English when we have none). */
+    private static function alternative(string $locale): array
+    {
+        return [
+            'es' => ['alternativa a %s', '¿Buscas una alternativa a %s? Descubre %s en %s, con precios en tu moneda.', '%1$s es una marca de su respectivo titular. %2$s no está afiliada ni respaldada por %1$s.'],
+            'pt' => ['alternativa a %s', 'Procurando uma alternativa a %s? Veja %s na %s, com preços na sua moeda.', '%1$s é uma marca do seu respectivo titular. %2$s não é afiliada nem endossada por %1$s.'],
+            'fr' => ['alternative à %s', 'Vous cherchez une alternative à %s ? Découvrez %s chez %s, avec les prix dans votre devise.', '%1$s est une marque de son propriétaire respectif. %2$s n’est ni affiliée à %1$s ni approuvée par elle.'],
+            'de' => ['%s Alternative', 'Auf der Suche nach einer Alternative zu %s? Entdecken Sie %s bei %s, mit Preisen in Ihrer Währung.', '%1$s ist eine Marke des jeweiligen Inhabers. %2$s steht in keiner Verbindung zu %1$s und wird nicht von %1$s unterstützt.'],
+            'it' => ['alternativa a %s', 'Cerchi un’alternativa a %s? Scopri %s su %s, con prezzi nella tua valuta.', '%1$s è un marchio del rispettivo titolare. %2$s non è affiliata né approvata da %1$s.'],
+        ][$locale] ?? ['%s alternative', 'Looking for an alternative to %s? See %s at %s, with prices in your currency.', '%1$s is a trademark of its owner. %2$s is not affiliated with or endorsed by %1$s.'];
+    }
+
+    /** The note under an "alternative to" page: whose trademark it is and that the store has nothing to do with it. Null for other pages. */
+    public static function disclaimer(Store $store, SeoPage $page): ?string
+    {
+        return $page->competitor ? sprintf(self::alternative($page->locale)[2], $page->competitor, $store->name) : null;
+    }
+
+    /** No AI: the plain "alternative to {brand}" page. It names the brand and says nothing else about it. */
+    public static function alternativeTemplate(Store $store, string $locale, string $competitor, string $match): array
+    {
+        $t = self::alternative($locale);
+        $heading = Str::ucfirst(sprintf($t[0], $competitor));
+        $line = sprintf($t[1], $competitor, $match, $store->name);
+
+        return ['title' => $heading.': '.Str::ucfirst($match).' | '.$store->name, 'meta_description' => $line, 'heading' => $heading,
+            'intro' => '<p>'.e($line).'</p>', 'faq' => [], 'ai' => false];
     }
 
     /** No AI: a short, honest page in the market's language (English for languages we have no template for). */

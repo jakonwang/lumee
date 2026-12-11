@@ -4597,5 +4597,10 @@
   "这里还没有视频": "No videos here yet",
   "上一轮：{0}（{1}）· {2} · {3}": "Last run: {0} ({1}) · {2} · {3}",
   "运行时间按店铺时区设定；这里已换算成你电脑的时间。点击修改店铺时区": "Runs are scheduled in the store's time zone; the times here are shown in your computer's time. Click to change the store's time zone",
-  "已换算为本地时间 · 店铺时区 {0}": "Shown in your local time · store time zone {0}"
+  "已换算为本地时间 · 店铺时区 {0}": "Shown in your local time · store time zone {0}",
+  "竞品替代页": "Alternative pages",
+  "很多人会搜「某品牌 alternative」来找替代品。填一个同类品牌和你卖的品类，生成一个承接这类搜索的页面，展示你自己的商品。页面只提到对方的品牌名，不评价对方，也不会说你更好或更便宜，并在页面底部注明与该品牌无关联。": "Many shoppers search \"[brand] alternative\". Enter a brand in your category and what you sell to make a page for those searches, showing your own products. The page only names the other brand: it says nothing about it, never claims you are better or cheaper, and states at the bottom that you are not affiliated with it.",
+  "同类品牌名，例如 Casetify": "A brand in your category, e.g. Casetify",
+  "你卖的品类（用来匹配商品），例如 phone case": "What you sell (used to match products), e.g. phone case",
+  "替代页 · {0}": "Alternative · {0}"
 }

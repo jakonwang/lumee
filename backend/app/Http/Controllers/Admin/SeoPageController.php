@@ -44,6 +44,7 @@ class SeoPageController extends Controller
             'opportunity_ids' => ['array', 'max:50'],
             'opportunity_ids.*' => ['integer'],
             'keyword' => ['nullable', 'string', 'max:120'],
+            'competitor' => ['nullable', 'string', 'min:2', 'max:80'],   // an "alternative to {brand}" page; keyword is then what the store sells
             'market_id' => ['nullable', 'integer'],
             'ai' => ['boolean'],
         ]);
@@ -53,7 +54,9 @@ class SeoPageController extends Controller
         $jobs = $ideas->map(fn ($o) => [$o->market_id ? Market::find($o->market_id) : null, $o->keyword, $o])->all();
         if (filled($data['keyword'] ?? null)) {
             $market = isset($data['market_id']) ? Market::findOrFail($data['market_id']) : null;
-            $jobs[] = [$market, $data['keyword'], null];
+            $jobs[] = [$market, $data['keyword'], null, $data['competitor'] ?? null];
+        } elseif (filled($data['competitor'] ?? null)) {
+            throw ValidationException::withMessages(['keyword' => __('请填写你卖的品类关键词（用来匹配展示的商品）')]);
         }
         if (! $jobs) {
             throw ValidationException::withMessages(['keyword' => __('请填写关键词，或选择选品雷达里的机会')]);
@@ -65,8 +68,9 @@ class SeoPageController extends Controller
             throw ValidationException::withMessages(['opportunity_ids' => __('AI 一次最多生成 10 个页面')]);
         }
         $made = [];
-        foreach ($jobs as [$market, $keyword, $idea]) {
-            $made[] = $this->row($pages->generate($store, $market, $keyword, $ai, $idea), $pages);
+        foreach ($jobs as $job) {
+            [$market, $keyword, $idea] = $job;
+            $made[] = $this->row($pages->generate($store, $market, $keyword, $ai, $idea, $job[3] ?? null), $pages);
         }
 
         return response()->json(['data' => $made], 201);
@@ -136,7 +140,7 @@ class SeoPageController extends Controller
     {
         $store = app(CurrentStore::class)->getOrFail();
 
-        return ['id' => $p->id, 'market_id' => $p->market_id, 'locale' => $p->locale, 'keyword' => $p->keyword, 'slug' => $p->slug, 'title' => $p->title,
+        return ['id' => $p->id, 'market_id' => $p->market_id, 'locale' => $p->locale, 'keyword' => $p->keyword, 'competitor' => $p->competitor, 'slug' => $p->slug, 'title' => $p->title,
             'status' => $p->status, 'ai' => $p->ai, 'products_count' => $pages->products($p)->count(), 'url' => SeoPages::url($store, $p),
             'updated_at' => $p->updated_at];
     }

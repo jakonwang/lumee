@@ -17,6 +17,7 @@
     .seo-faq details { border-top: 1px solid var(--border); padding: 14px 0; }
     .seo-faq summary { cursor: pointer; font-weight: 600; }
     .seo-faq p { margin: 8px 0 0; line-height: 1.7; color: var(--ink-muted); }
+    .seo-note { max-width: 760px; margin: 40px auto 0; font-size: 12px; line-height: 1.6; color: var(--ink-muted); text-align: center; }
 </style>
 @if ($page->faq)
 <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn ($f) => ['@type' => 'Question', 'name' => $f['q'], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f['a']]], $page->faq)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
@@ -39,6 +40,10 @@
                     <details><summary>{{ $f['q'] }}</summary><p>{{ $f['a'] }}</p></details>
                 @endforeach
             </section>
+        @endif
+        {{-- "Alternative to {brand}" pages: the other brand is only named, and the page says so --}}
+        @if ($note = \App\Marketing\SeoPages::disclaimer($store, $page))
+            <p class="seo-note">{{ $note }}</p>
         @endif
     </div>
 @endsection

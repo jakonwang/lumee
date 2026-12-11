@@ -181,6 +181,34 @@ class TrafficTest extends TestCase
         $this->assertSame('draft', SeoPage::withoutGlobalScope('store')->find($thin['id'])->status);
     }
 
+    public function test_alternative_pages_name_the_other_brand_and_say_nothing_else_about_it(): void
+    {
+        // The store's own category is needed: the page shows what it sells, not products named after the other brand
+        $this->as()->postJson('/api/admin/seo-pages', ['competitor' => 'Casetify', 'market_id' => $this->mx['id']])->assertStatus(422);
+        $page = $this->as()->postJson('/api/admin/seo-pages', ['competitor' => ' <b>Casetify</b> ', 'keyword' => 'Phone Case', 'market_id' => $this->mx['id']])->assertCreated()->json('data.0');
+        $this->assertSame(['alternativa a casetify', 'Casetify', 'alternativa-a-casetify-mx', 2], [$page['keyword'], $page['competitor'], $page['slug'], $page['products_count']]);
+        $detail = $this->as()->getJson('/api/admin/seo-pages/'.$page['id'])->assertOk()->json('data');
+        $this->assertSame('Alternativa a Casetify', $detail['heading']);
+        $this->assertSame('Alternativa a Casetify: Phone case | Shop A', $detail['title']);
+        $this->assertSame('<p>¿Buscas una alternativa a Casetify? Descubre phone case en Shop A, con precios en tu moneda.</p>', $detail['intro']);
+
+        // Asked again: the same page, not a second one
+        $this->as()->postJson('/api/admin/seo-pages', ['competitor' => 'casetify', 'keyword' => 'phone case', 'market_id' => $this->mx['id']])->assertCreated()->assertJsonPath('data.0.id', $page['id']);
+
+        $this->as()->postJson('/api/admin/seo-pages/publish', ['ids' => [$page['id']], 'status' => 'published'])->assertOk()->assertJsonPath('done', 1);
+        $html = $this->front()->get(self::HOST.'/es-mx/s/alternativa-a-casetify-mx')->assertOk()->getContent();
+        $this->assertStringContainsString('Silicone Phone Case Blue', $html);
+        $this->assertStringNotContainsString('Pearl Bracelet', $html);
+        $this->assertStringContainsString('casetify es una marca de su respectivo titular. Shop A no está afiliada ni respaldada por casetify.', $html);
+
+        // An ordinary keyword page carries no such note; the default site's page is in English
+        $plain = $this->as()->postJson('/api/admin/seo-pages', ['keyword' => 'phone case'])->assertCreated()->json('data.0');
+        $this->assertNull($plain['competitor']);
+        $this->assertNull(\App\Marketing\SeoPages::disclaimer(\App\Models\Store::find($this->a['store_id']), SeoPage::withoutGlobalScope('store')->find($plain['id'])));
+        $en = $this->as()->postJson('/api/admin/seo-pages', ['competitor' => 'Casetify', 'keyword' => 'phone case'])->assertCreated()->json('data.0');
+        $this->assertSame('casetify alternative', $en['keyword']);
+    }
+
     public function test_creators_are_found_scored_contacted_and_become_affiliates(): void
     {
         $this->as()->postJson('/api/admin/creators/search', ['keywords' => ['reseñas fundas'], 'country' => 'MX', 'platforms' => ['instagram']])->assertStatus(422);
