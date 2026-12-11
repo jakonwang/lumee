@@ -64,16 +64,33 @@ class SerpApi
         ];
     }
 
-    /** Google web results (organic_results) for a query in a country and language. */
-    public function google(string $q, string $country, string $language, int $start = 0): array
+    /**
+     * Google web results (organic_results) for a query in a country and language.
+     * $recent: only pages from the last day / week / month ("d", "w", "m").
+     */
+    public function google(string $q, string $country, string $language, int $start = 0, ?string $recent = null): array
+    {
+        return $this->orEmpty(['engine' => 'google', 'q' => $q, 'gl' => strtolower($country), 'hl' => $language, 'start' => $start ?: null,
+            'tbs' => $recent ? 'qdr:'.$recent : null], ['organic_results' => []]);
+    }
+
+    /** YouTube search results (video_results) uploaded in the last month, as seen from a country. Dates read "3 days ago". */
+    public function youtube(string $q, string $country): array
+    {
+        return $this->orEmpty(['engine' => 'youtube', 'search_query' => $q, 'gl' => strtolower($country), 'hl' => 'en', 'sp' => 'EgIIBA=='], ['video_results' => []]);
+    }
+
+    /**
+     * One query with no results (say "site:instagram.com … Toronto") is an empty page, not a failed search:
+     * the other queries of a lead, creator or video search still count.
+     */
+    private function orEmpty(array $params, array $empty): array
     {
         try {
-            return $this->get(['engine' => 'google', 'q' => $q, 'gl' => strtolower($country), 'hl' => $language, 'start' => $start ?: null]);
+            return $this->get($params);
         } catch (RuntimeException $e) {
-            // One query with no results (say "site:instagram.com … Toronto") is an empty page, not a failed search:
-            // the other queries of a lead or creator search still count
             if ($e->getMessage() === self::NO_RESULTS) {
-                return ['organic_results' => []];
+                return $empty;
             }
             throw $e;
         }
@@ -82,12 +99,13 @@ class SerpApi
     private const NO_RESULTS = '没有搜到数据';
 
     /** Days a result is reused before SerpApi is asked again (each search is billed); trends and web results move slowly */
-    public const CACHE_DAYS = ['google_trends' => 7, 'google_shopping' => 3, 'google' => 7];
+    public const CACHE_DAYS = ['google_trends' => 7, 'google_shopping' => 3, 'google' => 7, 'youtube' => 1];
 
     /** A search, from the cache when the same one was made recently (never keyed or stored with the API key) */
     private function get(array $params): array
     {
-        $days = self::CACHE_DAYS[$params['engine'] ?? ''] ?? 0;
+        // Searches for what is new (the last day / week / month) are only worth reusing for a day
+        $days = empty($params['tbs']) ? (self::CACHE_DAYS[$params['engine'] ?? ''] ?? 0) : 1;
         $key = 'serpapi:'.md5(json_encode(array_filter($params, fn ($v) => $v !== null && $v !== '')));
         if ($days && ($hit = \Illuminate\Support\Facades\Cache::get($key)) !== null) {
             return $hit;

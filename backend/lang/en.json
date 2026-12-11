@@ -1719,5 +1719,22 @@
   "账号登录已失效，请在「社媒账号」里重新连接": "The account's sign-in has expired. Reconnect it under Social accounts.",
   "这个 Facebook 账号下没有可以发布的主页。Instagram 需要是专业账号并关联到一个 Facebook 主页": "This Facebook account has no Pages to post to. An Instagram account must be a professional account linked to a Facebook Page.",
   "这个 Google 账号还没有 YouTube 频道": "This Google account doesn't have a YouTube channel yet",
-  "这个社媒账号已断开连接": "This social account has been disconnected"
+  "这个社媒账号已断开连接": "This social account has been disconnected",
+  "还没有配置 SerpApi Key（在「获客雷达 › 设置」里填写）": "No SerpApi key yet (add it under Lead finder › Settings)",
+  "发布时间未知": "Upload date unknown",
+  "刚发布（2 天内），评论最容易被看到": "Just uploaded (within 2 days): comments are seen most now",
+  "本周发布": "Uploaded this week",
+  "本月发布": "Uploaded this month",
+  "发布超过一个月": "Uploaded more than a month ago",
+  "标题或简介和「:kw」相关": "The title or description is about \":kw\"",
+  "标题里没有直接提到「:kw」": "The title doesn't mention \":kw\" directly",
+  "观看还不多": "Few views so far",
+  "观看量适中，评论不会被淹没": "A moderate number of views: a comment won't be buried",
+  "观看量大，评论竞争多": "Many views: lots of competing comments",
+  "超大流量视频，新评论很难排到前面": "A huge video: a new comment rarely reaches the top",
+  "还没有配置 AI（Claude API Key），可以自己写评论": "AI isn't set up yet (Claude API key). You can write the comment yourself",
+  "AI 没有写出评论，请重试或自己写": "The AI didn't write a comment. Try again or write your own",
+  "找视频需要先在「获客雷达 › 设置」里填写 SerpApi Key": "Finding videos needs a SerpApi key: add it under Lead finder › Settings",
+  "最多监控 :n 个关键词，请先删除不用的": "You can watch up to :n keywords. Delete one you no longer need first",
+  "这个视频没有作者主页信息，无法加入达人库": "This video doesn't say who made it, so its author can't be added to Creators"
 }

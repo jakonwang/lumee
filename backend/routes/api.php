@@ -353,6 +353,15 @@ Route::prefix('admin')->group(function () {
                 Route::post('creators/{id}/outreach', [$cr, 'outreach'])->whereNumber('id')->middleware('throttle:30,1');
                 Route::post('creators/{id}/affiliate', [$cr, 'affiliate'])->whereNumber('id');
                 Route::delete('creators/{id}', [$cr, 'destroy'])->whereNumber('id');
+                $cm = \App\Http\Controllers\Admin\CommentRadarController::class;   // videos worth a comment from the brand's own account
+                Route::get('comment-opportunities', [$cm, 'index']);
+                Route::post('comment-opportunities/search', [$cm, 'search'])->middleware('throttle:10,1');
+                Route::patch('comment-opportunities/{id}', [$cm, 'update'])->whereNumber('id');
+                Route::post('comment-opportunities/{id}/draft', [$cm, 'draft'])->whereNumber('id')->middleware('throttle:30,1');
+                Route::post('comment-opportunities/{id}/creator', [$cm, 'creator'])->whereNumber('id');
+                Route::post('comment-watches/{id}/run', [$cm, 'runWatch'])->whereNumber('id')->middleware('throttle:10,1');
+                Route::patch('comment-watches/{id}', [$cm, 'updateWatch'])->whereNumber('id');
+                Route::delete('comment-watches/{id}', [$cm, 'destroyWatch'])->whereNumber('id');
             });
             Route::middleware('perm:marketing')->get('settings/tracking', [\App\Http\Controllers\Admin\TrackingController::class, 'show']);
             Route::middleware('perm:marketing')->put('settings/tracking', [\App\Http\Controllers\Admin\TrackingController::class, 'update']);

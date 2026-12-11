@@ -101,6 +101,7 @@ export const sections: NavSection[] = [
       { name: 'social-videos', label: t('视频素材'), keywords: '短视频 图生视频 Klipmill 社媒 TikTok Reels social videos image to video' },
       { name: 'social-posts', label: t('发布计划'), keywords: '发布 定时 排期 日历 GeeLark 云手机 TikTok Instagram YouTube social posts schedule calendar publish' },
       { name: 'social-report', label: t('视频效果'), keywords: '效果 归因 点击 订单 销售额 UTM 追踪链接 social video results attribution' },
+      { name: 'social-comments', label: t('评论机会'), keywords: '评论 引流 截流 视频评论 监控 关键词 comments video comment opportunities engage youtube tiktok instagram' },
       { name: 'social-accounts', label: t('社媒账号'), keywords: '账号 连接 授权 Instagram Facebook YouTube Meta Google OAuth social accounts connect' },
     ],
   },

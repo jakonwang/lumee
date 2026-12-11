@@ -74,6 +74,9 @@ Schedule::command('lumee:outreach --replies')->everyTenMinutes()->withoutOverlap
 // Lead searches set to repeat every day
 Schedule::command('lumee:repeat-lead-searches')->dailyAt('06:10')->withoutOverlapping();
 
+// Comment opportunities: new videos for the keywords stores watch
+Schedule::command('lumee:comment-radar')->dailyAt('06:25')->withoutOverlapping();
+
 // AI store manager (AI 店长): each store's daily run at its chosen hour (store time zone), within its limits
 Schedule::command('lumee:operator')->hourlyAt(5)->withoutOverlapping();
 
