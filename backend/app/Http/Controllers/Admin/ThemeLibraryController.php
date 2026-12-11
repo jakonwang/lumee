@@ -46,6 +46,7 @@ class ThemeLibraryController extends Controller
             'theme' => ['required_without_all:copy_of,preset', 'string', Rule::in(array_keys(config('themes')))],
             'copy_of' => ['nullable', 'integer'],
             'preset' => ['nullable', 'string', Rule::in(array_keys(config('theme_presets.presets')))],
+            'samples' => ['nullable', 'boolean'],   // with a preset: also import its industry's sample products (empty stores only)
         ]);
         $this->ensureRoom();
 
@@ -53,8 +54,12 @@ class ThemeLibraryController extends Controller
             $row = StoreTheme::create([
                 'theme' => \App\Themes\ThemePresets::theme($data['preset']), 'source' => 'preset',
                 'name' => Str::limit((string) config("theme_presets.presets.{$data['preset']}.name"), 80, ''),
-                'draft' => app(\App\Themes\ThemePresets::class)->config($data['preset']), 'published' => null,
+                // The template's pictures become the store's own (media library), so they can be edited and replaced
+                'draft' => \App\Themes\ThemeStock::install(app(\App\Themes\ThemePresets::class)->config($data['preset'])), 'published' => null,
             ]);
+            if (! empty($data['samples'])) {
+                app(\App\Themes\ThemeSamples::class)->import((string) config("theme_presets.presets.{$data['preset']}.industry"));
+            }
         } elseif (! empty($data['copy_of'])) {
             $src = StoreTheme::findOrFail($data['copy_of']);
             $row = StoreTheme::create([
@@ -73,7 +78,7 @@ class ThemeLibraryController extends Controller
      * Industry templates: every preset with a signed link that previews it on this store's own products
      * (nothing is saved until the merchant adds it), the industries, and the ones that suit this catalogue.
      */
-    public function presets(CurrentStore $current, \App\Themes\ThemePresets $presets): JsonResponse
+    public function presets(CurrentStore $current, \App\Themes\ThemePresets $presets, \App\Themes\ThemeSamples $samples): JsonResponse
     {
         $store = $current->getOrFail();
         $base = $store->storefrontUrl();
@@ -82,10 +87,21 @@ class ThemeLibraryController extends Controller
             'industries' => config('theme_presets.industries'),
             'data' => array_map(fn ($p) => [...$p,
                 'preview_url' => $base.'/?_preview='.$this->themes->previewToken($store, 'p-'.$p['key']),
+                // Screenshots are files of the storefront host (the admin runs on another origin)
+                'screenshot' => $p['screenshot'] ? $base.$p['screenshot'] : null,
+                'screenshot_mobile' => $p['screenshot_mobile'] ? $base.$p['screenshot_mobile'] : null,
             ], $presets->catalog()),
             'recommended' => $presets->recommend($store),
             'full' => StoreTheme::count() >= self::MAX_THEMES,
+            // Sample catalogue: offered with a template while the store has no products; "count" = samples still in the store
+            'samples' => ['available' => $samples->available(), 'count' => $samples->count(), 'industries' => \App\Themes\ThemeSamples::industries()],
         ]);
+    }
+
+    /** Remove the sample products and collections imported with a template. */
+    public function clearSamples(\App\Themes\ThemeSamples $samples): JsonResponse
+    {
+        return response()->json(['removed' => $samples->clear()]);
     }
 
     public function update(Request $request, int $id): JsonResponse

@@ -71,7 +71,16 @@ class ThemePresets
         }
         $config['sections'] = $sections ?: $config['sections'];
 
-        return $this->themes->sanitize($theme, $config, checkMedia: false);
+        $config = $this->themes->sanitize($theme, $config, checkMedia: false);
+        if (($p['stock'] ?? true) === false) {
+            return $config;
+        }
+
+        // Pictures from the platform's library in the empty image fields (ThemeStock: negative ids until installed)
+        $industry = is_string($p['stock'] ?? null) ? $p['stock'] : $p['industry'];
+        $peers = array_keys(array_filter(config('theme_presets.presets'), fn ($x) => $x['industry'] === $p['industry']));
+
+        return ThemeStock::fill($schema, $config, $industry, (int) array_search($key, $peers, true));
     }
 
     /** Every preset for the picker, with the bits a card shows. */
@@ -108,6 +117,9 @@ class ThemePresets
                     'theme_styles' => self::themeStyles($p['theme']),
                     // Drawn preview of the design for the template library (ThemeWireframe)
                     'wireframe' => ThemeWireframe::fromConfig($p['theme'], $this->config($key)),
+                    // A real screenshot of the design, once made (tools/stock-screens.mjs); the card shows the wireframe without
+                    'screenshot' => ThemeStock::screenshot($key),
+                    'screenshot_mobile' => ThemeStock::screenshot($key, '-mobile'),
                 ];
             })->values()->all();
     }

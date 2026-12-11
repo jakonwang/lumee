@@ -36,7 +36,12 @@ interface Preset {
   preview_url: string
   /** The home page as a wireframe (contract K6) */
   wireframe?: Wireframe | null
+  /** Real screenshots of the design, when they have been made (the card shows the wireframe without) */
+  screenshot?: string | null
+  screenshot_mobile?: string | null
 }
+/** Sample catalogue: offered with a template while the store has no products; count = samples still in the store */
+interface Samples { available: boolean; count: number; industries: string[] }
 
 const router = useRouter()
 const message = useMessage()
@@ -46,6 +51,7 @@ const presets = ref<Preset[]>([])
 const industries = ref<Record<string, string>>({})
 const recommended = ref<string[]>([])
 const full = ref(false)
+const samples = ref<Samples>({ available: false, count: 0, industries: [] })
 const loading = ref(true)
 
 async function load() {
@@ -55,6 +61,7 @@ async function load() {
     industries.value = data.industries
     recommended.value = data.recommended
     full.value = data.full
+    samples.value = data.samples ?? samples.value
     loadFonts()
   } catch (e) {
     message.error(errorMessage(e))
@@ -182,14 +189,29 @@ onBeforeUnmount(() => ro.disconnect())
 
 // ── Use ──
 const adding = ref<string | null>(null)
-async function use(p: Preset) {
+function use(p: Preset) {
   if (full.value) {
     message.warning(t('主题库已满，请先在「主题」页删除不用的主题。'))
     return
   }
+  // An empty store: offer the industry's sample products, so the design has something to show
+  if (samples.value.available && samples.value.industries.includes(p.industry)) {
+    dialog.info({
+      title: t('要一起导入示例商品吗？'),
+      content: t('你的店铺还没有商品。可以导入 8 个「{0}」示例商品（带图片和分类），模板打开就是完整的样子。示例商品买家可以看到，上线前在本页一键清除即可。', [industries.value[p.industry] ?? '']),
+      positiveText: t('导入并使用'), negativeText: t('只用模板'),
+      onPositiveClick: () => { void add(p, true) },
+      onNegativeClick: () => { void add(p, false) },
+    })
+    return
+  }
+  void add(p, false)
+}
+async function add(p: Preset, withSamples: boolean) {
   adding.value = p.key
   try {
-    const { data } = await http.post('/themes', { preset: p.key })
+    const { data } = await http.post('/themes', { preset: p.key, samples: withSamples })
+    if (withSamples) void load()
     previewing.value = null
     dialog.success({
       title: t('已添加「{0}」', [p.name]),
@@ -202,6 +224,28 @@ async function use(p: Preset) {
   } finally {
     adding.value = null
   }
+}
+
+// ── Sample products ──
+const clearing = ref(false)
+function clearSamples() {
+  dialog.warning({
+    title: t('清除示例商品？'),
+    content: t('会删除 {0} 个示例商品和它们的分类，你自己添加的商品不受影响。', [samples.value.count]),
+    positiveText: t('清除'), negativeText: t('取消'),
+    onPositiveClick: async () => {
+      clearing.value = true
+      try {
+        await http.delete('/themes/samples')
+        message.success(t('示例商品已清除'))
+        await load()
+      } catch (e) {
+        message.error(errorMessage(e))
+      } finally {
+        clearing.value = false
+      }
+    },
+  })
 }
 </script>
 
@@ -218,6 +262,15 @@ async function use(p: Preset) {
       </NInput>
     </div>
 
+    <!-- Sample products still in the store -->
+    <div v-if="samples.count" class="samples" role="status">
+      <div>
+        <strong>{{ t('店铺里有 {0} 个示例商品', [samples.count]) }}</strong>
+        <span class="meta">{{ t('买家可以看到并下单。换成自己的商品后，上线前请清除。') }}</span>
+      </div>
+      <NButton size="small" secondary :loading="clearing" @click="clearSamples">{{ t('清除示例商品') }}</NButton>
+    </div>
+
     <!-- Recommended for this store -->
     <section v-if="recommendedPresets.length && industry === 'all' && !query" class="rec">
       <div class="rec-head">
@@ -229,7 +282,11 @@ async function use(p: Preset) {
       </div>
       <div class="grid">
         <article v-for="p in recommendedPresets" :key="'r' + p.key" class="card">
-          <button v-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+          <button v-if="p.screenshot" type="button" class="mini shot" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+            <img :src="p.screenshot" :alt="p.name" loading="lazy">
+            <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
+          </button>
+          <button v-else-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
             <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
             <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
           </button>
@@ -271,7 +328,11 @@ async function use(p: Preset) {
     <div v-else-if="!filtered.length" class="empty">{{ t('没有找到匹配的模板') }}</div>
     <div v-else class="grid">
       <article v-for="p in filtered" :key="p.key" class="card">
-        <button v-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+        <button v-if="p.screenshot" type="button" class="mini shot" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+          <img :src="p.screenshot" :alt="p.name" loading="lazy">
+          <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
+        </button>
+        <button v-else-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
           <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
           <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
         </button>
@@ -313,7 +374,7 @@ async function use(p: Preset) {
             <NButton quaternary circle :aria-label="t('上一个')" @click="step(-1)"><template #icon><NIcon><ChevronBackOutline /></NIcon></template></NButton>
             <div class="pv-title">
               <strong>{{ previewing.name }}</strong>
-              <span class="meta">{{ industries[previewing.industry] }} · {{ t('用你店铺的商品预览，不会保存任何改动') }}</span>
+              <span class="meta">{{ industries[previewing.industry] }} · {{ samples.available ? t('店铺还没有商品，商品位置暂时为空；使用时可以导入示例商品') : t('用你店铺的商品预览，不会保存任何改动') }}</span>
             </div>
             <NButton quaternary circle :aria-label="t('下一个')" @click="step(1)"><template #icon><NIcon><ChevronForwardOutline /></NIcon></template></NButton>
           </div>
@@ -390,6 +451,11 @@ async function use(p: Preset) {
 .mini { position: relative; display: flex; flex-direction: column; width: 100%; aspect-ratio: 4 / 3.3; padding: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--tx); font-family: var(--bf); cursor: pointer; overflow: hidden; text-align: center; }
 .mini.wf { display: block; background: #F3F4F3; }
 .mini.wf :deep(svg) { width: 100%; }
+.mini.shot { display: block; background: #F3F4F3; }
+.mini.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.samples { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--border); border-left: 3px solid var(--brand-600, #0E8A5F); background: var(--surface, #fff); border-radius: 10px; padding: 10px 14px; }
+.samples > div { display: grid; gap: 2px; }
+.samples strong { font-size: 13.5px; }
 .m-ann { display: block; background: var(--p); color: var(--bg); font-size: 7px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid color-mix(in srgb, var(--tx) 10%, transparent); }
 .m-logo { font-family: var(--hf); font-size: 10px; letter-spacing: .2em; }

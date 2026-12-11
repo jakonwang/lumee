@@ -376,7 +376,9 @@ class ThemeService
         if ($preview && $ref !== null && ($preset = self::presetRef($ref)) !== null) {
             $config = app(ThemePresets::class)->config($preset);
 
-            return new ThemeContext($store, $config, [], true, ThemePresets::theme($preset));   // already sanitized (blocks present)
+            [$urls, $meta] = ThemeStock::media($config);   // the template's own pictures, from the platform's library
+
+            return new ThemeContext($store, $config, $urls, true, ThemePresets::theme($preset), [], $meta);   // already sanitized (blocks present)
         }
 
         $row = $ref !== null ? $this->rowForRef($store, $ref) : null;
