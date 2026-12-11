@@ -1,9 +1,14 @@
 @extends($theme->view('layout'))
 
-@section('title', $store->settings['seo']['title'] ?? $store->name)
-@section('description', $store->settings['seo']['description'] ?? $store->name)
-@if ($theme->logoUrl())
-    @section('og_image', $theme->logoUrl())
+@php
+    $homeSeo = \App\Support\Seo::home($store->name, $store->settings['seo'] ?? null, $theme->sections());
+    $homeShare = $theme->image(is_numeric($homeSeo['image']) ? (int) $homeSeo['image'] : null) ?: $theme->logoUrl();
+@endphp
+@section('title', $homeSeo['title'])
+@section('description', $homeSeo['description'])
+{{-- Shared links show the home page's opening picture; a store without one shows its logo --}}
+@if ($homeShare)
+    @section('og_image', $homeShare)
 @endif
 
 @push('head')
@@ -19,10 +24,12 @@
 @endpush
 
 @section('content')
-    @php($blocks = $theme->sections())
+    @php
+        $blocks = $theme->sections();
+    @endphp
     {{-- Every page needs one main heading (search engines, screen readers); a page that doesn't open with the hero gets a hidden one --}}
     @if (($blocks[0]['type'] ?? null) !== 'hero')
-        <h1 class="visually-hidden">{{ $store->settings['seo']['title'] ?? $store->name }}</h1>
+        <h1 class="visually-hidden">{{ $homeSeo['title'] }}</h1>
     @endif
     @if ($blocks)
         @include($theme->view('partials.blocks'), ['blocks' => $blocks])

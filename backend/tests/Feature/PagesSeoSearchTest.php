@@ -123,6 +123,15 @@ class PagesSeoSearchTest extends TestCase
             ->assertCreated()->assertJsonPath('data.seo.title', 'Shop rings');
         $this->front()->get(self::A.'/collections/rings')->assertSee('<title>Shop rings</title>', false);
 
+        // No listing written for the home page: it is described by its opening block, not by the bare store name
+        $this->front()->get(self::A.'/')->assertOk()->assertDontSee('<meta name="description" content="Shop A">', false)
+            ->assertSee('<meta name="description" content="Quality everyday essentials', false);
+        $intro = fn (array $s) => [['type' => 'flash_sale', 'settings' => ['heading' => 'Deals']], ['type' => 'hero', 'settings' => $s]];
+        $this->assertSame('Shop A – Gold that glows every day', \App\Support\Seo::home('Shop A', null, $intro(['heading' => 'Gold that glows every day', 'image' => 7]))['title']);
+        $this->assertSame('Shop A', \App\Support\Seo::home('Shop A', null, $intro(['heading' => str_repeat('Long heading ', 8)]))['title']);
+        $this->assertSame(['title' => 'Mine', 'description' => 'Deals – Shop A', 'image' => null],
+            \App\Support\Seo::home('Shop A', ['title' => 'Mine'], [['type' => 'rich_text', 'settings' => ['heading' => 'Deals']]]));
+
         $this->as()->putJson('/api/admin/settings/store', [
             'name' => 'Shop A', 'currency' => 'USD', 'timezone' => 'UTC', 'seo' => ['title' => 'Shop A — Fine jewelry', 'description' => 'Rings and more.'],
         ])->assertOk()->assertJsonPath('store.seo.title', 'Shop A — Fine jewelry');

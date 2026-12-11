@@ -26,6 +26,41 @@ final class Seo
         return Str::limit($text, $limit);
     }
 
+    private const INTRO_BLOCKS = ['hero', 'editorial_hero', 'image_text', 'rich_text', 'brand_story'];
+
+    /**
+     * The home page's listing: {title, description, image}. What the merchant wrote in store settings wins; a store
+     * that left it empty is listed under its name plus the home page's main heading and its opening text, instead
+     * of the bare store name twice (which tells a searcher nothing about what the shop sells).
+     *
+     * @param  array  $blocks  the home page's blocks, already in the shopper's language (ThemeContext::sections)
+     */
+    public static function home(string $name, ?array $seo, array $blocks): array
+    {
+        $lead = null;
+        foreach ($blocks as $b) {
+            $s = (array) ($b['settings'] ?? []);
+            // Blocks that introduce the shop; a sale, a coupon bar or a product row can be hidden or over (flash sale)
+            if (in_array($b['type'] ?? null, self::INTRO_BLOCKS, true) && self::line(($s['heading'] ?? '').($s['text'] ?? ''), 200) !== null) {
+                $lead = $s;
+                break;
+            }
+        }
+        $heading = $lead ? self::text($lead['heading'] ?? null, 200) : '';
+        $text = $lead ? self::text($lead['text'] ?? null, 160) : '';
+        // "lumee – Gold that glows every day"; a heading that would run past what a results page shows is left out
+        $named = $heading !== '' && str_contains(mb_strtolower($heading), mb_strtolower($name));
+        $candidate = $heading === '' ? $name : ($named ? $heading : $name.' – '.$heading);
+        $title = mb_strlen($candidate) <= 65 ? $candidate : $name;
+        $description = $text !== '' ? $text : ($heading !== '' ? $heading.' – '.$name : $name);
+
+        return [
+            'title' => self::line($seo['title'] ?? null, 70) ?? $title,
+            'description' => self::line($seo['description'] ?? null, 320) ?? $description,
+            'image' => $lead['image'] ?? null,   // media id of the lead block's picture, if it has one
+        ];
+    }
+
     private static function line(mixed $v, int $max): ?string
     {
         $v = trim(preg_replace('/\s+/u', ' ', (string) $v));
