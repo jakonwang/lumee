@@ -50,26 +50,13 @@ class Sequencer
     {
         $skipped = [];
         $enrolled = 0;
-        $consent = MailboxSettings::raw($store)['skip_consent_countries'] ? MailboxSettings::CONSENT_COUNTRIES : [];
         foreach ($people as $p) {
-            $email = self::emailOf($p);
-            if (! $email) {
-                $skipped['no_email'] = ($skipped['no_email'] ?? 0) + 1;
-
-                continue;
-            }
-            $why = match (true) {
-                OutreachSuppression::blocks($email) => 'unsubscribed',
-                in_array(strtoupper((string) $p->country), $consent, true) => 'needs_consent',
-                OutreachEnrollment::where('email', $email)->where('status', 'active')->exists() => 'in_sequence',   // one sequence at a time
-                OutreachEnrollment::where('sequence_id', $sequence->id)->where('email', $email)->exists() => 'already',
-                default => null,
-            };
-            if ($why) {
+            if ($why = $this->blocker($store, $p, $sequence)) {
                 $skipped[$why] = ($skipped[$why] ?? 0) + 1;
 
                 continue;
             }
+            $email = self::emailOf($p);
             OutreachEnrollment::create([
                 'sequence_id' => $sequence->id, 'lead_id' => $p instanceof Lead ? $p->id : null, 'creator_id' => $p instanceof Creator ? $p->id : null,
                 'email' => $email, 'name' => Str::limit((string) $p->name, 200, ''), 'country' => $p->country,
@@ -79,6 +66,34 @@ class Sequencer
         }
 
         return ['enrolled' => $enrolled, 'skipped' => $skipped];
+    }
+
+    /** What each blocker() reason means, for the merchant and the AI store manager */
+    public const BLOCKERS = [
+        'no_email' => '没有可用的邮箱',
+        'unsubscribed' => '已退订',
+        'needs_consent' => '所在国家（德国、奥地利）发开发信需要对方事先同意，系统不会发送（可在「开发信 › 发信邮箱」里关闭这项保护）',
+        'in_sequence' => '已在另一个开发信序列里',
+        'already' => '已经在这个序列里',
+    ];
+
+    /**
+     * Why this person can't be added to an outreach sequence (a BLOCKERS key), or null when they can. Without a
+     * sequence: only what blocks every sequence.
+     */
+    public function blocker(Store $store, Lead|Creator $p, ?OutreachSequence $sequence = null): ?string
+    {
+        $email = self::emailOf($p);
+        $consent = MailboxSettings::raw($store)['skip_consent_countries'] ? MailboxSettings::CONSENT_COUNTRIES : [];
+
+        return match (true) {
+            ! $email => 'no_email',
+            OutreachSuppression::blocks($email) => 'unsubscribed',
+            in_array(strtoupper((string) $p->country), $consent, true) => 'needs_consent',
+            OutreachEnrollment::where('email', $email)->where('status', 'active')->exists() => 'in_sequence',   // one sequence at a time
+            $sequence && OutreachEnrollment::where('sequence_id', $sequence->id)->where('email', $email)->exists() => 'already',
+            default => null,
+        };
     }
 
     /** A real address to write to: published (not our info@ guess), and whose domain receives mail. */

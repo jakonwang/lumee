@@ -345,6 +345,39 @@ class OutreachTest extends TestCase
         $this->assertFalse(Sequencer::bounceHealth()['paused']);
         $this->assertSame('sent', app(Sequencer::class)->runStore($store)?->status);
     }
+
+    public function test_the_ai_manager_only_asks_to_enrol_leads_the_sequence_would_take(): void
+    {
+        $this->mailbox();
+        $seq = $this->sequence();
+        $german = $this->lead('Schmuck GmbH', 'DE', ['info@schmuck.example']);
+        $austrian = $this->lead('Wien Schmuck', 'AT', ['hallo@wien.example']);
+        $acme = $this->lead('Acme Jewelry', 'US', ['buy@acme.example']);
+        $store = $this->store();
+        \App\Operator\OperatorSettings::save($store, ['permissions' => ['enroll_leads' => 'approve']]);
+        $run = \App\Models\OperatorRun::create(['trigger' => 'schedule', 'kind' => 'daily', 'status' => 'running']);
+        $tools = new \App\Operator\Tools($store->fresh(), $run, \App\Operator\OperatorSettings::get($store->fresh()));
+
+        // The AI sees which leads it can't enrol, and why
+        $listed = collect($tools->call('list_leads', ['min_score' => 60])['leads'])->keyBy('id');
+        $this->assertFalse($listed[$german->id]['can_enroll']);
+        $this->assertStringContainsString('德国', $listed[$german->id]['cannot_enroll']);
+        $this->assertTrue($listed[$acme->id]['can_enroll']);
+
+        // Only German / Austrian shops: refused at once, no approval request the merchant would approve for nothing
+        $r = $tools->call('enroll_leads', ['sequence_id' => $seq['id'], 'lead_ids' => [$german->id, $austrian->id], 'reason' => 'x']);
+        $this->assertSame('error', $r['status']);
+        $this->assertStringContainsString('2 个', $r['error']);
+        $this->assertSame(0, \App\Models\OperatorAction::where('status', 'pending')->count());
+
+        // Mixed: the request keeps only the lead it can enrol, and approving it adds that lead
+        $r = $tools->call('enroll_leads', ['sequence_id' => $seq['id'], 'lead_ids' => [$german->id, $acme->id], 'reason' => 'x']);
+        $this->assertSame('pending', $r['status']);
+        $action = \App\Models\OperatorAction::findOrFail($r['approval_id']);
+        $this->assertSame([$acme->id], $action->input['lead_ids']);
+        $this->assertSame('ok', $tools->execute($action)->status);
+        $this->assertSame(['buy@acme.example'], OutreachEnrollment::pluck('email')->all());
+    }
 }
 
 /** Records what would be sent; serves a scripted inbox. */

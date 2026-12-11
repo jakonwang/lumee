@@ -561,12 +561,19 @@ class Tools
     {
         $leads = Lead::where('score', '>=', $minScore)->orderByDesc('score')->limit($limit)->get();
         $enrolled = \App\Models\OutreachEnrollment::whereIn('lead_id', $leads->pluck('id'))->pluck('lead_id')->flip();
+        $sequencer = app(Sequencer::class);
 
         return [
             'can_send_email' => MailboxSettings::canSend($this->store),
             'sequences' => OutreachSequence::where('audience', 'leads')->get(['id', 'name', 'status'])->toArray(),
-            'leads' => $leads->map(fn (Lead $l) => ['id' => $l->id, 'name' => $l->name, 'category' => $l->category, 'segment' => $l->segment, 'country' => $l->country,
-                'city' => $l->city, 'score' => $l->score, 'has_email' => (bool) Sequencer::emailOf($l), 'in_sequence' => $enrolled->has($l->id), 'status' => $l->status])->all(),
+            // can_enroll false: enroll_leads would skip them (cannot_enroll says why), so never ask for them
+            'leads' => $leads->map(function (Lead $l) use ($enrolled, $sequencer) {
+                $why = $sequencer->blocker($this->store, $l);
+
+                return ['id' => $l->id, 'name' => $l->name, 'category' => $l->category, 'segment' => $l->segment, 'country' => $l->country,
+                    'city' => $l->city, 'score' => $l->score, 'has_email' => (bool) Sequencer::emailOf($l), 'in_sequence' => $enrolled->has($l->id), 'status' => $l->status,
+                    'can_enroll' => $why === null, 'cannot_enroll' => $why ? Sequencer::BLOCKERS[$why] : null];
+            })->all(),
             'running_searches' => LeadSearch::whereIn('status', ['queued', 'running'])->count(),
         ];
     }
@@ -662,6 +669,9 @@ class Tools
         $meta = ToolRegistry::get($name);
         if ($meta && $meta['group']) {
             return $this->group($meta)->propose($name, $in);
+        }
+        if ($name === 'enroll_leads') {
+            return $this->enrollable($in);
         }
         if ($name === 'fill_specs' && ! isset($in['proposal'])) {
             $product = Product::find((int) ($in['product_id'] ?? 0)) ?? throw new RuntimeException('找不到这个商品');
@@ -999,17 +1009,52 @@ class Tools
         return [['search_id' => $search->id, 'source' => $source, 'note' => '在后台运行，明天可以用 list_leads 看结果'], ['lead_search', $search->id]];
     }
 
-    private function enroll(int $sequenceId, array $leadIds, int $left): array
+    /**
+     * Before an enrolment goes to the merchant for approval: only the leads the sequence would really take, so an
+     * approved request never turns out to add nobody (e.g. German shops that need prior consent).
+     */
+    private function enrollable(array $in): array
+    {
+        $seq = $this->enrollSequence((int) ($in['sequence_id'] ?? 0));
+        $sequencer = app(Sequencer::class);
+        $ok = $why = [];
+        foreach (Lead::whereIn('id', array_map('intval', (array) ($in['lead_ids'] ?? [])))->get() as $lead) {
+            if ($reason = $sequencer->blocker($this->store, $lead, $seq)) {
+                $why[$reason] = ($why[$reason] ?? 0) + 1;
+            } else {
+                $ok[] = $lead->id;
+            }
+        }
+        if (! $ok) {
+            throw new RuntimeException('这些线索都不能加入，没有提交审批：'.self::skippedText($why ?: ['no_email' => 0]));
+        }
+
+        return [...$in, 'lead_ids' => $ok];
+    }
+
+    private function enrollSequence(int $id): OutreachSequence
     {
         if (! MailboxSettings::canSend($this->store)) {
             throw new RuntimeException('还没有设置发信邮箱，不能发开发信');
         }
-        $seq = OutreachSequence::where('audience', 'leads')->where('status', 'active')->find($sequenceId)
+
+        return OutreachSequence::where('audience', 'leads')->where('status', 'active')->find($id)
             ?? throw new RuntimeException('找不到这个进行中的开发信序列');
+    }
+
+    /** {"needs_consent": 6} → "6 个：所在国家（德国、奥地利）…" */
+    private static function skippedText(array $skipped): string
+    {
+        return implode('；', array_map(fn ($k, $n) => ($n ? "{$n} 个：" : '').(Sequencer::BLOCKERS[$k] ?? $k), array_keys($skipped), $skipped));
+    }
+
+    private function enroll(int $sequenceId, array $leadIds, int $left): array
+    {
+        $seq = $this->enrollSequence($sequenceId);
         $people = Lead::whereIn('id', array_slice($leadIds, 0, $left))->get();
         $r = app(Sequencer::class)->enroll($this->store, $seq, $people);
         if (! $r['enrolled']) {
-            throw new RuntimeException('没有人被加入：'.json_encode($r['skipped'], JSON_UNESCAPED_UNICODE));
+            throw new RuntimeException('没有人被加入：'.self::skippedText($r['skipped'] ?: ['no_email' => 0]));
         }
 
         return [['enrolled' => $r['enrolled'], 'skipped' => $r['skipped'], 'units' => $r['enrolled']], ['outreach_sequence', $seq->id]];
