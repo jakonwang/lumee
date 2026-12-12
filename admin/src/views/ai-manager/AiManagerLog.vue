@@ -7,7 +7,7 @@ import { http, errorMessage } from '@/api/http'
 import { t } from '@/i18n'
 import ManagerHead from './ManagerHead.vue'
 import ActionItem from './ActionItem.vue'
-import { kindLabel, statusLabel, usd, when, type Action, type Kind, type Run } from './labels'
+import { kindLabel, logRows, statusLabel, usd, when, type Action, type Kind, type Run } from './labels'
 import { useOperator } from './useOperator'
 
 const message = useMessage()
@@ -17,6 +17,7 @@ const open = ref<Record<number, Action[] | 'loading'>>({})
 let timer: ReturnType<typeof setInterval> | undefined
 
 const runs = computed<Run[]>(() => data.value?.runs ?? [])
+const rows = computed(() => logRows(runs.value))
 const working = computed(() => runs.value.some((r) => r.status === 'queued' || r.status === 'running'))
 const reload = () => load(kind.value ? { kind: kind.value } : {})
 onMounted(async () => {
@@ -72,11 +73,11 @@ const triggerLabel = (r: Run) => (r.trigger === 'manual' ? t('手动') : r.trigg
     <div v-if="loading" class="center"><NSpin /></div>
     <NEmpty v-else-if="!runs.length" :description="t('还没有运行记录')" class="empty" />
     <div v-else class="runs">
-      <NCard v-for="r in runs" :key="r.id" size="small" class="run">
+      <NCard v-for="{ run: r, runs: same } in rows" :key="r.id" size="small" class="run">
         <div class="run-head">
           <div>
-            <strong>{{ when(r.created_at) }}</strong>
-            <span class="muted"> · {{ kindLabel(r.kind) }} · {{ triggerLabel(r) }}</span>
+            <strong>{{ same.length > 1 ? `${when(same[same.length - 1]!.created_at)} – ${when(r.created_at)}` : when(r.created_at) }}</strong>
+            <span class="muted"> · {{ kindLabel(r.kind) }} · {{ same.length > 1 ? t('连续 {0} 次，结果相同', [same.length]) : triggerLabel(r) }}</span>
             <div v-if="r.kind === 'chat' && r.title" class="chat-title">
               <RouterLink :to="{ name: 'ai-manager-chat', query: { c: String(r.id) } }" class="go">“{{ r.title }}”</RouterLink>
             </div>
@@ -93,7 +94,7 @@ const triggerLabel = (r: Run) => (r.trigger === 'manual' ? t('手动') : r.trigg
         </ol>
         <p v-if="r.summary" class="summary">{{ r.summary }}</p>
         <p v-if="r.error" class="err">{{ r.error }}</p>
-        <button v-if="r.actions_count || r.status !== 'queued'" class="link toggle" @click="toggleActions(r.id)">
+        <button v-if="same.length === 1 && (r.actions_count || r.status !== 'queued')" class="link toggle" @click="toggleActions(r.id)">
           {{ open[r.id] ? t('收起操作记录') : t('查看操作记录') }}
         </button>
         <div v-if="open[r.id] === 'loading'" class="center small"><NSpin size="small" /></div>

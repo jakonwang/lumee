@@ -140,6 +140,22 @@ export const taskAreas: Record<string, string> = {
 }
 export const priorityLabel = (p: Task['priority']) => ({ high: t('紧急'), normal: t('普通'), low: t('不急') }[p])
 
+/** An hourly check that found nothing new: it did not ask the AI and changed nothing */
+export const isQuiet = (r: Run) => r.kind === 'hourly' && r.status === 'done' && !r.turns && !r.actions_count && !r.error
+/**
+ * The log's rows (newest first): quiet hourly checks in a row that say the same thing become one row,
+ * so a calm day reads as one line instead of twenty-four. `runs` holds a row's checks, newest first.
+ */
+export function logRows(runs: Run[]): { run: Run; runs: Run[] }[] {
+  const rows: { run: Run; runs: Run[] }[] = []
+  for (const r of runs) {
+    const last = rows[rows.length - 1]
+    if (last && isQuiet(r) && isQuiet(last.run) && last.run.summary === r.summary) last.runs.push(r)
+    else rows.push({ run: r, runs: [r] })
+  }
+  return rows
+}
+
 export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 export const usd = (n: number) => `$${n.toFixed(2)}`
 export const num = (n: number | null) => (n === null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 2 }))

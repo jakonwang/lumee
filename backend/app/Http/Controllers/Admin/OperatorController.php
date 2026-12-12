@@ -39,7 +39,8 @@ class OperatorController extends Controller
         foreach (ToolRegistry::limitUsage() as $key => [$tool, $period]) {
             $usage[$key] = $tools->used($tool, $period);
         }
-        $runs = OperatorRun::when($kind, fn ($q) => $q->where('kind', $kind))->latest('id')->limit(30)->get();
+        // Enough for a few days of hourly checks (the log folds quiet ones into one row) without losing the daily and weekly runs
+        $runs = OperatorRun::when($kind, fn ($q) => $q->where('kind', $kind))->latest('id')->limit(100)->get();
 
         return response()->json([
             'settings' => $settings,

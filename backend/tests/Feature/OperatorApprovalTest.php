@@ -282,6 +282,10 @@ class OperatorApprovalTest extends TestCase
         $this->assertSame([], $calls);
         $this->assertSame('done', $quiet->status);
         $this->assertSame(0.0, (float) $quiet->cost_usd);
+        // … and the log says what was checked, not only that nothing was found
+        $this->assertSame('没有发现异常。检查了 4 项：有风险或暂停发货的订单 0 个，付款超过 3 天未发货的订单 0 个，自提等待超过 24 小时的订单 0 个，'
+            .'付款超过 24 小时还没向供应商采购的订单 0 个。本次没有调用 AI。', $quiet->summary);
+        $this->assertNull($quiet->error);
 
         // A paid order shipping late: the AI looks at it, with the short hourly brief
         \App\Models\Order::withoutGlobalScope('store')->forceCreate(['store_id' => $store->id, 'number' => 1001, 'token' => bin2hex(random_bytes(16)),
@@ -295,8 +299,18 @@ class OperatorApprovalTest extends TestCase
         $this->assertStringContainsString('hourly: a short check', $calls[0]['system']);
 
         // The same late order an hour later: already reported, no second AI call; on the economy level routine runs use Sonnet
-        $this->assertSame('done', $hourly()->status);
+        $again = $hourly();
+        $this->assertSame('done', $again->status);
         $this->assertCount(1, $calls);
+        $this->assertStringContainsString('付款超过 3 天未发货的订单 1 个', $again->summary);
+
+        // A check that breaks is reported as not done, never as "nothing found"
+        $this->app->bind(\App\Orders\Dropship::class, fn () => throw new \RuntimeException('boom'));
+        $broken = $hourly();
+        $this->app->offsetUnset(\App\Orders\Dropship::class);
+        $this->assertSame('done', $broken->status);
+        $this->assertStringContainsString('还没向供应商采购的订单 没查成', $broken->summary);
+        $this->assertStringContainsString('有 1 项检查出错没有完成', $broken->error);
         $this->assertSame(\App\Ai\AiModels::SONNET, \App\Ai\AiModels::forRun(OperatorSettings::save($store, ['ai_model' => 'economy']) ? $store->fresh() : $store, 'hourly'));
         $this->assertSame(\App\Ai\AiModels::OPUS, \App\Ai\AiModels::forRun($store->fresh(), 'daily'));
 

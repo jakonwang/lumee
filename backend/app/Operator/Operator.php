@@ -186,26 +186,55 @@ class Operator
     /**
      * Hourly check: null when there are exceptions the AI hasn't been shown yet (it should look), else the run's summary.
      * Exceptions are orders that are risky or shipping late and in-store pickups left waiting; the same set it already
-     * reported on in the last 24 hours is not sent again.
+     * reported on in the last 24 hours is not sent again. The summary names every check and what it found, so a quiet
+     * hour shows what was looked at; a check that could not run is said so (and kept in the run's error), never
+     * counted as "nothing found".
      */
     private function quietHour(Store $store, array $settings, OperatorRun $run): ?string
     {
-        $orders = rescue(fn () => Toolkit\Orders::buckets($store, (int) ($settings['limits']['ship_sla_days'] ?? 3), 200), null, false);
-        $signals = array_filter([
+        $sla = (int) ($settings['limits']['ship_sla_days'] ?? 3);
+        $failed = [];
+        $check = function (string $label, Closure $fn) use (&$failed) {
+            try {
+                return $fn();
+            } catch (Throwable $e) {
+                report($e);
+                $failed[$label] = true;
+
+                return null;
+            }
+        };
+        $labels = ['risky' => '有风险或暂停发货的订单', 'delayed' => "付款超过 {$sla} 天未发货的订单",
+            'stale_pickups' => '自提等待超过 24 小时的订单', 'dropship_late' => '付款超过 '.\App\Orders\Dropship::BUY_WITHIN_HOURS.' 小时还没向供应商采购的订单'];
+        $orders = $check('orders', fn () => Toolkit\Orders::buckets($store, $sla, 200));
+        $found = [
             'risky' => $orders ? array_column($orders['risky'], 'order_id') : [],
             'delayed' => $orders ? array_column($orders['delayed'], 'order_id') : [],
-            'stale_pickups' => (int) rescue(fn () => (new Tools($store, $run, $settings))->pickupQueue(24)['stale_total'], 0, false),
-            'dropship_late' => (array) rescue(fn () => app(\App\Orders\Dropship::class)->late()->pluck('id')->all(), [], false),
-        ]);
+            'stale_pickups' => (int) $check('stale_pickups', fn () => (new Tools($store, $run, $settings))->pickupQueue(24)['stale_total']),
+            'dropship_late' => (array) $check('dropship_late', fn () => app(\App\Orders\Dropship::class)->late()->pluck('id')->all()),
+        ];
+        if (isset($failed['orders'])) {
+            $failed = ['risky' => true, 'delayed' => true] + array_diff_key($failed, ['orders' => true]);
+        }
+        $lines = [];
+        foreach ($labels as $key => $label) {
+            $n = is_array($found[$key]) ? count($found[$key]) : $found[$key];
+            $lines[] = $label.' '.(isset($failed[$key]) ? '没查成' : $n.' 个');
+        }
+        $checked = '检查了 '.count($labels).' 项：'.implode('，', $lines).'。';
+        if ($failed) {
+            $run->forceFill(['error' => '有 '.count($failed).' 项检查出错没有完成（已记入系统日志）：'.implode('、', array_intersect_key($labels, $failed))])->save();
+        }
+        $signals = array_filter($found);
         if (! $signals) {
-            return '没有发现异常，本次没有调用 AI。';
+            return ($failed ? '' : '没有发现异常。').$checked.'本次没有调用 AI。';
         }
         $fingerprint = md5(json_encode($signals));
         $run->forceFill(['signals' => $fingerprint])->save();
         $seen = OperatorRun::where('id', '<', $run->id)->where('kind', 'hourly')->where('status', 'done')->where('signals', $fingerprint)
             ->where('created_at', '>=', now()->subDay())->exists();
 
-        return $seen ? '异常和之前检查时一样，已经处理或报告过，本次没有调用 AI。' : null;
+        return $seen ? '异常和之前检查时一样，已经处理或报告过。'.$checked.'本次没有调用 AI。' : null;
     }
 
     // ---- the API call ----
