@@ -90,7 +90,10 @@ class ThemeStockTest extends TestCase
     public function test_manifest_is_complete_and_ids_round_trip(): void
     {
         $manifest = ThemeStock::manifest();
-        foreach (array_keys(config('theme_presets.industries')) as $industry) {
+        // Every preset has an industry to take pictures and sample products from (scene presets borrow one)
+        $industries = array_unique(array_map(fn ($k) => ThemePresets::stockIndustry($k), array_keys(config('theme_presets.presets'))));
+        $this->assertContains('pets', $industries);
+        foreach ($industries as $industry) {
             $this->assertArrayHasKey("$industry/hero-1", $manifest, $industry);
             $this->assertArrayHasKey("$industry/scene-1", $manifest, $industry);
             $this->assertCount(8, config("theme_stock.industries.$industry.products"), $industry);
@@ -197,6 +200,40 @@ class ThemeStockTest extends TestCase
         $this->assertSame(['My Own Ring'], Product::withoutGlobalScopes()->pluck('title')->all());
         $this->assertSame(0, Collection::withoutGlobalScopes()->where('is_sample', true)->count());
         $this->assertSame([], Storage::disk(config('lumee.media_disk'))->allFiles('stores/'.$this->a['store_id'].'/products'));
+    }
+
+    public function test_library_covers_every_industry_and_scene_presets_borrow_one(): void
+    {
+        $presets = collect(config('theme_presets.presets'));
+        $this->assertGreaterThanOrEqual(60, $presets->count());
+        foreach (array_keys(config('theme_presets.industries')) as $industry) {
+            $this->assertGreaterThanOrEqual(4, $presets->where('industry', $industry)->count(), $industry);
+        }
+        foreach ($presets as $key => $p) {
+            $this->assertGreaterThanOrEqual(5, count($p['sections']), $key);
+            if ($p['industry'] === 'scenes') {
+                $this->assertArrayHasKey($p['stock'] ?? '', config('theme_stock.industries'), $key);   // pictures, samples and page copy come from here
+            }
+        }
+
+        // "New" marks point at presets that exist
+        $this->assertNotEmpty(config('theme_presets.new'));
+        $this->assertSame([], array_diff(config('theme_presets.new'), $presets->keys()->all()));
+        $res = $this->as()->getJson('/api/admin/themes/presets')->assertOk();
+        $this->assertSame(config('theme_presets.new'), $res['newest']);
+        $this->assertTrue(collect($res['data'])->firstWhere('key', 'valentines')['is_new']);
+        $this->assertFalse(collect($res['data'])->firstWhere('key', 'fine_gold')['is_new']);
+
+        // A scene preset in an empty store: the borrowed industry's pictures and sample products
+        $this->pictures('jewelry/hero-1', 'jewelry/product-1');
+        $card = collect($this->as()->getJson('/api/admin/themes/presets')->assertOk()['data'])->firstWhere('key', 'valentines');
+        $this->assertSame(['scenes', 'jewelry'], [$card['industry'], $card['sample_industry']]);
+        $hero = collect(app(ThemePresets::class)->config('valentines')['sections'])->firstWhere('type', 'hero');
+        $this->assertSame('jewelry/hero-1', ThemeStock::key($hero['settings']['image']));
+
+        $this->as()->postJson('/api/admin/themes', ['preset' => 'valentines', 'samples' => true])->assertCreated();
+        $this->assertSame(8, Product::withoutGlobalScopes()->where('is_sample', true)->count());
+        $this->assertNotNull(Product::withoutGlobalScopes()->where('title', 'Classic Gold Huggie Hoops')->value('featured_image'));
     }
 
     public function test_cards_show_a_screenshot_once_it_is_made(): void

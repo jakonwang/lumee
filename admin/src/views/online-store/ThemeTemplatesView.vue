@@ -1,26 +1,37 @@
 <script setup lang="ts">
 /**
  * Template library: ready-made store designs by industry (backend config/theme_presets.php).
- * Each card is an SVG wireframe of the design's home page (ThemeWireframe; the older coloured miniature when
+ * Filter by industry, layout and features, sort, keep favourites (in this browser) and compare up to three side by side
+ * (components/theme/templateLibrary.ts); the preview has a panel saying what the design is and what comes with it.
+ * Each card (TemplateCard) is an SVG wireframe of the design's home page (ThemeWireframe; the older coloured miniature when
  * the server sends none); "预览" opens the real
  * storefront with this design on the store's own products (signed preview link — nothing is saved),
  * and "使用" adds it to the theme library as an editable theme. Publishing stays on the 主题 page.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { NButton, NIcon, NInput, NModal, NSkeleton, NTag, NTooltip, useDialog, useMessage } from 'naive-ui'
+import { NButton, NCheckbox, NColorPicker, NIcon, NInput, NModal, NSelect, NSkeleton, NTag, useDialog, useMessage } from 'naive-ui'
 import {
-  ChevronBackOutline, ChevronForwardOutline, DesktopOutline, EyeOutline, OpenOutline, PhonePortraitOutline, SearchOutline, SparklesOutline,
+  CheckmarkOutline, ChevronBackOutline, ChevronForwardOutline, CloseOutline, DesktopOutline, Heart, HeartOutline, InformationCircleOutline,
+  OpenOutline, PhonePortraitOutline, SearchOutline, SparklesOutline,
 } from '@vicons/ionicons5'
 import { http, errorMessage } from '@/api/http'
 import type { Wireframe } from '@/api/theme'
+import TemplateCard from '@/components/theme/TemplateCard.vue'
 import ThemeWireframe from '@/components/theme/ThemeWireframe.vue'
+import {
+  FEATURES, MAX_COMPARE, featureLabel, featuresOf, filterPresets, includedPages, layoutOptions, loadFavorites, saveFavorites, sortPresets, toggleKey,
+  type SortKey,
+} from '@/components/theme/templateLibrary'
 import { t } from '@/i18n'
+import { useAuth } from '@/stores/auth'
 
 interface Preset {
   key: string
   name: string
   industry: string
+  /** Whose sample products come with it (a scene preset borrows an industry's) */
+  sample_industry?: string
   description: string
   theme: string
   layout: string
@@ -39,6 +50,7 @@ interface Preset {
   /** Real screenshots of the design, when they have been made (the card shows the wireframe without) */
   screenshot?: string | null
   screenshot_mobile?: string | null
+  is_new?: boolean
 }
 /** Sample catalogue: offered with a template while the store has no products; count = samples still in the store */
 interface Samples { available: boolean; count: number; industries: string[] }
@@ -50,6 +62,7 @@ const dialog = useDialog()
 const presets = ref<Preset[]>([])
 const industries = ref<Record<string, string>>({})
 const recommended = ref<string[]>([])
+const newest = ref<string[]>([])
 const full = ref(false)
 const samples = ref<Samples>({ available: false, count: 0, industries: [] })
 const loading = ref(true)
@@ -60,6 +73,7 @@ async function load() {
     presets.value = data.data
     industries.value = data.industries
     recommended.value = data.recommended
+    newest.value = data.newest ?? []
     full.value = data.full
     samples.value = data.samples ?? samples.value
     loadFonts()
@@ -88,45 +102,73 @@ function loadFonts() {
   document.head.appendChild(link)
 }
 
-// ── Filters ──
+// ── Filters and order ──
 const industry = ref<string>('all')
+const layout = ref<string>('')
+const features = ref<string[]>([])
+const sort = ref<SortKey>('recommended')
 const query = ref('')
 const counts = computed(() => {
   const c: Record<string, number> = {}
   for (const p of presets.value) c[p.industry] = (c[p.industry] ?? 0) + 1
   return c
 })
-const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return presets.value.filter((p) =>
-    (industry.value === 'all' || (industry.value === 'recommended' ? recommended.value.includes(p.key) : p.industry === industry.value))
-    && (!q || `${p.name} ${p.description} ${industries.value[p.industry] ?? ''} ${p.layout}`.toLowerCase().includes(q)))
-})
+const filtered = computed(() => sortPresets(
+  filterPresets(presets.value, { industry: industry.value, theme: layout.value, features: features.value, query: query.value },
+    { recommended: recommended.value, favorites: favorites.value, industries: industries.value }),
+  sort.value, { recommended: recommended.value, newest: newest.value },
+))
 const recommendedPresets = computed(() => recommended.value.map((k) => presets.value.find((p) => p.key === k)).filter(Boolean) as Preset[])
+const narrowed = computed(() => !!layout.value || features.value.length > 0 || !!query.value.trim())
+const layoutChoices = computed(() => [
+  { label: t('全部版式'), value: '' },
+  ...layoutOptions(presets.value).map((o) => ({ label: `${o.label} (${o.count})`, value: o.key })),
+])
+// Only the features some design has
+const featureChoices = computed(() => {
+  const used = new Set(presets.value.flatMap((p) => featuresOf(p)))
+  return FEATURES.filter((f) => used.has(f)).map((f) => ({ label: featureLabel(f), value: f }))
+})
+const sortChoices = computed(() => [
+  { label: t('推荐优先'), value: 'recommended' },
+  { label: t('最新上架'), value: 'newest' },
+  { label: t('按名称'), value: 'name' },
+])
+function resetFilters() {
+  industry.value = 'all'
+  layout.value = ''
+  features.value = []
+  query.value = ''
+}
 
-// ── Card miniature ──
-function radius(p: Preset, kind: 'card' | 'btn') {
-  const r = p.style.radius && p.style.radius !== 'theme' ? Number(p.style.radius) : (p.theme === 'aurora' ? 12 : p.theme === 'fresh' ? 10 : 0)
-  if (kind === 'btn') {
-    if (p.style.buttons === 'pill') return '999px'
-    if (p.style.buttons === 'square') return '0'
-    if (p.style.buttons === 'rounded') return '4px'
-    return p.theme === 'luxe' || p.theme === 'bold' ? '0' : '999px'
-  }
-  return `${Math.round(r / 3)}px`
+// ── Favourites (kept in this browser, per store) ──
+const auth = useAuth()
+const favorites = ref<string[]>(loadFavorites(auth.currentStoreId))
+const favoriteCount = computed(() => presets.value.filter((p) => favorites.value.includes(p.key)).length)
+function toggleFavorite(p: Preset) {
+  favorites.value = toggleKey(favorites.value, p.key)
+  saveFavorites(auth.currentStoreId, favorites.value)
+  if (industry.value === 'favorites' && !favoriteCount.value) industry.value = 'all'
 }
-function miniStyle(p: Preset) {
-  return {
-    '--p': p.colors.primary, '--bg': p.colors.background, '--tx': p.colors.text, '--ac': p.colors.accent,
-    '--hf': `'${p.heading_font}', serif`, '--bf': `'${p.body_font}', sans-serif`,
-    '--rc': radius(p, 'card'), '--rb': radius(p, 'btn'),
-    '--ratio': (p.style.image_ratio ?? '4/5').replace('/', ' / '),
-  }
+
+// ── Compare (up to MAX_COMPARE designs side by side) ──
+const compare = ref<string[]>([])
+const comparing = ref(false)
+const comparePresets = computed(() => compare.value.map((k) => presets.value.find((p) => p.key === k)).filter(Boolean) as Preset[])
+// The features at least one of the compared designs has: a row each
+const compareFeatures = computed(() => {
+  const own = comparePresets.value.map((p) => featuresOf(p))
+  return FEATURES.filter((f) => own.some((o) => o.includes(f))).map((f) => ({ key: f, label: featureLabel(f), has: own.map((o) => o.includes(f)) }))
+})
+function toggleCompare(p: Preset) {
+  compare.value = toggleKey(compare.value, p.key, MAX_COMPARE)
+  if (compare.value.length < 2) comparing.value = false
 }
-const upper = (p: Preset) => p.theme === 'bold'
 
 // ── Preview ──
 const previewing = ref<Preset | null>(null)
+const details = ref(true)   // the panel beside the preview: what the design is and what comes with it
+const previewFeatures = computed(() => (previewing.value ? featuresOf(previewing.value).map(featureLabel) : []))
 const device = ref<'desktop' | 'mobile'>('desktop')
 const frameLoading = ref(false)
 // The storefront preview says "ready"; 10 s without it (blocked from this admin address, offline, a server
@@ -156,6 +198,7 @@ onMounted(() => window.addEventListener('message', onFrameMessage))
 onBeforeUnmount(() => { window.removeEventListener('message', onFrameMessage); clearTimeout(frameTimer) })
 const list = computed(() => filtered.value.length ? filtered.value : presets.value)
 function openPreview(p: Preset) {
+  comparing.value = false
   previewing.value = p
   startFrame()
 }
@@ -189,29 +232,33 @@ onBeforeUnmount(() => ro.disconnect())
 
 // ── Use ──
 const adding = ref<string | null>(null)
+// "使用" opens a short set-up: what to make besides the design (pages and menus, sample products, the brand colour)
+const setup = ref<Preset | null>(null)
+const opts = ref({ site: true, samples: true, brand: false, primary: '#0E8A5F' })
+const canSample = computed(() => !!setup.value && samples.value.available && samples.value.industries.includes(setup.value.sample_industry ?? setup.value.industry))
 function use(p: Preset) {
   if (full.value) {
     message.warning(t('主题库已满，请先在「主题」页删除不用的主题。'))
     return
   }
-  // An empty store: offer the industry's sample products, so the design has something to show
-  if (samples.value.available && samples.value.industries.includes(p.industry)) {
-    dialog.info({
-      title: t('要一起导入示例商品吗？'),
-      content: t('你的店铺还没有商品。可以导入 8 个「{0}」示例商品（带图片和分类），模板打开就是完整的样子。示例商品买家可以看到，上线前在本页一键清除即可。', [industries.value[p.industry] ?? '']),
-      positiveText: t('导入并使用'), negativeText: t('只用模板'),
-      onPositiveClick: () => { void add(p, true) },
-      onNegativeClick: () => { void add(p, false) },
-    })
-    return
-  }
-  void add(p, false)
+  comparing.value = false
+  opts.value = { site: true, samples: true, brand: false, primary: p.colors.primary || '#0E8A5F' }
+  setup.value = p
+}
+async function confirmSetup() {
+  const p = setup.value
+  if (!p) return
+  await add(p, canSample.value && opts.value.samples)
 }
 async function add(p: Preset, withSamples: boolean) {
   adding.value = p.key
   try {
-    const { data } = await http.post('/themes', { preset: p.key, samples: withSamples })
+    const { data } = await http.post('/themes', {
+      preset: p.key, samples: withSamples, site: opts.value.site,
+      primary: opts.value.brand ? opts.value.primary.slice(0, 7) : null,
+    })
     if (withSamples) void load()
+    setup.value = null
     previewing.value = null
     dialog.success({
       title: t('已添加「{0}」', [p.name]),
@@ -272,7 +319,7 @@ function clearSamples() {
     </div>
 
     <!-- Recommended for this store -->
-    <section v-if="recommendedPresets.length && industry === 'all' && !query" class="rec">
+    <section v-if="recommendedPresets.length && industry === 'all' && !narrowed" class="rec">
       <div class="rec-head">
         <NIcon class="rec-ico"><SparklesOutline /></NIcon>
         <div>
@@ -281,35 +328,11 @@ function clearSamples() {
         </div>
       </div>
       <div class="grid">
-        <article v-for="p in recommendedPresets" :key="'r' + p.key" class="card">
-          <button v-if="p.screenshot" type="button" class="mini shot" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-            <img :src="p.screenshot" :alt="p.name" loading="lazy">
-            <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-          </button>
-          <button v-else-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-            <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
-            <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-          </button>
-          <button v-else type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-            <span class="m-ann">{{ p.announcement }}</span>
-            <span class="m-head"><span class="m-logo">LOGO</span><span class="m-nav"><i /><i /><i /></span></span>
-            <span class="m-hero">
-              <span v-if="p.eyebrow" class="m-eye">{{ p.eyebrow }}</span>
-              <span class="m-h1">{{ p.headline }}</span>
-              <span v-if="p.button" class="m-btn">{{ p.button }}</span>
-            </span>
-            <span class="m-grid"><i /><i /><i /><i /></span>
-            <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-          </button>
-          <div class="info">
-            <div class="name-row"><span class="name">{{ p.name }}</span><NTag size="small" :bordered="false" type="success">{{ t('推荐') }}</NTag></div>
-            <div class="meta">{{ industries[p.industry] }} · {{ t('基于 {0} 版式', [p.layout]) }}</div>
-          </div>
-          <div class="acts">
-            <NButton size="small" secondary @click="openPreview(p)">{{ t('预览') }}</NButton>
-            <NButton size="small" type="primary" :loading="adding === p.key" @click="use(p)">{{ t('使用') }}</NButton>
-          </div>
-        </article>
+        <TemplateCard
+          v-for="p in recommendedPresets" :key="'r' + p.key" :preset="p" :industry-label="industries[p.industry] ?? ''" recommended compact
+          :favorite="favorites.includes(p.key)" :adding="adding === p.key"
+          @preview="openPreview(p)" @use="use(p)" @favorite="toggleFavorite(p)"
+        />
       </div>
     </section>
 
@@ -317,54 +340,138 @@ function clearSamples() {
     <div class="chips" role="tablist">
       <button type="button" class="chip" :class="{ on: industry === 'all' }" @click="industry = 'all'">{{ t('全部') }} <span>{{ presets.length }}</span></button>
       <button v-if="recommended.length" type="button" class="chip" :class="{ on: industry === 'recommended' }" @click="industry = 'recommended'">{{ t('推荐') }} <span>{{ recommended.length }}</span></button>
+      <button v-if="favoriteCount" type="button" class="chip" :class="{ on: industry === 'favorites' }" @click="industry = 'favorites'"><NIcon class="chip-ico"><Heart /></NIcon>{{ t('我的收藏') }} <span>{{ favoriteCount }}</span></button>
       <button v-for="(label, key) in industries" :key="key" type="button" class="chip" :class="{ on: industry === key }" @click="industry = String(key)">
         {{ label }} <span>{{ counts[key] ?? 0 }}</span>
       </button>
     </div>
 
+    <!-- Layout, features, order -->
+    <div class="tools">
+      <NSelect v-model:value="layout" :options="layoutChoices" size="small" class="tool" :aria-label="t('版式')" />
+      <NSelect v-model:value="features" :options="featureChoices" multiple clearable max-tag-count="responsive" size="small" class="tool wide" :placeholder="t('包含的功能，如：倒计时、对比表格')" />
+      <span class="meta count">{{ t('{0} 个模板', [filtered.length]) }}</span>
+      <NButton v-if="narrowed || industry !== 'all'" size="small" quaternary @click="resetFilters">{{ t('清除筛选') }}</NButton>
+      <NSelect v-model:value="sort" :options="sortChoices" size="small" class="tool sort" :aria-label="t('排序方式')" />
+    </div>
+
     <div v-if="loading" class="grid">
       <NSkeleton v-for="i in 8" :key="i" height="320px" :sharp="false" />
     </div>
-    <div v-else-if="!filtered.length" class="empty">{{ t('没有找到匹配的模板') }}</div>
-    <div v-else class="grid">
-      <article v-for="p in filtered" :key="p.key" class="card">
-        <button v-if="p.screenshot" type="button" class="mini shot" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-          <img :src="p.screenshot" :alt="p.name" loading="lazy">
-          <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-        </button>
-        <button v-else-if="p.wireframe" type="button" class="mini wf" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-          <ThemeWireframe :wireframe="p.wireframe" :label="p.name" />
-          <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-        </button>
-        <button v-else type="button" class="mini" :class="{ upper: upper(p) }" :style="miniStyle(p)" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
-          <span class="m-ann">{{ p.announcement }}</span>
-          <span class="m-head"><span class="m-logo">LOGO</span><span class="m-nav"><i /><i /><i /></span></span>
-          <span class="m-hero">
-            <span v-if="p.eyebrow" class="m-eye">{{ p.eyebrow }}</span>
-            <span class="m-h1">{{ p.headline }}</span>
-            <span v-if="p.button" class="m-btn">{{ p.button }}</span>
-          </span>
-          <span class="m-grid"><i /><i /><i /><i /></span>
-          <span class="m-hover"><NIcon><EyeOutline /></NIcon> {{ t('预览') }}</span>
-        </button>
-        <div class="info">
-          <div class="name-row">
-            <span class="name">{{ p.name }}</span>
-            <NTag v-if="recommended.includes(p.key)" size="small" :bordered="false" type="success">{{ t('推荐') }}</NTag>
-          </div>
-          <div class="meta">{{ industries[p.industry] }} · {{ t('基于 {0} 版式', [p.layout]) }}</div>
-          <p class="desc">{{ p.description }}</p>
-          <div class="swatches">
-            <NTooltip v-for="(c, k) in p.colors" :key="k" :show-arrow="false"><template #trigger><span :style="{ background: c }" /></template>{{ c }}</NTooltip>
-            <span class="fonts">{{ p.heading_font }} / {{ p.body_font }}</span>
-          </div>
-        </div>
-        <div class="acts">
-          <NButton size="small" secondary @click="openPreview(p)">{{ t('预览') }}</NButton>
-          <NButton size="small" type="primary" :loading="adding === p.key" @click="use(p)">{{ t('使用') }}</NButton>
-        </div>
-      </article>
+    <div v-else-if="!filtered.length" class="empty">
+      <div>{{ t('没有找到匹配的模板') }}</div>
+      <NButton size="small" secondary @click="resetFilters">{{ t('清除筛选') }}</NButton>
     </div>
+    <div v-else class="grid">
+      <TemplateCard
+        v-for="p in filtered" :key="p.key" :preset="p" :industry-label="industries[p.industry] ?? ''"
+        :recommended="recommended.includes(p.key)" :favorite="favorites.includes(p.key)"
+        :comparing="compare.includes(p.key)" :compare-disabled="compare.length >= MAX_COMPARE && !compare.includes(p.key)" :adding="adding === p.key"
+        @preview="openPreview(p)" @use="use(p)" @favorite="toggleFavorite(p)" @compare="toggleCompare(p)"
+      />
+    </div>
+
+    <!-- Compare tray -->
+    <div v-if="compare.length" class="tray" role="region" :aria-label="t('模板对比')">
+      <div class="tray-items">
+        <span v-for="p in comparePresets" :key="p.key" class="tray-item">
+          {{ p.name }}
+          <button type="button" :aria-label="t('移出对比 {0}', [p.name])" @click="toggleCompare(p)"><NIcon><CloseOutline /></NIcon></button>
+        </span>
+        <span v-if="compare.length < 2" class="meta">{{ t('再选一个模板就能对比（最多 {0} 个）', [MAX_COMPARE]) }}</span>
+      </div>
+      <div class="tray-acts">
+        <NButton size="small" quaternary @click="compare = []">{{ t('清空') }}</NButton>
+        <NButton size="small" type="primary" :disabled="compare.length < 2" @click="comparing = true">{{ t('对比 {0} 个模板', [compare.length]) }}</NButton>
+      </div>
+    </div>
+
+    <!-- Compare: side by side -->
+    <NModal :show="comparing" preset="card" class="cmp-modal" :title="t('模板对比')" @update:show="(v: boolean) => (comparing = v)">
+      <div class="cmp-scroll">
+        <table class="cmp">
+          <thead>
+            <tr>
+              <td />
+              <th v-for="p in comparePresets" :key="p.key" scope="col">
+                <button type="button" class="cmp-pic" :aria-label="t('预览 {0}', [p.name])" @click="openPreview(p)">
+                  <img v-if="p.screenshot" :src="p.screenshot" :alt="p.name">
+                  <ThemeWireframe v-else-if="p.wireframe" :wireframe="p.wireframe" :label="p.name" />
+                  <span v-else class="cmp-blank" :style="{ background: p.colors.background, color: p.colors.text }">{{ p.headline }}</span>
+                </button>
+                <div class="cmp-name">{{ p.name }}</div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">{{ t('行业') }}</th><td v-for="p in comparePresets" :key="p.key">{{ industries[p.industry] }}</td></tr>
+            <tr><th scope="row">{{ t('版式') }}</th><td v-for="p in comparePresets" :key="p.key">{{ p.layout }}</td></tr>
+            <tr>
+              <th scope="row">{{ t('配色') }}</th>
+              <td v-for="p in comparePresets" :key="p.key"><span class="dots"><i v-for="(c, k) in p.colors" :key="k" :style="{ background: c }" :title="c" /></span></td>
+            </tr>
+            <tr><th scope="row">{{ t('字体') }}</th><td v-for="p in comparePresets" :key="p.key">{{ p.heading_font }} / {{ p.body_font }}</td></tr>
+            <tr><th scope="row">{{ t('首页模块数') }}</th><td v-for="p in comparePresets" :key="p.key">{{ p.blocks.length }}</td></tr>
+            <tr v-for="f in compareFeatures" :key="f.key">
+              <th scope="row">{{ f.label }}</th>
+              <td v-for="(has, i) in f.has" :key="i">
+                <NIcon v-if="has" class="yes" :aria-label="t('有')"><CheckmarkOutline /></NIcon>
+                <span v-else class="no" :aria-label="t('没有')">—</span>
+              </td>
+            </tr>
+            <tr class="cmp-acts">
+              <td />
+              <td v-for="p in comparePresets" :key="p.key">
+                <NButton size="small" secondary @click="openPreview(p)">{{ t('预览') }}</NButton>
+                <NButton size="small" type="primary" :loading="adding === p.key" @click="use(p)">{{ t('使用') }}</NButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </NModal>
+
+    <!-- Use a template: what to set up with it -->
+    <NModal :show="!!setup" preset="card" class="setup-modal" :title="setup ? t('使用「{0}」', [setup.name]) : ''" :mask-closable="!adding" @update:show="(v: boolean) => !v && !adding && (setup = null)">
+      <div v-if="setup" class="setup">
+        <p class="meta">{{ t('模板会加入主题库，买家暂时看不到。下面的内容可以一起准备好，之后都能改。') }}</p>
+        <div class="setup-row on">
+          <NCheckbox :checked="true" disabled />
+          <div>
+            <strong>{{ t('店铺设计') }}</strong>
+            <span class="meta">{{ t('首页、商品页、分类页、购物车的版式，配色、字体和配图') }}</span>
+          </div>
+        </div>
+        <label class="setup-row" :class="{ on: opts.site }">
+          <NCheckbox v-model:checked="opts.site" />
+          <div>
+            <strong>{{ t('常用页面和导航菜单') }}</strong>
+            <span class="meta">{{ t('关于我们、联系我们、常见问题和四个政策页，并接入主菜单和页脚。已有的页面和你改过的菜单不会被覆盖。政策是通用范本，上线前请核对。') }}</span>
+          </div>
+        </label>
+        <label v-if="canSample" class="setup-row" :class="{ on: opts.samples }">
+          <NCheckbox v-model:checked="opts.samples" />
+          <div>
+            <strong>{{ t('示例商品') }}</strong>
+            <span class="meta">{{ t('你的店铺还没有商品：导入 8 个「{0}」示例商品和分类，模板打开就是完整的样子。买家可以看到，上线前在本页一键清除。', [industries[setup.sample_industry ?? setup.industry] ?? '']) }}</span>
+          </div>
+        </label>
+        <label class="setup-row" :class="{ on: opts.brand }">
+          <NCheckbox v-model:checked="opts.brand" />
+          <div>
+            <strong>{{ t('换成我的品牌主色') }}</strong>
+            <span class="meta">{{ t('按钮和重点文字用这个颜色，其余配色保持模板原样。') }}</span>
+            <NColorPicker v-if="opts.brand" v-model:value="opts.primary" :show-alpha="false" :modes="['hex']" size="small" class="setup-color" />
+          </div>
+        </label>
+      </div>
+      <template #footer>
+        <div class="setup-acts">
+          <NButton :disabled="!!adding" @click="setup = null">{{ t('取消') }}</NButton>
+          <NButton type="primary" :loading="!!adding" @click="confirmSetup">{{ t('使用这个模板') }}</NButton>
+        </div>
+      </template>
+    </NModal>
 
     <!-- Preview: the real storefront with this design, on the store's own products -->
     <NModal :show="!!previewing" :mask-closable="true" class="pv-modal" @update:show="(v: boolean) => !v && (previewing = null)">
@@ -386,10 +493,15 @@ function clearSamples() {
             <a :href="previewing.preview_url" target="_blank" rel="noopener" class="plain">
               <NButton secondary><template #icon><NIcon><OpenOutline /></NIcon></template>{{ t('新窗口打开') }}</NButton>
             </a>
+            <NButton quaternary circle :aria-pressed="favorites.includes(previewing.key)" :aria-label="favorites.includes(previewing.key) ? t('取消收藏 {0}', [previewing.name]) : t('收藏 {0}', [previewing.name])" @click="toggleFavorite(previewing)">
+              <template #icon><NIcon :class="{ faved: favorites.includes(previewing.key) }"><component :is="favorites.includes(previewing.key) ? Heart : HeartOutline" /></NIcon></template>
+            </NButton>
+            <NButton :secondary="details" :quaternary="!details" :aria-pressed="details" @click="details = !details"><template #icon><NIcon><InformationCircleOutline /></NIcon></template>{{ t('详情') }}</NButton>
             <NButton type="primary" :loading="adding === previewing.key" @click="use(previewing)">{{ t('使用这个模板') }}</NButton>
             <NButton quaternary @click="previewing = null">{{ t('关闭') }}</NButton>
           </div>
         </header>
+        <div class="pv-body">
         <div ref="stage" class="pv-stage" :class="device">
           <div v-if="frameLoading" class="pv-loading">{{ t('正在加载预览…') }}</div>
           <div v-if="frameError" class="pv-error" role="alert">
@@ -409,10 +521,44 @@ function clearSamples() {
             <iframe ref="pvFrame" :key="previewing.key + 'm' + frameTry" :src="previewing.preview_url" :title="previewing.name" @load="frameLoading = false" />
           </div>
         </div>
+        <!-- What the design is and what comes with it -->
+        <aside v-if="details" class="pv-side" :aria-label="t('详情')">
+          <div class="side-tags">
+            <NTag v-if="recommended.includes(previewing.key)" size="small" :bordered="false" type="success">{{ t('推荐') }}</NTag>
+            <NTag v-if="previewing.is_new" size="small" :bordered="false" type="success">{{ t('新') }}</NTag>
+            <span class="meta">{{ industries[previewing.industry] }} · {{ t('基于 {0} 版式', [previewing.layout]) }}</span>
+          </div>
+          <p class="side-desc">{{ previewing.description }}</p>
+          <section>
+            <h3>{{ t('配色和字体') }}</h3>
+            <div class="side-colors">
+              <span v-for="(c, k) in previewing.colors" :key="k"><i :style="{ background: c }" />{{ c }}</span>
+            </div>
+            <div class="meta">{{ previewing.heading_font }} / {{ previewing.body_font }}</div>
+          </section>
+          <section v-if="previewFeatures.length">
+            <h3>{{ t('首页亮点（共 {0} 个模块）', [previewing.blocks.length]) }}</h3>
+            <div class="side-feats"><span v-for="f in previewFeatures" :key="f">{{ f }}</span></div>
+          </section>
+          <section>
+            <h3>{{ t('包含的页面') }}</h3>
+            <ul class="side-list"><li v-for="x in includedPages()" :key="x"><NIcon><CheckmarkOutline /></NIcon>{{ x }}</li></ul>
+          </section>
+          <section>
+            <h3>{{ t('使用前要知道') }}</h3>
+            <p class="meta side-note">{{ t('模板里的文案、数字（销量、评分、年限）、承诺和节日日期都是示例，使用后请换成你店铺的真实信息。') }}</p>
+          </section>
+        </aside>
+        </div>
       </div>
     </NModal>
   </div>
 </template>
+
+<style>
+.setup-modal { width: min(520px, 94vw); }
+.cmp-modal { width: min(980px, 96vw); }
+</style>
 
 <style scoped>
 .page { display: grid; gap: 18px; }
@@ -435,41 +581,53 @@ function clearSamples() {
 .chip.on span { color: rgba(255, 255, 255, .8); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
-.card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface, #fff); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .2s, border-color .2s; }
-.card:hover { border-color: var(--brand-300, #8FD3B4); box-shadow: 0 8px 24px rgba(16, 24, 20, .06); }
-.info { padding: 12px 14px 0; display: grid; gap: 4px; flex: 1; align-content: start; }
-.name-row { display: flex; align-items: center; gap: 6px; }
-.name { font-weight: 600; font-size: 14px; }
-.desc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.swatches { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-.swatches > span:not(.fonts) { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); }
-.fonts { margin-left: 6px; font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.acts { display: flex; justify-content: flex-end; gap: 6px; padding: 12px 14px 14px; }
-.empty { text-align: center; color: var(--ink-muted); padding: 48px 0; }
+.empty { display: grid; justify-items: center; gap: 12px; color: var(--ink-muted); padding: 48px 0; }
 
-/* Miniature storefront in the template's own colours and fonts */
-.mini { position: relative; display: flex; flex-direction: column; width: 100%; aspect-ratio: 4 / 3.3; padding: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--tx); font-family: var(--bf); cursor: pointer; overflow: hidden; text-align: center; }
-.mini.wf { display: block; background: #F3F4F3; }
-.mini.wf :deep(svg) { width: 100%; }
-.mini.shot { display: block; background: #F3F4F3; }
-.mini.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .samples { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--border); border-left: 3px solid var(--brand-600, #0E8A5F); background: var(--surface, #fff); border-radius: 10px; padding: 10px 14px; }
 .samples > div { display: grid; gap: 2px; }
 .samples strong { font-size: 13.5px; }
-.m-ann { display: block; background: var(--p); color: var(--bg); font-size: 7px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.m-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-bottom: 1px solid color-mix(in srgb, var(--tx) 10%, transparent); }
-.m-logo { font-family: var(--hf); font-size: 10px; letter-spacing: .2em; }
-.m-nav { display: flex; gap: 5px; }
-.m-nav i { width: 16px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--tx) 30%, transparent); }
-.m-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; background: color-mix(in srgb, var(--ac) 35%, var(--bg)); }
-.m-eye { font-size: 7px; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
-.m-h1 { font-family: var(--hf); font-size: 19px; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.upper .m-h1 { text-transform: uppercase; font-weight: 700; }
-.m-btn { margin-top: 2px; background: var(--p); color: var(--bg); font-size: 7px; letter-spacing: .14em; text-transform: uppercase; padding: 5px 12px; border-radius: var(--rb); }
-.m-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 12px 10px; }
-.m-grid i { aspect-ratio: var(--ratio); border-radius: var(--rc); background: color-mix(in srgb, var(--tx) 9%, var(--bg)); }
-.m-hover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: rgba(0, 0, 0, .35); color: #fff; font-size: 13px; font-family: system-ui, sans-serif; opacity: 0; transition: opacity .2s; }
-.mini:hover .m-hover, .mini:focus-visible .m-hover { opacity: 1; }
+.setup { display: grid; gap: 10px; }
+.setup > p { margin: 0 0 2px; }
+.setup-row { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.setup-row.on { border-color: var(--brand-300, #8FD3B4); background: var(--brand-50, #F0FAF5); }
+.setup-row > div { display: grid; gap: 2px; min-width: 0; }
+.setup-row strong { font-size: 13.5px; }
+.setup-row .meta { line-height: 1.6; }
+.setup-color { margin-top: 6px; width: 160px; }
+.setup-acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+.chip-ico { vertical-align: -2px; margin-right: 4px; }
+.tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tool { width: 150px; }
+.tool.wide { width: 300px; max-width: 100%; }
+.tool.sort { width: 130px; margin-left: auto; }
+.count { margin-left: 4px; }
+
+/* Compare */
+.tray { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--brand-300, #8FD3B4); background: var(--surface, #fff); border-radius: 12px; padding: 8px 12px; box-shadow: 0 8px 30px rgba(16, 24, 20, .12); }
+.tray-items { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.tray-item { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 4px 3px 12px; font-size: 12.5px; }
+.tray-item button { border: 0; background: none; padding: 2px; display: grid; place-items: center; color: var(--ink-muted); cursor: pointer; border-radius: 50%; }
+.tray-item button:hover { color: var(--ink); }
+.tray-acts { display: flex; gap: 6px; margin-left: auto; }
+.cmp-scroll { overflow-x: auto; }
+.cmp { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.cmp th, .cmp td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: middle; }
+.cmp tbody th { width: 130px; text-align: left; font-weight: 500; color: var(--ink-muted); }
+.cmp thead td { width: 130px; border-bottom: 0; }
+.cmp thead th { border-bottom: 0; vertical-align: top; min-width: 180px; }
+.cmp-pic { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #F3F4F3; cursor: pointer; }
+.cmp-pic:hover { border-color: var(--brand-300, #8FD3B4); }
+.cmp-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.cmp-pic :deep(svg) { width: 100%; display: block; }
+.cmp-blank { display: grid; place-items: center; width: 100%; height: 100%; padding: 12px; font-size: 14px; }
+.cmp-name { margin-top: 8px; font-weight: 600; font-size: 13.5px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); }
+.yes { color: var(--brand-600, #0E8A5F); font-size: 17px; }
+.no { color: var(--ink-muted); }
+.cmp-acts td { border-bottom: 0; padding-top: 14px; }
+.cmp-acts .n-button + .n-button { margin-left: 6px; }
 
 /* Preview modal */
 .pv { width: min(1440px, 96vw); height: 92vh; background: var(--surface, #fff); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
@@ -481,7 +639,23 @@ function clearSamples() {
 .pv-device button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
 .pv-device button.on { background: var(--brand-600, #0E8A5F); color: #fff; }
 .pv-acts { display: flex; align-items: center; gap: 8px; }
-.pv-stage { position: relative; flex: 1; overflow: hidden; background: #F3F4F3; }
+.pv-body { flex: 1; display: flex; min-height: 0; }
+.pv-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #F3F4F3; }
+.faved { color: var(--brand-600, #0E8A5F); }
+.pv-side { width: 300px; flex: none; overflow-y: auto; border-left: 1px solid var(--border); padding: 16px; display: grid; gap: 16px; align-content: start; }
+.pv-side section { display: grid; gap: 8px; }
+.pv-side h3 { margin: 0; font-size: 12.5px; font-weight: 600; }
+.side-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.side-desc { margin: 0; font-size: 13px; line-height: 1.7; }
+.side-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.side-colors span { display: inline-flex; align-items: center; gap: 6px; }
+.side-colors i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); }
+.side-feats { display: flex; flex-wrap: wrap; gap: 6px; }
+.side-feats span { border: 1px solid var(--brand-200, #BFE6D3); background: var(--brand-50, #F0FAF5); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
+.side-list li { display: flex; align-items: flex-start; gap: 6px; line-height: 1.5; }
+.side-list .n-icon { color: var(--brand-600, #0E8A5F); margin-top: 2px; flex: none; }
+.side-note { margin: 0; line-height: 1.7; }
 .pv-loading { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 12px; color: var(--ink-muted); background: #fff; border: 1px solid var(--border); padding: 4px 12px; border-radius: 999px; }
 .pv-error {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 3; width: min(400px, 90%);
@@ -497,7 +671,9 @@ function clearSamples() {
 .pv-phone { width: 390px; height: min(800px, 100%); border-radius: 36px; border: 10px solid #1d1d1f; overflow: hidden; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, .18); }
 .pv-phone iframe { width: 100%; height: 100%; border: 0; display: block; }
 @media (max-width: 760px) {
-  .pv-acts { width: 100%; justify-content: flex-end; }
+  .pv-acts { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .pv-side { display: none; }
+  .tool.sort { margin-left: 0; }
   .search { width: 100%; }
 }
 </style>

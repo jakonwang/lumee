@@ -12,6 +12,20 @@ use Illuminate\Support\Facades\DB;
  */
 class ThemePresets
 {
+    /** Theme settings every preset starts with (a preset's own value wins). */
+    private const SITE_SETTINGS = [
+        'footer' => ['layout' => 'columns', 'show_newsletter' => true, 'show_payment_icons' => true],
+        'header' => ['search_style' => 'overlay'],
+        'cart' => ['type' => 'drawer'],
+    ];
+
+    /** Blocks added to the page templates: template => [[block type, key of the industry's "site" copy, put before this block (else last)], …]. */
+    private const SITE_TEMPLATES = [
+        'product' => [['features', 'promise', 'product_specs'], ['faq', 'faq', 'frequently_bought']],
+        'collection' => [['features', 'promise', null]],
+        'cart' => [['features', 'promise', null]],
+    ];
+
     /** Built configs of this request, by preset key (the catalogue builds every preset for its wireframe). */
     private array $built = [];
 
@@ -28,6 +42,14 @@ class ThemePresets
     public static function theme(string $key): string
     {
         return (string) config("theme_presets.presets.$key.theme");
+    }
+
+    /** The industry whose pictures, sample products and page copy a preset uses: its own, or the one it borrows ('stock'). */
+    public static function stockIndustry(string $key): string
+    {
+        $p = (array) config("theme_presets.presets.$key");
+
+        return is_string($p['stock'] ?? null) ? $p['stock'] : (string) ($p['industry'] ?? '');
     }
 
     /** Complete theme config for a preset: the layout's defaults + the preset's settings and home page, sanitised. */
@@ -50,26 +72,48 @@ class ThemePresets
             }
         }
 
+        // What a finished shop has, unless the preset says otherwise: a footer in columns with the newsletter
+        // and payment methods, search as you type and the slide-out bag
+        foreach (self::SITE_SETTINGS as $group => $fields) {
+            foreach ($fields as $field => $value) {
+                if (! isset($p['settings'][$group][$field]) && array_key_exists($field, $config['settings'][$group] ?? [])) {
+                    $config['settings'][$group][$field] = $value;
+                }
+            }
+        }
+        // A home page that ends with its own sign-up block: not a second one right under it in the footer
+        if (! isset($p['settings']['footer']['show_newsletter']) && in_array('newsletter', array_column($p['sections'] ?? [], 0), true)
+            && array_key_exists('show_newsletter', $config['settings']['footer'] ?? [])) {
+            $config['settings']['footer']['show_newsletter'] = false;
+        }
+
         $schema = $this->themes->schema($theme);
         $sections = [];
         // A block: [type, values] plus optional style — 'scheme' => 's2', 'pad' => 'l', 'width' => 'full'
         foreach ($p['sections'] ?? [] as $i => $block) {
-            [$type, $values] = $block;
-            if (! isset($schema['sections'][$type])) {
-                continue;
+            if (isset($schema['sections'][$block[0]])) {
+                $sections[] = $this->section($theme, $block, $block[0].'-'.($i + 1));
             }
-            $s = $this->themes->newSection($theme, $type, $type.'-'.($i + 1));
-            // Presets may give numbered item fields (slide1_heading, q2…) or "blocks": without "blocks" the section
-            // is built from its numbered fields by sanitize() (missing ones = the layout's defaults)
-            $s['settings'] = array_replace($s['settings'], array_diff_key($values, ['blocks' => true]));
-            if (is_array($values['blocks'] ?? null)) {
-                $s['blocks'] = $values['blocks'];
-            } else {
-                unset($s['blocks']);
-            }
-            $sections[] = $this->themes->withStyle($s, $block);
         }
         $config['sections'] = $sections ?: $config['sections'];
+
+        // Product, collection and cart pages: the layout's blocks plus the industry's promise and questions
+        $site = ($p['site'] ?? []) === false ? null
+            : array_replace((array) (config('theme_presets.site.'.self::stockIndustry($key)) ?? config('theme_presets.site.default')), (array) ($p['site'] ?? []));
+        foreach ($site ? self::SITE_TEMPLATES : [] as $template => $extras) {
+            $list = $config['templates'][$template] ?? null;
+            if (! is_array($list)) {
+                continue;
+            }
+            foreach ($extras as [$type, $from, $before]) {
+                if (empty($site[$from]) || ! in_array($template, $schema['sections'][$type]['on'] ?? [], true)) {
+                    continue;
+                }
+                $at = array_search($before, array_column($list, 'type'), true);
+                array_splice($list, $at === false ? count($list) : $at, 0, [$this->section($theme, [$type, $site[$from]], "$template-$type")]);
+            }
+            $config['templates'][$template] = $list;
+        }
 
         $config = $this->themes->sanitize($theme, $config, checkMedia: false);
         if (($p['stock'] ?? true) === false) {
@@ -77,10 +121,28 @@ class ThemePresets
         }
 
         // Pictures from the platform's library in the empty image fields (ThemeStock: negative ids until installed)
-        $industry = is_string($p['stock'] ?? null) ? $p['stock'] : $p['industry'];
         $peers = array_keys(array_filter(config('theme_presets.presets'), fn ($x) => $x['industry'] === $p['industry']));
 
-        return ThemeStock::fill($schema, $config, $industry, (int) array_search($key, $peers, true));
+        return ThemeStock::fill($schema, $config, self::stockIndustry($key), (int) array_search($key, $peers, true));
+    }
+
+    /**
+     * One block of a preset: the layout's new block with the preset's values. Presets may give numbered item
+     * fields (slide1_heading, q2…) or "blocks": without "blocks" the section is built from its numbered fields
+     * by sanitize() (missing ones = the layout's defaults).
+     */
+    private function section(string $theme, array $block, string $id): array
+    {
+        [$type, $values] = $block;
+        $s = $this->themes->newSection($theme, $type, $id);
+        $s['settings'] = array_replace($s['settings'], array_diff_key($values, ['blocks' => true]));
+        if (is_array($values['blocks'] ?? null)) {
+            $s['blocks'] = $values['blocks'];
+        } else {
+            unset($s['blocks']);
+        }
+
+        return $this->themes->withStyle($s, $block);
     }
 
     /** Every preset for the picker, with the bits a card shows. */
@@ -98,6 +160,8 @@ class ThemePresets
                     'key' => $key,
                     'name' => $p['name'],
                     'industry' => $p['industry'],
+                    'sample_industry' => self::stockIndustry($key),   // whose sample products come with it
+                    'is_new' => in_array($key, (array) config('theme_presets.new'), true),
                     'description' => $p['description'],
                     'theme' => $p['theme'],
                     'layout' => config("themes.{$p['theme']}.name"),

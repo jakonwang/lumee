@@ -47,18 +47,27 @@ class ThemeLibraryController extends Controller
             'copy_of' => ['nullable', 'integer'],
             'preset' => ['nullable', 'string', Rule::in(array_keys(config('theme_presets.presets')))],
             'samples' => ['nullable', 'boolean'],   // with a preset: also import its industry's sample products (empty stores only)
+            'site' => ['nullable', 'boolean'],      // with a preset: also make the standard pages and menus (ThemeSite)
+            'primary' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],   // with a preset: the brand's own main colour
         ]);
         $this->ensureRoom();
 
         if (! empty($data['preset'])) {
+            $draft = \App\Themes\ThemeStock::install(app(\App\Themes\ThemePresets::class)->config($data['preset']));
+            if (! empty($data['primary'])) {
+                $draft['settings']['colors']['primary'] = strtoupper($data['primary']);
+            }
             $row = StoreTheme::create([
                 'theme' => \App\Themes\ThemePresets::theme($data['preset']), 'source' => 'preset',
                 'name' => Str::limit((string) config("theme_presets.presets.{$data['preset']}.name"), 80, ''),
                 // The template's pictures become the store's own (media library), so they can be edited and replaced
-                'draft' => \App\Themes\ThemeStock::install(app(\App\Themes\ThemePresets::class)->config($data['preset'])), 'published' => null,
+                'draft' => $draft, 'published' => null,
             ]);
             if (! empty($data['samples'])) {
-                app(\App\Themes\ThemeSamples::class)->import((string) config("theme_presets.presets.{$data['preset']}.industry"));
+                app(\App\Themes\ThemeSamples::class)->import(\App\Themes\ThemePresets::stockIndustry($data['preset']));
+            }
+            if (! empty($data['site'])) {
+                app(\App\Themes\ThemeSite::class)->setUp();   // after the samples: the menus link their collections
             }
         } elseif (! empty($data['copy_of'])) {
             $src = StoreTheme::findOrFail($data['copy_of']);
@@ -92,6 +101,7 @@ class ThemeLibraryController extends Controller
                 'screenshot_mobile' => $p['screenshot_mobile'] ? $base.$p['screenshot_mobile'] : null,
             ], $presets->catalog()),
             'recommended' => $presets->recommend($store),
+            'newest' => array_values((array) config('theme_presets.new')),   // most recent first
             'full' => StoreTheme::count() >= self::MAX_THEMES,
             // Sample catalogue: offered with a template while the store has no products; "count" = samples still in the store
             'samples' => ['available' => $samples->available(), 'count' => $samples->count(), 'industries' => \App\Themes\ThemeSamples::industries()],

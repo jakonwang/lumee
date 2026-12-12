@@ -305,8 +305,9 @@ const RECIPES: Record<string, Recipe> = {
   testimonials, product_reviews: testimonials, press_logos: testimonials,
   newsletter,
   rich_text: richText,
-  image_text: imageText, brand_story: imageText,
-  faq,
+  image_text: imageText, brand_story: imageText, before_after: imageText,
+  faq, comparison_table: faq, timeline: faq,
+  team: tiles, blog_posts: products,
 }
 
 export function hasRecipe(type: string): boolean {

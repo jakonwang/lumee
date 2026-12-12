@@ -378,10 +378,10 @@ const CATEGORY_OF: Record<string, string> = {
   featured_products: 'products', featured_product: 'products', product_tabs: 'products', market_bestsellers: 'products', recently_viewed: 'products',
   related_products: 'products', frequently_bought: 'products', line_showcase: 'products',
   collection_list: 'collections', category_circles: 'collections', collection_banner: 'collections', gift_guide: 'collections',
-  image_text: 'story', rich_text: 'story', brand_story: 'story', materials: 'story',
-  features: 'trust', testimonials: 'trust', trust_bar: 'trust', stats_band: 'trust', certifications_bar: 'trust', press_logos: 'trust', product_reviews: 'trust',
+  image_text: 'story', rich_text: 'story', brand_story: 'story', materials: 'story', timeline: 'story', team: 'story', blog_posts: 'story',
+  features: 'trust', testimonials: 'trust', trust_bar: 'trust', stats_band: 'trust', certifications_bar: 'trust', press_logos: 'trust', product_reviews: 'trust', comparison_table: 'trust',
   flash_sale: 'promo', coupon_bar: 'promo', marquee: 'promo', newsletter: 'promo', cart_upsell: 'promo',
-  video: 'media', hotspots: 'media', ugc_wall: 'media',
+  video: 'media', hotspots: 'media', ugc_wall: 'media', before_after: 'media',
   faq: 'page', custom_html: 'page', store_locator: 'page', product_specs: 'page', product_qa: 'page', shipping_eta: 'page',
 }
 export function sectionCategory(type: string): string {

@@ -52,6 +52,7 @@ const WIRE: Record<string, string> = {
   features: 'icons', materials: 'icons', stats_band: 'stats', trust_bar: 'band', marquee: 'band', coupon_bar: 'band',
   certifications_bar: 'logos', press_logos: 'logos', testimonials: 'quote', product_reviews: 'quote',
   featured_product: 'single', custom_html: 'code',
+  before_after: 'split', comparison_table: 'list', timeline: 'list', team: 'circles', blog_posts: 'grid',
   video: 'video', hotspots: 'pins', ugc_wall: 'masonry', faq: 'list', product_qa: 'list', product_specs: 'list', shipping_eta: 'band', store_locator: 'map',
 }
 const wire = (type: string) => WIRE[type] ?? 'text'

@@ -23,7 +23,7 @@ final class ThemeStock
     private const EXTENSIONS = ['webp', 'jpg', 'png'];
 
     /** Sections whose pictures are a person or a mark, never a library photo. */
-    private const SKIP = ['testimonials', 'press_logos', 'materials', 'certifications_bar'];
+    private const SKIP = ['testimonials', 'press_logos', 'materials', 'certifications_bar', 'team', 'before_after'];
 
     /** Sections whose main picture is a wide banner. */
     private const HERO = ['hero', 'editorial_hero', 'slideshow', 'editorial_slideshow'];

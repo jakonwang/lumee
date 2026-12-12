@@ -289,6 +289,90 @@ return [
             'blocks' => ['material' => $materialBlock], 'max_blocks' => 6,
             'legacy_blocks' => $legacy('material', 4, ['image' => 'card{n}_image', 'swatch' => 'card{n}_swatch', 'title' => 'card{n}_title', 'text' => 'card{n}_text', 'link' => 'card{n}_link'], ['title'], $materialCards),
         ],
+        // ── Template library phase 3: the blocks brand sites use to explain and prove (all optional, English defaults) ──
+        'before_after' => [
+            'label' => '前后对比（拖动滑块）', 'on' => ['home', 'page', 'product'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Real results'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'See the difference'],
+                'text' => ['type' => 'textarea', 'label' => '说明（可选）', 'max' => 300, 'default' => ''],
+                'before_image' => ['type' => 'image', 'label' => '使用前的图片'],
+                'after_image' => ['type' => 'image', 'label' => '使用后的图片（和前一张同样的构图和尺寸）'],
+                'before_label' => ['type' => 'text', 'label' => '左侧标签', 'max' => 30, 'default' => 'Before'],
+                'after_label' => ['type' => 'text', 'label' => '右侧标签', 'max' => 30, 'default' => 'After'],
+                'start' => ['type' => 'range', 'label' => '滑块初始位置', 'min' => 10, 'max' => 90, 'step' => 5, 'unit' => '%', 'default' => 50],
+            ],
+        ],
+        'comparison_table' => [
+            'label' => '对比表格（我们 vs 其他）', 'on' => $everywhere,
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Why choose us'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'How we compare'],
+                'ours_label' => ['type' => 'text', 'label' => '我们这一列的名称（留空则用店铺名）', 'max' => 40, 'default' => ''],
+                'theirs_label' => ['type' => 'text', 'label' => '对比列的名称', 'max' => 40, 'default' => 'Others'],
+            ],
+            'blocks' => ['row' => ['label' => '对比项', 'title_field' => 'feature', 'fields' => [
+                'feature' => ['type' => 'text', 'label' => '对比项', 'max' => 80, 'default' => ''],
+                'ours' => ['type' => 'text', 'label' => '我们（填 yes 显示 ✓，填 no 显示 ✗，也可以填文字）', 'max' => 40, 'default' => 'yes'],
+                'theirs' => ['type' => 'text', 'label' => '其他（填 yes / no 或文字）', 'max' => 40, 'default' => 'no'],
+            ]]],
+            'max_blocks' => 10,
+            'default_blocks' => [
+                ['type' => 'row', 'settings' => ['feature' => 'Free shipping over $99', 'ours' => 'yes', 'theirs' => 'no']],
+                ['type' => 'row', 'settings' => ['feature' => '30-day returns', 'ours' => 'yes', 'theirs' => '14 days']],
+                ['type' => 'row', 'settings' => ['feature' => 'Warranty', 'ours' => '1 year', 'theirs' => 'no']],
+                ['type' => 'row', 'settings' => ['feature' => 'Support from real people', 'ours' => 'yes', 'theirs' => 'no']],
+            ],
+        ],
+        'timeline' => [
+            'label' => '品牌时间线（发展历程）', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Our journey'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'How we got here'],
+            ],
+            'blocks' => ['milestone' => ['label' => '节点', 'title_field' => 'title', 'fields' => [
+                'year' => ['type' => 'text', 'label' => '年份或阶段', 'max' => 20, 'default' => ''],
+                'title' => ['type' => 'text', 'label' => '标题', 'max' => 80, 'default' => ''],
+                'text' => ['type' => 'textarea', 'label' => '说明', 'max' => 300, 'default' => ''],
+                'image' => ['type' => 'image', 'label' => '图片（可选）'],
+            ]]],
+            'max_blocks' => 8,
+            'default_blocks' => [
+                ['type' => 'milestone', 'settings' => ['year' => '2019', 'title' => 'It started with one idea', 'text' => 'We set out to make something we could not find anywhere else.']],
+                ['type' => 'milestone', 'settings' => ['year' => '2021', 'title' => 'Our first collection', 'text' => 'Made in small batches and sold out within weeks.']],
+                ['type' => 'milestone', 'settings' => ['year' => 'Today', 'title' => 'Shipping worldwide', 'text' => 'Loved by customers in more than 40 countries.']],
+            ],
+        ],
+        'team' => [
+            'label' => '团队介绍', 'on' => ['home', 'page'],
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'The team'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'The people behind the brand'],
+                'text' => ['type' => 'textarea', 'label' => '说明（可选）', 'max' => 300, 'default' => ''],
+            ],
+            'blocks' => ['member' => ['label' => '成员', 'title_field' => 'name', 'fields' => [
+                'image' => ['type' => 'image', 'label' => '照片（不上传则显示姓名首字母）'],
+                'name' => ['type' => 'text', 'label' => '姓名', 'max' => 60, 'default' => ''],
+                'role' => ['type' => 'text', 'label' => '职位', 'max' => 60, 'default' => ''],
+                'bio' => ['type' => 'textarea', 'label' => '一句话介绍（可选）', 'max' => 200, 'default' => ''],
+            ]]],
+            'max_blocks' => 8,
+            'default_blocks' => [
+                ['type' => 'member', 'settings' => ['name' => 'Alex Morgan', 'role' => 'Founder & Designer']],
+                ['type' => 'member', 'settings' => ['name' => 'Sam Rivera', 'role' => 'Production']],
+                ['type' => 'member', 'settings' => ['name' => 'Jamie Chen', 'role' => 'Customer Care']],
+            ],
+        ],
+        'blog_posts' => [
+            'label' => '博客文章（最新几篇）', 'on' => $everywhere,
+            'fields' => [
+                'eyebrow' => ['type' => 'text', 'label' => '小标题', 'max' => 60, 'default' => 'Journal'],
+                'heading' => ['type' => 'text', 'label' => '标题', 'max' => 100, 'default' => 'Stories & guides'],
+                'limit' => ['type' => 'range', 'label' => '显示几篇', 'min' => 2, 'max' => 6, 'step' => 1, 'default' => 3],
+                'show_excerpt' => ['type' => 'checkbox', 'label' => '显示摘要', 'default' => true],
+                'button_label' => ['type' => 'text', 'label' => '「全部文章」按钮文字（留空不显示）', 'max' => 40, 'default' => 'Read all stories'],
+            ],
+        ],
         'featured_product' => [
             'label' => '单品聚焦', 'on' => ['home', 'page'],
             'fields' => [

@@ -50,6 +50,22 @@ Contact us as soon as possible. If the order hasn't shipped yet, we'll do our be
 Reply to any email from us and we'll get back to you within 1–2 business days.
 MD,
             ],
+            'contact-us' => [
+                'label' => __('联系我们'),
+                'title' => 'Contact Us',
+                'body' => <<<'MD'
+## We'd love to hear from you
+
+Questions about an order, a product or anything else? The {store} team is here to help.
+
+- **Email** — reply to any email from us, or write to the address in your order confirmation.
+- **Response time** — we answer within 1–2 business days, Monday to Friday.
+
+## Before you write
+
+Many answers are on our FAQ, Shipping Policy and Refund Policy pages. For questions about an existing order, please include your order number so we can help faster.
+MD,
+            ],
             'shipping-policy' => [
                 'label' => __('配送政策'),
                 'title' => 'Shipping Policy',
