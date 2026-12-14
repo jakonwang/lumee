@@ -16,7 +16,8 @@ use Throwable;
 /**
  * First-party storefront analytics: sessions (visits) and the steps of the purchase funnel.
  * Two cookies — a visitor id (1 year) and a session id (30 minutes, sliding). No IP address or other
- * personal data is stored; bots, link previews, prefetches and theme-editor previews are ignored.
+ * personal data is stored (the browser's User-Agent is kept, to trace crawler-like traffic); bots, requests
+ * without a browser language, link previews, prefetches and theme-editor previews are ignored.
  * Request-scoped; every method fails silently so analytics can never break the storefront.
  */
 class Visits
@@ -27,7 +28,10 @@ class Visits
 
     public const SESSION_MINUTES = 30;
 
-    private const BOTS = '/bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|java\/|go-http|headless|lighthouse|pingdom|uptime|monitor|scrapy|httpclient|okhttp|axios/i';
+    private const BOTS = '/bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|curl|wget|python|java\/|go-http|headless|lighthouse|pingdom|uptime|monitor|scrapy|httpclient|okhttp|axios'
+        // Google's fetchers that don't say "bot" (Search Console inspection, Merchant Center, ads, feeds…), other crawlers and browser automation
+        .'|google-|googleother|apis-google|mediapartners|feedfetcher|google favicon|meta-externalagent|facebookcatalog|ia_archiver|gtmetrix|ahrefs|semrush'
+        .'|phantomjs|puppeteer|playwright|selenium|node-fetch|undici|libwww|zgrab|httpx/i';
 
     private const SEARCH = ['google.', 'bing.com', 'baidu.com', 'yahoo.', 'duckduckgo.com', 'yandex.', 'naver.com', 'sogou.com', 'so.com', 'ecosia.org', 'seznam.cz'];
 
@@ -132,6 +136,10 @@ class Visits
         if ($ua === '' || preg_match(self::BOTS, $ua)) {
             return false;
         }
+        // Every real browser sends its language on a page load; crawlers dressed up as Chrome usually don't
+        if (trim((string) $request->header('Accept-Language')) === '') {
+            return false;
+        }
         $purpose = strtolower((string) ($request->header('Sec-Purpose') ?? $request->header('Purpose') ?? ''));
 
         return ! str_contains($purpose, 'prefetch') && ! str_contains($purpose, 'preview');
@@ -170,6 +178,7 @@ class Visits
             ...$this->attribution($store),
             'country' => $this->country(),
             ...$this->device((string) $this->req()->userAgent()),
+            'user_agent' => Str::limit((string) $this->req()->userAgent(), 250, ''),
             // Which market site, and (during a design A/B test there) which version this visitor sees
             'market_id' => app(\App\Markets\MarketContext::class)->market()?->id,
             ...app(\App\Themes\DesignExperiments::class)->assignment($store->id, $visitor),

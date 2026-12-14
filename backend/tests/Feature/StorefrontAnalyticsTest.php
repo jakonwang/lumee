@@ -137,7 +137,18 @@ class StorefrontAnalyticsTest extends TestCase
     {
         $this->browse('GET', '/', [], ['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'])->assertOk();
         $this->browse('GET', '/', [], ['Sec-Purpose' => 'prefetch'])->assertOk();
+        // Google's fetchers that don't say "bot", and crawlers dressed as Chrome that send no browser language
+        $chrome = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+        $this->browse('GET', '/products/rose-ring', [], ['User-Agent' => $chrome.' (compatible; Google-InspectionTool/1.0;)'])->assertOk();
+        $this->browse('GET', '/products/rose-ring', [], ['User-Agent' => $chrome, 'Accept-Language' => ''])->assertOk();
         $this->assertSame(0, DB::table('analytics_sessions')->count());
+
+        // The same browser with its language is a visit, and its User-Agent is kept
+        $this->browse('GET', '/products/rose-ring', [], ['User-Agent' => $chrome])->assertOk();
+        $this->assertSame($chrome, DB::table('analytics_sessions')->value('user_agent'));
+        $this->assertSame($chrome, $this->admin()->getJson('/api/admin/analytics?days=1')->json('user_agents.0.key'));
+        DB::table('analytics_sessions')->delete();
+        $this->jar = [];
 
         // Store B's analytics never see store A's traffic
         $this->browse('GET', '/')->assertOk();

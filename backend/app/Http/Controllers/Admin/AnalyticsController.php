@@ -135,6 +135,7 @@ class AnalyticsController extends Controller
             'landing_pages' => $this->breakdown('landing_path', $start, $end, 10),
             'referrers' => $this->breakdown('referrer_host', $start, $end, 8),
             'campaigns' => $this->breakdown('utm_campaign', $start, $end, 8),
+            'user_agents' => $this->breakdown('user_agent', $start, $end, 10),
             'channels' => $this->channels($cur, $net, $paid),
             'locations' => $this->locations($paid($cur), $net),
             'countries' => $this->countries($paid($cur), $start, $end),
@@ -228,7 +229,7 @@ class AnalyticsController extends Controller
         $q = $this->withPurchases($from, $to)
             ->selectRaw("analytics_sessions.{$column} as k, COUNT(*) as sessions, COUNT(orders.id) as purchases, COALESCE(SUM((orders.total - orders.refunded_total) / orders.exchange_rate), 0) as revenue")
             ->groupBy("analytics_sessions.{$column}")->orderByDesc('sessions');
-        if (in_array($column, ['referrer_host', 'utm_campaign'], true)) {
+        if (in_array($column, ['referrer_host', 'utm_campaign', 'user_agent'], true)) {
             $q->whereNotNull("analytics_sessions.{$column}");
         }
         $limit && $q->limit($limit);
